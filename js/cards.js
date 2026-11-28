@@ -409,7 +409,7 @@ PM.cards = (function () {
     // (las ermitas, los palacios, el patrimonio, los puentes, las calles… no contaban para ninguna colección)
     { id: 'templos', name: 'Iglesias y catedrales', icon: '⛪', kinds: ['Iglesia', 'Iglesia principal', 'Basílica', 'Catedral', 'Templo', 'Ermita / Monasterio'], goals: [3, 10, 25] },
     { id: 'historia', name: 'Historia', icon: '🏰', kinds: ['Castillo', 'Palacio', 'Monumento', 'Torre / Puerta', 'Ruinas', 'Lugar histórico', 'Memorial', 'Patrimonio', 'Molino'], goals: [3, 10, 25] },
-    { id: 'cultura', name: 'Cultura', icon: '🎭', kinds: ['Museo', 'Teatro', 'Biblioteca', 'Universidad'], goals: [3, 10, 25] },
+    { id: 'cultura', name: 'Cultura', icon: '🎭', kinds: ['Museo', 'Teatro', 'Plaza de toros', 'Biblioteca', 'Universidad'], goals: [3, 10, 25] },
     { id: 'deporte', name: 'Deporte', icon: '🏟️', kinds: ['Estadio', 'Campo de fútbol'], goals: [2, 5, 15] },
     { id: 'verde', name: 'Parques y miradores', icon: '🌳', kinds: ['Parque', 'Mirador', 'Zoo / Acuario'], goals: [3, 10, 30] },
     { id: 'ciudad', name: 'Vida de ciudad', icon: '🏙️', kinds: ['Plaza', 'Fuente', 'Mercado', 'Estación', 'Arte urbano', 'Faro', 'Atracción', 'Parque temático', 'Rascacielos', 'Puente', 'Calle emblemática', 'Comercio emblemático', 'Aeropuerto', 'Estudio de televisión'], goals: [5, 15, 40] },

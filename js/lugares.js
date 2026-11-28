@@ -21,7 +21,7 @@
   // (aeropuertos: se capturan desde fuera de sus instalaciones —la terminal, el parking, la carretera de acceso—: 1,5 km
   // desde su punto, 2,5 km en los grandes)
   const capRadius = (kind, big) => (kind === 'Estadio' && big ? 240 : kind === 'Aeropuerto' ? (big === 'grande' ? 2500 : 1500)
-    : ({ Estadio: 200, 'Estudio de televisión': 200, 'Calle emblemática': 60, 'Campo de fútbol': 70, Parque: 45, 'Zoo / Acuario': 80, 'Parque temático': 120 })[kind]) || 30;
+    : ({ Estadio: 200, 'Plaza de toros': 90, 'Estudio de televisión': 200, 'Calle emblemática': 60, 'Campo de fútbol': 70, Parque: 45, 'Zoo / Acuario': 80, 'Parque temático': 120 })[kind]) || 30;
 
   // Sitio grande (la precarga sabe su tamaño, _lado: el lado corto en metros): hay que poder capturarlo desde su borde,
   // sin entrar. Un palacio de 200 m no se alcanza a 30 m de su centro desde la calle, ni un zoo de pago.
@@ -49,6 +49,10 @@
   };
 
   // ---------------- Qué es cada sitio ----------------
+  // lo que fue (el antiguo ayuntamiento: «Old Town Hall» de Praga es el de la Ciudad Vieja, ese sí lo es) y los centros de
+  // enseñanza en un edificio que Wikidata da como ayuntamiento o templo (una escuela de arte en un antiguo convento): edificio histórico
+  const ANTIGUO = /^(antiguo|antigua|antic|antiga|former|ancien|ancienne|ex|old(?!\s+town))\s/i;
+  const EDUCATIVO = /^(colegio|col·?legi|col\.legi|escuela|escola|instituto|institut|ies|liceo|lyc[eé]e|school|gymnasium)\b/i;
   // nombres de otra cosa: aunque lleven «catedral», «basílica», «palau» o «castell», no son eso
   const NO_POR_NOMBRE = /^(hotel(?!\s+(?:(?:de|des|du)(?:\s|$)|d['’]))|h[oô]tel(?!\s+(?:(?:de|des|du)(?:\s|$)|d['’])) |hostal|hostel|apartament|apartamento|apartments|parking|aparcamiento|aparcament|restaurante?|bar |cafeter[ií]a|caf[eé] |cervecer[ií]a|tienda|botiga|shop |farmacia|farm[aà]cia|mercado|mercat|museo|museu|museum|mus[eé]e|plaza|pla[çc]a|piazza|place |carrer|calle|avinguda|avenida|via |rua |paseo|passeig|escuela|escola|colegio|instituto|parada|estaci[oó]n|metro )/i;
   // Universidades y facultades: NO van (el usuario, 25-oct-2026). Solo si es patrimonio protegido o histórica
@@ -78,6 +82,9 @@
     if (esUniversidad(tags)) return universidadHistorica(tags) ? { kind: 'Patrimonio', emoji: '🏛️', prio: 62 } : null;
     if (a === 'townhall' && /区役所|区民|ward office|junta (municipal )?de distrito|junta municipal|seu del districte|districte|distrito|arrondissement|mairie (du|annexe)|bezirksamt|borough hall|municipio [ivx\d]+\b/i.test(n))
       return esPatrimonio(tags) ? { kind: 'Patrimonio', emoji: '🏛️', prio: 62 } : null;   // juntas de distrito: no son el ayuntamiento
+    // (el antiguo ayuntamiento, o un colegio que Wikidata da como casa consistorial, no es el ayuntamiento de la ciudad: el Colegio
+    // Cervantes de Talavera salía como tal, con la prioridad del ayuntamiento —27-nov-2026—)
+    if (a === 'townhall' && (ANTIGUO.test(n) || EDUCATIVO.test(n))) return esPatrimonio(tags) ? { kind: 'Patrimonio', emoji: '🏛️', prio: 62 } : null;
     if (a === 'townhall' && !/税務|警察|裁判|tax office|police|polic[ií]a|comisar|juzgado|court|tribunal|hacienda|agencia tributaria/i.test(n)) return { kind: 'Ayuntamiento', emoji: '🏛️', prio: 100 };
     // una plaza es una plaza aunque Wikidata la tenga además como sede olímpica (la Concordia de París 2024)
     // (también con mercado: la plaza de Yamaa el Fna; no una plaza de abastos, ni un centro comercial o una torre que se llaman Plaza,
@@ -87,6 +94,10 @@
     if ((!a || (a === 'marketplace' && !/abastos|mercado|mercat|market/i.test(n))) && !tags._uso && b !== 'skyscraper' && !(l && /^square\s/i.test(n))
       && !tags.railway && !tags.station && !tags.public_transport && !tags.shop && !tags.aeroway && !(t && t !== 'attraction' && t !== 'viewpoint')
       && /^(plaza|place|piazza|square|pra[çc]a|platz|pla[çc]a|largo|rynek|n[aá]m[eě]st[ií])(\s|$)/i.test(n) && !/toros|bullring|arena|stadium|estadio/i.test(n)) return { kind: 'Plaza', emoji: '🏙️', prio: 55 };
+    // plazas de toros: no son estadios (Wikidata las da como subclase: Las Ventas, la Maestranza o la de Ronda salían «Estadio»)
+    if (tags.sport === 'bullfighting' || /^(plaza de toros|pla[çc]a de (toros|braus)|pra[çc]a de touros|bullring)\b/i.test(n)) return { kind: 'Plaza de toros', emoji: '🏟️', prio: 80 };
+    // una cisterna que Wikidata da también como palacio (la Cisterna Basílica: en turco, Yerebatan Sarayı) no es un palacio
+    if (b === 'palace' && /^(cisterna|cistern|citerne|zisterne|sarn[ıi][çc])\b/i.test(n)) return { kind: 'Monumento', emoji: '🗽', prio: 80 };
     // por el nombre, solo templos y edificios (no la «Piazza del Duomo»); «Dom» solo como en alemán (Kölner Dom, Dom St. Peter):
     // antes «Sant Domènec» o «Justo Domínguez» salían como catedrales (la tilde cortaba la palabra)
     // El tipo por el NOMBRE solo cuando encaja: en un templo, la palabra en cualquier parte; en otro edificio, solo si el
@@ -95,6 +106,7 @@
     // como catedral legendaria).
     const otroUso = NO_POR_NOMBRE.test(n) || !!tags._uso;
     const temple = a === 'place_of_worship' || b === 'church';
+    if (temple && EDUCATIVO.test(n)) return esPatrimonio(tags) ? { kind: 'Patrimonio', emoji: '🏛️', prio: 62 } : null;
     // (una capilla, sacristía, cripta o claustro «de la Catedral» es una parte de ella, no otra catedral: la Capilla Real de la
     // Catedral de Sevilla salía como catedral —20-nov-2026—)
     const parteDe = /^(la |el |the )?(capilla|capella|cappella|chapel|chapelle|kapelle|sagrario|sacrist[ií]a|cripta|crypt|claustro|cloister|cloître|chiostro)\b/i.test(n);
@@ -197,7 +209,7 @@
   // (bibliotecas, campos de fútbol…) siguen siendo cartas, pero solo rellenan las zonas que no tienen nada mejor.
   // (Hospital y Bomberos ya no salen en el mapa: siguen aquí por las cartas antiguas, hasta que las revise revisarRegistro)
   const TIPO_GUIA = { Ayuntamiento: 100, Catedral: 95, Castillo: 90, Basílica: 85, Palacio: 84, Museo: 78, Monumento: 75, 'Ermita / Monasterio': 74,
-    Ruinas: 72, 'Torre / Puerta': 70, Estadio: 70, Iglesia: 66, Templo: 66, Estación: 66, 'Zoo / Acuario': 64, Mirador: 62, 'Iglesia principal': 75,
+    Ruinas: 72, 'Torre / Puerta': 70, Estadio: 70, 'Plaza de toros': 68, Iglesia: 66, Templo: 66, Estación: 66, 'Zoo / Acuario': 64, Mirador: 62, 'Iglesia principal': 75,
     Faro: 60, Rascacielos: 60, Plaza: 60, Puente: 64, Aeropuerto: 60, 'Calle emblemática': 62, Patrimonio: 58, Teatro: 58, 'Parque temático': 58, Parque: 55, Mercado: 55, Molino: 55,
     'Comercio emblemático': 52, Atracción: 45, 'Estudio de televisión': 45, Fuente: 40, Hospital: 35, Memorial: 35,
     Biblioteca: 32, Bomberos: 30, 'Campo de fútbol': 30, 'Arte urbano': 50, 'Lugar histórico': 30 };
@@ -224,7 +236,7 @@
   const antiguedad = (tags) => { const y = +tags.start_date; return !y ? 0 : y < 1500 ? 10 : y < 1800 ? 6 : 0; };
   // Interés turístico de un tipo de lugar (para los imprescindibles): lo que de verdad se visita, arriba
   const INTERES_TIPO = { Catedral: 25, Basílica: 20, Castillo: 20, Ruinas: 15, 'Ermita / Monasterio': 12, Palacio: 12, Museo: 10, Monumento: 10,
-    'Torre / Puerta': 8, 'Zoo / Acuario': 8, Iglesia: 6, Templo: 6, Estadio: -15, Plaza: 12, Puente: 8, Mercado: 8, 'Calle emblemática': 8, 'Parque temático': 5, Teatro: 3, Faro: 3, Molino: 3,
+    'Torre / Puerta': 8, 'Zoo / Acuario': 8, Iglesia: 6, Templo: 6, Estadio: -15, 'Plaza de toros': 4, Plaza: 12, Puente: 8, Mercado: 8, 'Calle emblemática': 8, 'Parque temático': 5, Teatro: 3, Faro: 3, Molino: 3,
     Parque: 2, Patrimonio: 0, Mirador: 0, Rascacielos: -10 };
   // Interés de un lugar como IMPRESCINDIBLE de su ciudad: fama (sitelinks) + protección + tipo + antigüedad.
   // Devuelve null si no puede ser imprescindible (uso no turístico, hospitales, estaciones, cementerios…).
@@ -245,6 +257,9 @@
     // artículos de Wikipedia ni sus visitas distinguen un estadio turístico de uno cualquiera (los inflan la liga y los
     // conciertos): salían estadios de primero en 226 de 500 ciudades.
     if (c.kind === 'Estadio' && sl < ESTADIO_MUST) return null;
+    // plazas de toros: imprescindibles solo las de guía (Las Ventas, las Maestranzas, la Malagueta, Acho), no la de cada capital
+    // (al separarlas de los estadios salían 31 de imprescindibles: Almería, Huelva, Logroño…)
+    if (c.kind === 'Plaza de toros' && !(guiaN(tags) > 0 || sl >= 20 || (her >= 2 && +tags.start_date > 0 && +tags.start_date < 1900))) return null;
     if (usoNoTuristico(tags) && c.kind !== 'Estadio') return null;
     if (TRAMPA.test(nm)) return null;   // (las trampas para turistas, nunca)
     const vis = +tags._vis > 10000 ? Math.min(20, Math.round(4 * Math.log2(+tags._vis / 10000))) : 0;   // visitantes al año
@@ -263,7 +278,7 @@
   const lecturasPuntos = (tags) => (+tags._pv > 0 ? Math.min(20, Math.round(2 * Math.log2(1 + tags._pv / 1000))) : 0);
   // como mucho tantos imprescindibles de un mismo tipo (una lista de guía es variada: no cinco rascacielos ni tres estadios)
   // y ningún tipo pasa del 30 % de la lista (Montevideo tenía once «palacios», casi todos edificios de viviendas)
-  const MUST_TOPE = { Estadio: 1, Rascacielos: 3, Teatro: 3, 'Zoo / Acuario': 2, Parque: 4, 'Parque temático': 1, Mercado: 2, Puente: 3, Catedral: 3, 'Calle emblemática': 2 };
+  const MUST_TOPE = { Estadio: 1, 'Plaza de toros': 1,Rascacielos: 3, Teatro: 3, 'Zoo / Acuario': 2, Parque: 4, 'Parque temático': 1, Mercado: 2, Puente: 3, Catedral: 3, 'Calle emblemática': 2 };
   const topeMust = (list, kind, N) => {
     const n = list.filter((x) => x.kind === kind).length;
     return (MUST_TOPE[kind] != null && n >= MUST_TOPE[kind]) || n >= Math.max(3, Math.ceil((N || list.length + 1) * 0.3));
@@ -364,7 +379,7 @@
       // sitio con cupo por zona y por tipo (seleccionar).
       principal: !!tags._oblig || c.kind !== 'Comercio emblemático' && !trampa && (/^(Ayuntamiento|Catedral|Basílica|Castillo)$/.test(c.kind) || (c.kind === 'Estación' && (her >= 2 || wp >= 5))
         || her === 3 || (her === 2 && wp >= 4) || (wp >= 12 && (c.kind !== 'Rascacielos' || wp >= 25))   // (rascacielos: solo los famosos en todo el mundo)
-        || (/^(Palacio|Museo|Estadio|Zoo \/ Acuario|Parque temático|Ermita \/ Monasterio)$/.test(c.kind) && wp >= 5)),
+        || (/^(Palacio|Museo|Estadio|Plaza de toros|Zoo \/ Acuario|Parque temático|Ermita \/ Monasterio)$/.test(c.kind) && wp >= 5)),
       capR: Math.max(capRadius(c.kind, c.kind === 'Aeropuerto' ? (wp >= 30 ? 'grande' : '') : wiki || wp >= 2), capDeLado(tags._lado)) };
     return { lm };
   }
@@ -572,6 +587,14 @@
       // de guía de verdad); lo que cita una guía de viaje entra siempre
       const noServ = !SERVICIO.test(lm.kind) || (lm.kind === 'Biblioteca' && lm.her >= 1);
       const sinCupo = imp || (noServ && (lm.guia > 0 || (deGuia(lm) && (allN[zk] || 0) < C.HIST_TECHO)));
+      // el MISMO nombre a menos de 300 m es la misma carta para quien juega, aunque Wikidata dé dos fichas de tipo distinto (San
+      // Salvi iglesia y patrimonio, el Museo de la América Francesa y su edificio, Leicester Square plaza y estación): se queda el
+      // primero, el de más prioridad, también entre los icónicos (antes solo se miraba en el relleno). Lo añadido a mano, siempre
+      if (!isC && !lm.oblig) {
+        const nn = norm(lm.name);
+        const gem = nn.length >= 6 && near(kept, lm, 300, (o) => norm(o.name) === nn && d2(o, lm) < 90000 && o);
+        if (gem) { why.set(lm.id, 'mismo nombre que ' + gem.name + ' (' + Math.round(Math.sqrt(d2(gem, lm))) + ' m)'); dup.set(lm.id, gem.id); continue; }
+      }
       if (!isC) {
         if (!sinCupo && ((zoneN[zk] || 0) >= zq || (allN[zk] || 0) >= zmax) && !shop) { why.set(lm.id, 'zona completa (' + ((allN[zk] || 0) >= zmax ? zmax + ' en total' : zq + ' normales') + ')'); continue; }
         const serv = SERVICIO.test(lm.kind) && !(lm.kind === 'Biblioteca' && lm.her >= 1), kq = serv ? C.SERVICE_QUOTA : shop ? C.SHOP_QUOTA : hist ? C.HIST_KIND_QUOTA : C.KIND_QUOTA;

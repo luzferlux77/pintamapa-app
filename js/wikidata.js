@@ -28,7 +28,9 @@
     Q4989906: { historic: 'monument' }, Q5003624: { historic: 'monument' }, Q179700: { historic: 'monument' }, Q860861: { historic: 'monument' }, Q557141: { historic: 'monument' },
     Q12277: { historic: 'city_gate' }, Q82117: { historic: 'city_gate' }, Q53060: { historic: 'city_gate' },
     Q483453: { amenity: 'fountain' }, Q174782: { place: 'square' },
-    Q24354: { amenity: 'theatre' }, Q153562: { amenity: 'theatre' }, Q1060829: { amenity: 'theatre' },
+    Q6634155: { leisure: 'stadium' },   // estadio nacional (al quitar las subclases de «recinto deportivo» se perdía)
+    Q622425: { amenity: 'theatre' }, Q1684522: { amenity: 'theatre' }, Q51167626: { amenity: 'theatre' },   // discoteca, club de jazz y discoteca LGBT (el Berghain): solo los protegidos o famosos (NOCTURNOS)
+    Q24354: { amenity: 'theatre' },Q153562: { amenity: 'theatre' }, Q1060829: { amenity: 'theatre' },
     Q483110: { leisure: 'stadium' }, Q641226: { leisure: 'stadium' },
     Q39715: { man_made: 'lighthouse' }, Q839954: { historic: 'ruins' }, Q109607: { historic: 'ruins' }, Q474: { historic: 'monument' }, Q12280: { man_made: 'bridge' },
     Q2080521: { amenity: 'marketplace' }, Q330284: { amenity: 'marketplace' }, Q219760: { amenity: 'marketplace' }, Q7075: { amenity: 'library' }, Q28564: { amenity: 'library' }, Q3918: { amenity: 'university' },
@@ -36,7 +38,8 @@
     Q543654: { amenity: 'townhall' }, Q25550691: { amenity: 'townhall' }, Q112793351: { amenity: 'townhall' },
     Q43501: { tourism: 'zoo' }, Q2281788: { tourism: 'aquarium' }, Q2416723: { tourism: 'theme_park' }, Q148319: { tourism: 'museum' }, Q194195: { tourism: 'theme_park' }, Q6017969: { tourism: 'viewpoint' },
     Q38720: { man_made: 'windmill' }, Q39614: { historic: 'monument' },
-    Q1154710: { leisure: 'stadium' }, Q120560: { building: 'basilica' }, Q22746: { leisure: 'park' }, Q143912: { historic: 'city_gate' }, Q2293362: { historic: 'monument' },
+    Q1154710: { leisure: 'stadium' }, Q1193438: { leisure: 'stadium', sport: 'bullfighting' },   // plaza de toros: su propio tipo (lugares.js)
+Q120560: { building: 'basilica' }, Q22746: { leisure: 'park' }, Q143912: { historic: 'city_gate' }, Q2293362: { historic: 'monument' },
     // museos que Wikidata da con una clase más concreta (historia natural, arte, arqueología, ciencia, casa museo…):
     // antes se perdían (el Art Institute de Chicago, el Royal Ontario Museum, la Casa de Ana Frank)
     Q1970365: { tourism: 'museum' }, Q16735822: { tourism: 'museum' }, Q3329412: { tourism: 'museum' }, Q2772772: { tourism: 'museum' }, Q1007870: { tourism: 'museum' },
@@ -92,7 +95,25 @@
   // y conjuntos y cascos antiguos (la ficha UNESCO «Catedral, Alcázar y Archivo de Indias», «Centro histórico de…»)
   // y clubes de fútbol e instituciones religiosas (el Botafogo o la Iglesia ortodoxa de Jerusalén tienen protección, pero no son un sitio)
   const NO_CLS = new Set(['Q26883973', 'Q928830', 'Q2175765', 'Q22808403', 'Q123705', 'Q1574228', 'Q10564515', 'Q2983893', 'Q188509', 'Q3305213', 'Q134307', 'Q1144689', 'Q676050', 'Q3317612',
-    'Q15243209', 'Q110977120', 'Q476028', 'Q847017', 'Q44301618', 'Q622425']);
+    'Q15243209', 'Q110977120', 'Q476028', 'Q847017', 'Q44301618']);
+  // discotecas y clubes nocturnos (Q622425): fuera, salvo los protegidos o famosos de verdad. En la v0.9.35 iban a NO_CLS y se
+  // perdían el Teatro Apollo de Harlem —1,3 millones de visitas al año—, Studio 54, el Village Vanguard o el Cotton Club
+  const NOCTURNOS = new Set(['Q622425', 'Q1684522', 'Q51167626', 'Q6586445']), NOCTURNO_WP = 10;
+  // metro y tranvía de cada red (subclases de Q928830 «estación de metro» y Q2175765 «parada de tranvía», sacadas de Wikidata el
+  // 27-nov-2026): NO_CLS solo miraba la clase general y la estación de metro de Leicester Square salía de carta por la regla
+  // de las estaciones antiguas (1906). Si además es estación de tren de verdad (Sants), lo deciden las reglas de estación.
+  const METRO = new Set(['Q4185040', 'Q7451689', 'Q12055881', 'Q14562709', 'Q14641099', 'Q14646407', 'Q18516630', 'Q23305149', 'Q45315673',
+    'Q63979268', 'Q65560501', 'Q76940628', 'Q85641138', 'Q109287227', 'Q115792670', 'Q124416148', 'Q133240803', 'Q134620500', 'Q135932354',
+    'Q135932509', 'Q124358096', 'Q597668', 'Q2630690', 'Q2630536', 'Q3510579', 'Q3201814', 'Q11830229', 'Q11989986', 'Q27020748', 'Q27030992',
+    'Q42929138', 'Q99302707', 'Q115801870', 'Q131357466', 'Q141523920']);
+  const TREN_SUBTERRANEO = new Set(['Q55491', 'Q22808403']);
+  // recintos deportivos: «recinto deportivo» y las subclases que la v0.9.35 sacó de los estadios (piscina, gimnasio, golf, hipódromo,
+  // trampolín de esquí, escuela de equitación…). No son estadio por sí solos; ver parse
+  const DEPORTE = new Set(['Q1076486', 'Q1501', 'Q8524', 'Q14092', 'Q130003', 'Q182886', 'Q200023', 'Q203609', 'Q357380', 'Q741118', 'Q805248',
+    'Q909906', 'Q926439', 'Q1004435', 'Q1048525', 'Q1109069', 'Q1137210', 'Q1202618', 'Q1282870', 'Q1759559', 'Q1777138', 'Q2064236',
+    'Q2073106', 'Q2084454', 'Q2137251', 'Q2338524', 'Q3034650', 'Q11822917', 'Q12019965', 'Q13380226', 'Q13586493', 'Q15882255',
+    'Q17157259', 'Q18692717', 'Q19601972', 'Q24091478', 'Q27106886', 'Q27650858', 'Q27970155', 'Q53585538', 'Q105957588', 'Q107640409',
+    'Q121072018', 'Q121422790', 'Q124017602', 'Q128654790']);   // (subterránea: lo es tanto el metro como Sants)
   // nivel de protección (P1435): 3 Patrimonio de la Humanidad · 2 nacional (BIC, BCIN, monumento histórico clasificado,
   // Grado I, monumento nacional…) · 1 el resto · 0 catálogos que no protegen (arte público de Barcelona)
   const HER3 = new Set(['Q9259']);
@@ -104,7 +125,8 @@
     'Q15981101', 'Q5958900', 'Q55784185', 'Q1847467', 'Q20747146', 'Q16438244', 'Q64623497']);
   const HER0 = new Set(['Q15945449']);
   // uso que no es para visitar (un hotel, una escuela, un polideportivo…): el motor lo puntúa a la baja y nunca es imprescindible
-  const USO = { Q27686: 'hotel', Q455403: 'hotel', Q63099748: 'hotel', Q1021645: 'oficinas', Q3914: 'escuela', Q9842: 'escuela', Q1076486: 'deporte', Q11315: 'comercial', Q4287745: 'salud', Q1059324: 'salud', Q16917: 'salud' };
+  const USO = { Q27686: 'hotel', Q455403: 'hotel', Q63099748: 'hotel', Q1021645: 'oficinas', Q3914: 'escuela', Q9842: 'escuela', Q1076486: 'deporte', Q11315: 'comercial', Q4287745: 'salud', Q1059324: 'salud', Q16917: 'salud',
+    Q210999: 'salud', Q1774898: 'salud' };   // (psiquiátrico y clínica: el Hospital Aita Menni de Mondragón, en uso, salía imprescindible)
   // preferencia entre clases (menor = más específica): catedral > basílica > castillo > palacio > ruinas > museo > …
   // (lo que el edificio ES va antes que el museo que tenga dentro: un monasterio, una torre o un jardín botánico)
   const PREF = ['cathedral', 'basilica', 'castle', 'fort', 'palace', 'ruins', 'monastery', 'place_of_worship', 'city_gate', 'tower', 'bridge', 'skyscraper',
@@ -180,7 +202,11 @@
       if (!b || !b.item || !b.coord) continue;   // (una fila incompleta se salta: no tira la zona entera)
       const q = b.item.value.split('/').pop(), label = b.itemLabel && (PM.limpio ? PM.limpio(b.itemLabel.value) : b.itemLabel.value);
       if (!label || label === q) continue;
-      const name = capital(label);
+      // (fichas sin etiqueta propia que Wikidata nombra con su página de Commons o una lista: «Category:Café Eigel» → «Café
+      // Eigel»; «List of buildings on Al-Aqsa» no es un lugar)
+      if (/^(list of|lista de|liste des?|liste der|elenco d)\s/i.test(label)) continue;
+      const name = capital(label.replace(/^(category|categoría|categoria|catégorie|kategorie|kategoria):\s*/i, ''));
+      if (!name) continue;
       const m = /Point\(([-\d.]+) ([-\d.]+)\)/.exec(b.coord.value);
       if (!m) continue;
       const hers = (b.her && b.her.value || '').split(',').filter(Boolean), cls = (b.cls && b.cls.value || '').split(',').filter(Boolean);
@@ -193,6 +219,8 @@
       // (y una estación subterránea que también es de ferrocarril —Sants— la deciden las reglas de estación; el metro, nunca)
       const tren = cls.some((c) => TREN.has(c));
       if (cls.some((c) => NO_CLS.has(c) && !(c === 'Q123705' && (cls.includes('Q174782') || cls.includes('Q181368'))) && !(c === 'Q22808403' && tren))) continue;
+      if (cls.some((c) => METRO.has(c)) && !cls.some((c) => TREN.has(c) && !TREN_SUBTERRANEO.has(c))) continue;
+      if (cls.some((c) => NOCTURNOS.has(c)) && !hers.length && wp < NOCTURNO_WP) continue;
       if (/^((obras|obres|works|œuvres) (de|of|d['’])|zonas? hist[oó]ricas?)/i.test(name)) continue;   // (fichas UNESCO: «Obras de Antoni Gaudí», «Zonas históricas de Estambul»: cada lugar sale por su cuenta)
       if (cls.includes('Q1497375') && /,| y | e | and | et | i /.test(name)) continue;   // conjunto de varios monumentos (cada uno sale por su cuenta)
       // varias clases: gana la más específica por un orden FIJO (antes, la primera que llegara: Wikidata no garantiza
@@ -203,6 +231,16 @@
       // Giralda, Manneken Pis, el Redentore… —informe de Gemini (2), ML-C01—)
       for (const c of cls) { const tg = CLS[c] || CLS[auto(c)]; if (!tg) continue; const r = rango(tg); if (r < best || (r === best && tags && c < tags.__c)) { best = r; tags = Object.assign({ __c: c }, tg); } }
       if (tags) delete tags.__c;
+      // «recinto deportivo» (Q1076486) ya no es estadio por sí solo (piscinas, golf y circuitos salían «Estadio» —v0.9.35—), pero
+      // hay estadios de verdad que Wikidata solo da así (el Montilivi del Girona, la plaza de toros de Tánger): lo dice el nombre
+      if (!tags && cls.some((c) => DEPORTE.has(c))) {
+        const estadioN = /(^|[\s'’-])(estadi|estadio|est[aá]dio|stadium|stade|stadion|stadio|stadionul|stadyumu?|campo de f[uú]tbol|camp de futbol|camp nou|coliseo|coliseum|ballpark)([\s'’-]|$)/i.test(name);
+        if (/^(plaza de toros|pla[çc]a de (toros|braus)|pra[çc]a de touros|bullring)\b/i.test(name)) tags = { leisure: 'stadium', sport: 'bullfighting' };
+        else if (estadioN && cls.includes('Q1076486')) tags = { leisure: 'stadium' };
+        // (lo que recomiendan las guías o es famoso de verdad se queda: la Escuela Española de Equitación de Viena, el trampolín
+        // de Holmenkollen o el Cubo de Agua de Pekín se perdían —tests/guia-oro.mjs—)
+        else if ((GU[q] || 0) >= 2 || wp >= 15 || her) tags = estadioN ? { leisure: 'stadium' } : { tourism: 'attraction' };
+      }
       // un museo alojado en un palacio, convento/iglesia o fortaleza que se llama museo o galería es un museo
       // (Galeria Uffizi, Museo de Bellas Artes de Sevilla, Museo San Telmo, Museo de San Marcos, Hospital de la Roca)
       if (tags && (tags.building === 'palace' || tags.amenity === 'place_of_worship' || tags.historic === 'monastery' || tags.historic === 'castle' || tags.historic === 'fort')
@@ -229,7 +267,8 @@
       delete t._tren;
       // (un estadio no se resta puntos por ser instalación deportiva —Q1076486 está en las dos tablas—; y si hay varios usos,
       // siempre el mismo, no el que llegue primero de Wikidata —informe de Gemini (2)—)
-      const usos = cls.map((c) => USO[c]).filter((u) => u && !(u === 'deporte' && t.leisure === 'stadium')).sort();
+      // (ni un parque o una atracción que además son recinto deportivo: Parker's Piece de Cambridge, la Escuela Española de Equitación)
+      const usos = cls.map((c) => USO[c]).filter((u) => u && !(u === 'deporte' && (t.leisure === 'stadium' || t.leisure === 'park' || t.tourism === 'attraction'))).sort();
       if (usos.length) t._uso = usos[0];
       if (b.visit && +b.visit.value) t._vis = Math.round(+b.visit.value);   // visitantes al año (museos, monumentos…)
       if (cls.includes('Q570116')) t._atr = 1;                            // catalogado como atracción turística

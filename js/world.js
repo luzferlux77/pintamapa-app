@@ -971,7 +971,8 @@ PM.world = (function () {
     if (!idx.q.has(q)) return;
     let d = await cache.get('barrios:' + q);
     if (!d || d.t !== idx.t) {
-      try { const r = await fetch(BARRIOS_CDN + q + '.json', plazo(20000)); if (r.ok) { d = { t: idx.t, d: await r.json() }; cache.put('barrios:' + q, d); } } catch (e) { /* sin conexión: lo guardado, si había */ }
+      // (?v=: sin él, una copia vieja de la caché de GitHub —10 min— se guardaba con la marca nueva y ya no se renovaba)
+      try { const r = await fetch(BARRIOS_CDN + q + '.json' + (idx.t ? '?v=' + idx.t : ''), Object.assign({ cache: 'no-cache' }, plazo(20000))); if (r.ok) { d = { t: idx.t, d: await r.json() }; cache.put('barrios:' + q, d); } } catch (e) { /* sin conexión: lo guardado, si había */ }
     }
     if (!d || !d.d || !Array.isArray(d.d.r)) return;   // (se volverá a intentar con la siguiente carga de la ciudad)
     barriosHechos.add(q);
@@ -1342,7 +1343,8 @@ PM.world = (function () {
     if (!zonasData.has(c)) {
       let d = await cache.get('zona:' + c);
       if (!d || d.t !== idx.t) {
-        try { const r = await fetch(ZONAS_CDN + c + '.json', plazo(20000)); if (r.ok) { const j = await r.json(); d = { t: idx.t, d: j }; cache.put('zona:' + c, d); } } catch (e) { /* sin conexión: lo guardado, si había */ }
+        // (?v=: sin él, una copia vieja de la caché de GitHub se guardaba con la marca nueva y ya no se renovaba)
+        try { const r = await fetch(ZONAS_CDN + c + '.json' + (idx.t ? '?v=' + idx.t : ''), Object.assign({ cache: 'no-cache' }, plazo(20000))); if (r.ok) { const j = await r.json(); d = { t: idx.t, d: j }; cache.put('zona:' + c, d); } } catch (e) { /* sin conexión: lo guardado, si había */ }
       }
       if (!d) return null;
       if (zonasData.size >= 4) zonasData.delete(zonasData.keys().next().value);
@@ -1600,7 +1602,7 @@ PM.world = (function () {
     if (preData[q]) return preData[q];
     let d = await cache.get('pre:' + q);
     if (!d || Date.now() - (d.tt || 0) > PRE_DIAS * 86400000 || (ver && d.t !== ver)) {
-      try { const r = await fetch(PRE_CDN + q + '.json', plazo(20000)); if (r.ok) { d = await r.json(); d.tt = Date.now(); cache.put('pre:' + q, d); } } catch (e) { /* sin conexión: lo de la caché, si había */ }
+      try { const r = await fetch(PRE_CDN + q + '.json' + (ver ? '?v=' + encodeURIComponent(ver) : ''), Object.assign({ cache: 'no-cache' }, plazo(20000))); if (r.ok) { d = await r.json(); d.tt = Date.now(); cache.put('pre:' + q, d); } } catch (e) { /* sin conexión: lo de la caché, si había */ }
     }
     if (d && PM.precargaFormato) d = PM.precargaFormato.decode(d);   // (formato compacto v2 → elementos como la consulta por zona)
     if (d && Array.isArray(d.els)) preData[q] = d;

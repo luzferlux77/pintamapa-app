@@ -238,6 +238,7 @@
     'Universidad': ['Universitat', 'University', 'Université'],
     'Estudio de televisión': ['Estudi de televisió', 'TV studio', 'Studio de télévision'],
     'Estadio': ['Estadi', 'Stadium', 'Stade'],
+    'Plaza de toros': ['Plaça de toros', 'Bullring', 'Arènes'],
     'Campo de fútbol': ['Camp de futbol', 'Football pitch', 'Terrain de football'],
     'Parque': ['Parc', 'Park', 'Parc'],
     'Mirador': ['Mirador', 'Viewpoint', 'Belvédère'],

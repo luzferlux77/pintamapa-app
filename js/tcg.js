@@ -30,7 +30,7 @@ PM.tcg = (function () {
     ayto:     { name: 'Gobierno',  ic: '🏛️', t1: '#ffb300', t2: '#ff5e00', c1: '#fff8e1', c2: '#ffe2a8', orb: '#e0a400', kinds: ['Ayuntamiento'] },
     templo:   { name: 'Espíritu',  ic: '🕊️', t1: '#a855f7', t2: '#ec4899', c1: '#f7efff', c2: '#ecd6ff', orb: '#8b5cf6', kinds: ['Iglesia', 'Iglesia principal', 'Basílica', 'Catedral', 'Templo', 'Ermita / Monasterio'] },
     historia: { name: 'Historia',  ic: '🏰', t1: '#f97316', t2: '#b45309', c1: '#fff3e6', c2: '#fbd9b4', orb: '#a16207', kinds: ['Castillo', 'Palacio', 'Patrimonio', 'Molino', 'Monumento', 'Torre / Puerta', 'Puente', 'Ruinas', 'Lugar histórico', 'Memorial'] },
-    cultura:  { name: 'Cultura',   ic: '🎭', t1: '#06b6d4', t2: '#3b5bf6', c1: '#eaf8ff', c2: '#c4e6ff', orb: '#2563eb', kinds: ['Museo', 'Teatro', 'Biblioteca', 'Universidad', 'Estudio de televisión'] },
+    cultura:  { name: 'Cultura',   ic: '🎭', t1: '#06b6d4', t2: '#3b5bf6', c1: '#eaf8ff', c2: '#c4e6ff', orb: '#2563eb', kinds: ['Museo', 'Teatro', 'Plaza de toros', 'Biblioteca', 'Universidad', 'Estudio de televisión'] },
     deporte:  { name: 'Deporte',   ic: '⚽', t1: '#ff3d3d', t2: '#ff9a1f', c1: '#fff0ec', c2: '#ffd0c4', orb: '#e53e1f', kinds: ['Estadio', 'Campo de fútbol'] },
     verde:    { name: 'Naturaleza', ic: '🌿', t1: '#22c55e', t2: '#0d9488', c1: '#ecfbf1', c2: '#c3f0d4', orb: '#16a34a', kinds: ['Parque', 'Mirador', 'Zoo / Acuario'] },
     ciudad:   { name: 'Ciudad',    ic: '🏙️', t1: '#6366f1', t2: '#0ea5e9', c1: '#eef1ff', c2: '#d3dcff', orb: '#64748b', kinds: ['Parque temático', 'Rascacielos', 'Aeropuerto', 'Estación', 'Plaza', 'Mercado', 'Calle emblemática'] },
