@@ -86,7 +86,8 @@
     Mirador: ['🔭', 45], Faro: ['🗼', 60], Rascacielos: ['🏙️', 60], Plaza: ['🏙️', 55], Puente: ['🌉', 64], Aeropuerto: ['✈️', 60],
     'Calle emblemática': ['🛣️', 58], Patrimonio: ['🏛️', 62], Teatro: ['🎭', 60], 'Parque temático': ['🎢', 64], Parque: ['🌳', 48],
     Mercado: ['🛒', 52], Molino: ['🌬️', 52], 'Comercio emblemático': ['☕', 52], Atracción: ['⭐', 35], Fuente: ['⛲', 30],
-    Memorial: ['🗿', 30], Biblioteca: ['📚', 38], 'Arte urbano': ['🎨', 15], 'Lugar histórico': ['📜', 10] };
+    Memorial: ['🗿', 30], Biblioteca: ['📚', 38], 'Arte urbano': ['🎨', 15], 'Lugar histórico': ['📜', 10],
+    'Estudio de televisión': ['📺', 62], 'Campo de fútbol': ['⚽', 44] };
   function clasificar(tags) {
     // una corrección a mano de ESTE lugar manda sobre cualquier regla (motor definitivo, 28-nov-2026)
     if (tags._tipo && KIND_INFO[tags._tipo]) return { kind: tags._tipo, emoji: KIND_INFO[tags._tipo][0], prio: KIND_INFO[tags._tipo][1] };
