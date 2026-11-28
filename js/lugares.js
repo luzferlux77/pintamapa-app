@@ -75,8 +75,21 @@
     [/^(iglesia|esgl[eé]sia|capilla|capella|chapel)\s/i, { kind: 'Iglesia', emoji: '⛪', prio: 75 }],
     [/^(abad[ií]a|abbaye|abbey|convento|convent|monasterio|monestir|monastery|priorato)\s/i, { kind: 'Ermita / Monasterio', emoji: '⛪', prio: 74 }],
     [/^(pir[aá]mides?|pyramids?|muro|mausoleo|tumba)\s/i, { kind: 'Monumento', emoji: '🗽', prio: 70 }],
+    // (el Palacio del Parlamento de Cataluña o el Palacio Bauer, casas señoriales para Wikidata: se llaman y son palacios; no
+    // los de deportes, congresos, hielo o ferias)
+    [/^(palacio|palau|palazzo|pal[aá]cio|palais)\s(?!(de |dels? |des |dello |della )?(los |las |la |el )?(deportes|esports|congresos|congressos|hielo|gel|ferias?|fires|exposiciones|sports|congr[eè]s|glace))/i, { kind: 'Palacio', emoji: '🏰', prio: 84 }],
   ];
+  // icono y prioridad de cada tipo (para las correcciones a mano por lugar: scripts/pois/correcciones.json → tags._tipo)
+  const KIND_INFO = { Ayuntamiento: ['🏛️', 100], Catedral: ['⛪', 95], Basílica: ['⛪', 80], Castillo: ['🏰', 90], Palacio: ['🏰', 84],
+    Museo: ['🖼️', 70], Monumento: ['🗽', 70], 'Ermita / Monasterio': ['⛪', 74], Ruinas: ['🏺', 45], 'Torre / Puerta': ['🗼', 65],
+    Estadio: ['🏟️', 85], 'Plaza de toros': ['🏟️', 80], Iglesia: ['⛪', 75], Templo: ['🛕', 75], Estación: ['🚉', 66], 'Zoo / Acuario': ['🦁', 64],
+    Mirador: ['🔭', 45], Faro: ['🗼', 60], Rascacielos: ['🏙️', 60], Plaza: ['🏙️', 55], Puente: ['🌉', 64], Aeropuerto: ['✈️', 60],
+    'Calle emblemática': ['🛣️', 58], Patrimonio: ['🏛️', 62], Teatro: ['🎭', 60], 'Parque temático': ['🎢', 64], Parque: ['🌳', 48],
+    Mercado: ['🛒', 52], Molino: ['🌬️', 52], 'Comercio emblemático': ['☕', 52], Atracción: ['⭐', 35], Fuente: ['⛲', 30],
+    Memorial: ['🗿', 30], Biblioteca: ['📚', 38], 'Arte urbano': ['🎨', 15], 'Lugar histórico': ['📜', 10] };
   function clasificar(tags) {
+    // una corrección a mano de ESTE lugar manda sobre cualquier regla (motor definitivo, 28-nov-2026)
+    if (tags._tipo && KIND_INFO[tags._tipo]) return { kind: tags._tipo, emoji: KIND_INFO[tags._tipo][0], prio: KIND_INFO[tags._tipo][1] };
     // prio: importancia para la conquista (decide qué se queda cuando dos están muy cerca). El ayuntamiento, siempre el primero.
     const a = tags.amenity, h = tags.historic, t = tags.tourism, b = tags.building, l = tags.leisure, n = tags.name || '';
     if (esUniversidad(tags)) return universidadHistorica(tags) ? { kind: 'Patrimonio', emoji: '🏛️', prio: 62 } : null;
@@ -138,7 +151,8 @@
     // ermitas y monasterios (siempre visibles si son patrimonio o tienen Wikipedia)
     // (también el que Wikidata da como edificio-monasterio, y los nombres en otras lenguas: Kloster, abbaye, abdij, priorato,
     // certosa, mosteiro… —informe de Gemini (2)—)
-    if (a === 'place_of_worship' && /christian/.test(tags.religion || 'christian') && (b === 'chapel' || b === 'monastery' || /ermita|eremitori|santuari|monasteri|monestir|convent|couvent|abad[ií]a|abbaye|abdij|kloster|prieur|priorat|priory|certosa|mosteiro|cartuja|cartoixa|hermitage|monastery|abbey/i.test(n)))
+    // (salvo la iglesia de un monasterio que se llama «Iglesia de…»: San Vicente de Fora, Trinità dei Monti)
+    if (a === 'place_of_worship' && /christian/.test(tags.religion || 'christian') && !/^(la |the )?(iglesia|igreja|church|chiesa|[ée]glise|kirche|esgl[eé]sia|basilica|bas[ií]lica)\b/i.test(n) && (b === 'chapel' || b === 'monastery' || /ermita|eremitori|santuari|monasteri|monestir|convent|couvent|abad[ií]a|abbaye|abdij|kloster|prieur|priorat|priory|certosa|mosteiro|cartuja|cartoixa|hermitage|monastery|abbey/i.test(n)))
       return { kind: 'Ermita / Monasterio', emoji: '⛪', prio: 74 };
     if (a === 'place_of_worship') return { kind: /christian/.test(tags.religion || 'christian') ? 'Iglesia' : 'Templo', emoji: '⛪', prio: 75 };
     if (t === 'museum') return { kind: 'Museo', emoji: '🖼️', prio: 70 };
@@ -147,7 +161,12 @@
     // (una locomotora expuesta como monumento lleva su tren, no la estatua: la nº 37 de Cornellà, 15-nov-2026)
     if (h === 'monument' && /^(locomotora|locomotiva|locomotive|lokomotive)\b/i.test(n)) return { kind: 'Monumento', emoji: '🚂', prio: 70 };
     if (h === 'monument') return { kind: 'Monumento', emoji: '🗽', prio: 70 };
-    if (h === 'city_gate' || h === 'tower' || tags.man_made === 'tower' || tags.man_made === 'obelisk' || b === 'tower') return { kind: 'Torre / Puerta', emoji: '🗼', prio: 65 };
+    if (h === 'city_gate' || h === 'tower' || tags.man_made === 'tower' || tags.man_made === 'obelisk' || b === 'tower') {
+      // (una torre vigía que todo el mundo llama «Castillo de…» —Doña Blanca, Barchell— o un faro en una torre: lo que dice el nombre)
+      if (/^(castillo|castell|castle|castello)\s/i.test(n)) return { kind: 'Castillo', emoji: '🏰', prio: 90 };
+      if (/^(faro|far|lighthouse|phare)\s/i.test(n)) return { kind: 'Faro', emoji: '🗼', prio: 60 };
+      return { kind: 'Torre / Puerta', emoji: '🗼', prio: 65 };
+    }
     // (Wikidata da como «puente» los acueductos y algún ascensor: el de Segovia es un monumento)
     if (tags.man_made === 'bridge' && /^(acueducto|aqueduct|aqueduc|acquedotto|aqueduto|ascensor|elevador|elevator)\b/i.test(n)) return { kind: 'Monumento', emoji: '🗽', prio: 70 };
     if (tags.man_made === 'bridge') return { kind: 'Puente', emoji: '🌉', prio: 64 };
@@ -244,6 +263,7 @@
   const CEMENTERIO = /納骨|霊園|墓地|columbari|tanatori|crematori|cementeri|cementiri|cemetery|friedhof|cimeti[eè]re|cimitero|panteó|panteón/i;
   function interes(el) {
     const tags = el.tags || {}, c = clasificar(tags), nm = tags.name || '';
+    if (tags._must === 0) return null;   // (corrección a mano: no es imprescindible)
     const sl = +tags._wp || 0, her = tags._her != null ? +tags._her : tags.heritage ? 1 : 0;
     // (los cementerios famosos —la Recoleta, Père-Lachaise, Highgate— sí son imprescindibles)
     if (!c || MUST_NO.test(c.kind) || (CEMENTERIO.test(nm) && sl < 15)) return null;
@@ -292,12 +312,14 @@
   // Los imprescindibles de una ciudad: los N lugares de más interés dentro de su término (sin repetir el mismo sitio)
   function elegirImprescindibles(els, N) {
     const sc = [];
-    for (const el of els) { const r = interes(el); if (r) sc.push({ el, r }); }
-    sc.sort((a, b) => b.r.puntos - a.r.puntos || (a.el.id < b.el.id ? -1 : 1));
+    // (una corrección a mano: «no es imprescindible» lo quita; «sí lo es» lo pone primero, sin topes —correcciones.json, tags._must—)
+    for (const el of els) { if (el.tags && el.tags._must === 0) continue; const r = interes(el) || (el.tags && el.tags._must === 1 && { c: clasificar(el.tags), puntos: 0 }); if (r && r.c) sc.push({ el, r }); }
+    const forz = (x) => (x.el.tags && x.el.tags._must === 1 ? 1 : 0);
+    sc.sort((a, b) => forz(b) - forz(a) || b.r.puntos - a.r.puntos || (a.el.id < b.el.id ? -1 : 1));
     const list = [];
     for (const { el, r } of sc) {
       const pos = [el.lat, el.lon], nm = el.tags.name;
-      if (topeMust(list, r.c.kind, N)) continue;
+      if (!(el.tags && el.tags._must === 1) && topeMust(list, r.c.kind, N)) continue;
       if (repetidoMust(list, pos, nm)) continue;
       list.push({ q: el.id, name: nm, pos, kind: r.c.kind, emoji: r.c.emoji, sl: el.tags._wp || 0, interes: r.puntos });
       if (list.length >= N) break;
@@ -373,6 +395,9 @@
       inst: tags.amenity === 'university',   // (la institución, no un edificio: ver edificioDe)
       oblig: !!tags._oblig,   // (añadido a mano, scripts/pois/obligatorios.json: sale siempre; y must —imprescindible de su ciudad, lo marca quien lo sabe—, también)
       townhall: c.kind === 'Ayuntamiento', church: /^(Iglesia|Basílica|Catedral)$/.test(c.kind), points: 100 * RARITY[rarity].mult,
+      // revisado a mano (correcciones.json le dio su tipo): no se pierde por cupos ni separación
+      revisado: !!tags._tipo,
+      ...(tags._must === 1 ? { must: true } : {}),   // (corrección a mano: imprescindible aunque no venga en la lista de la precarga)
       // icónicos: SIEMPRE visibles, sin separación mínima ni cupo de zona: ayuntamiento, catedral, basílica, castillo,
       // estación histórica, Patrimonio de la Humanidad o nacional, lo famoso de verdad (12+ idiomas) y los palacios,
       // museos, estadios, zoos, parques temáticos y monasterios con artículo en 5+ idiomas. El resto compite por su
@@ -579,7 +604,7 @@
       const icon = lm.oblig || lm.must || (lm.principal && (((iconN[zk] || 0) < C.ICON_MAX && (iconKindN[kk] || 0) < C.ICON_KIND_MAX) || lm.wp >= C.WORLD_FAMOUS));   // (lo añadido a mano, sin cupos)
       const shop = lm.kind === 'Comercio emblemático';
       // lo importante aparece siempre: desde 110 puntos, sin cupos ni separación (como los icónicos, pero contando cupo)
-      const imp = icon || lm.prio >= C.IMPORTANTE;
+      const imp = icon || lm.revisado || lm.prio >= C.IMPORTANTE;
       // (lo de guía no se queda fuera por cupos: «no te dejes nada importante», el usuario, 20-nov-2026. Los servicios —una
       // biblioteca, un mercado de barrio— siguen con su cupo)
       // (una biblioteca protegida es un monumento: la Casanatense. Y con techo: en el km² más denso del mundo —las tumbas
@@ -604,7 +629,8 @@
         const variedad = serv || shop || !catalogado || (kindN[kk] || 0) + (candZ[zk] || 0) - (candK[kk] || 0) >= zq;
         if (!sinCupo && variedad && (kindN[kk] || 0) >= kq) { why.set(lm.id, 'ya hay ' + kq + ' de su tipo en la zona'); continue; }
         // lo flojo solo rellena zonas con poco (en el Gòtic no hace falta; en un barrio sin monumentos, sí)
-        if (!imp && !shop && lm.prio < C.RELLENO && (allN[zk] || 0) >= C.RELLENO_HASTA) { why.set(lm.id, 'poco interés para una zona que ya tiene ' + (allN[zk] || 0) + ' lugares'); continue; }
+        // (lo que recomienda una guía nunca es «poco interés»: la cripta arqueológica de San Vicente Mártir de Valencia)
+        if (!imp && !shop && !(lm.guia > 0) && lm.prio < C.RELLENO && (allN[zk] || 0) >= C.RELLENO_HASTA) { why.set(lm.id, 'poco interés para una zona que ya tiene ' + (allN[zk] || 0) + ' lugares'); continue; }
         // varios edificios del mismo sitio (TV3…): uno (un obligatorio/imprescindible no cae por nombre parecido, salvo duplicado idéntico < 80 m)
         if (near(kept, lm, 300, (o) => (o.name === lm.name && d2(o, lm) < 6400) || (!lm.oblig && !lm.must && (o.name === lm.name || (o.kind === lm.kind && sameN(o, lm))) && d2(o, lm) < (o.kind === lm.kind ? 90000 : 6400)))) { why.set(lm.id, 'mismo nombre que otro ya elegido'); continue; }
         if (lm.kind === 'Estación' && !lm.wiki && !lm.wd) {
@@ -612,7 +638,8 @@
           if (near(osmGrid, lm, 500, parque) || near(kept, lm, 500, parque)) { why.set(lm.id, 'estación que se llama como el parque'); continue; }
         }
         // separación (60 m) solo para el relleno: lo que tiene interés de guía (75+) sale aunque tenga otro al lado
-        if (!imp && lm.prio < C.SIN_SEPARACION) {
+        // (lo que recomienda una guía tampoco necesita separación: la cripta arqueológica de San Vicente, a 17 m de la catedral)
+        if (!imp && !(lm.guia > 0) && lm.prio < C.SIN_SEPARACION) {
           // (lo famoso y el patrimonio catalogado con nombre propio pueden estar a 35 m: en un casco antiguo los edificios
           // catalogados van pegados —Can Vallhonrat junto al Ayuntamiento de Cornellà— y se conquistan por separado)
           const cerca = lm.wp >= 8 || (lm.her >= 1 && !(lm.desglose && lm.desglose.direccion)), gap2 = sq(cerca ? C.FAMOUS_GAP : C.MIN_GAP);
@@ -623,6 +650,8 @@
       keep.add(lm.id); gridAdd(kept, lm);
       why.set(lm.id, isC ? 'conquistado' : icon ? 'icónico' : 'entra');
       // (los comercios históricos tienen su propio cupo de tipo y no quitan sitio al resto: los pidió el jugador)
+      // (lo revisado a mano entra de más, como lo conquistado: no le quita el sitio a nadie —la Plaza Pío Baroja de Bilbao se caía—)
+      if (lm.revisado && !icon) continue;
       if (icon) { iconN[zk] = (iconN[zk] || 0) + 1; iconKindN[kk] = (iconKindN[kk] || 0) + 1; }
       else if (!isC) { if (!shop) zoneN[zk] = (zoneN[zk] || 0) + 1; kindN[kk] = (kindN[kk] || 0) + 1; }
       if (!shop) allN[zk] = (allN[zk] || 0) + 1;
