@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.41 · 28 de noviembre de 2026
+- Motor de lugares definitivo (España): todas las clases de Wikidata decididas, 206 correcciones de 16 ciudades revisadas como guía turística, colección de referencia de 1 263 lugares; lo que recomiendan las guías ya no se pierde
+
 ## v0.9.40 · 28 de noviembre de 2026
 - Barrios solo oficiales (fuera los generados de la v0.9.39 en 312 ciudades), motor de lugares revisado: plazas de toros con su tipo, vuelven el Apollo, Studio 54, estadios y lugares de guía, fuera el metro y los nombres de Wikimedia, sin cartas repetidas; precarga reclasificada y descargas que ya no se quedan viejas
 

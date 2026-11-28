@@ -1,10 +1,10 @@
 {
-  "version": "0.9.40",
-  "notes": "Barrios solo oficiales (fuera los generados de la v0.9.39 en 312 ciudades), motor de lugares revisado: plazas de toros con su tipo, vuelven el Apollo, Studio 54, estadios y lugares de guía, fuera el metro y los nombres de Wikimedia, sin cartas repetidas; precarga reclasificada y descargas que ya no se quedan viejas",
+  "version": "0.9.41",
+  "notes": "Motor de lugares definitivo (España): todas las clases de Wikidata decididas, 206 correcciones de 16 ciudades revisadas como guía turística, colección de referencia de 1 263 lugares; lo que recomiendan las guías ya no se pierde",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.40/pintamapa-web-0.9.40.zip",
-  "checksum": "b31a12f63f056feb6bb528829948f083108e8b93a0d88a812ed05e0c837ecb6c",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.40/PintaMapa-v0.9.40.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.41/pintamapa-web-0.9.41.zip",
+  "checksum": "72945573bbba822e6cfd78923396f5695f33d8213567dfa8b0d6418f63cc2e6d",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.41/PintaMapa-v0.9.41.apk"
 }
