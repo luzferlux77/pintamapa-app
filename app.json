@@ -1,10 +1,10 @@
 {
-  "version": "0.9.39",
-  "notes": "Barrios oficiales INE 2025 calle a calle en Cataluña y España (+312 ciudades nuevas, 372 totales en España y 7 barrios oficiales de Cornellà incluida la Gavarra) y contorno de barrio discreto bajo lo pintado",
+  "version": "0.9.40",
+  "notes": "Barrios solo oficiales (fuera los generados de la v0.9.39 en 312 ciudades), motor de lugares revisado: plazas de toros con su tipo, vuelven el Apollo, Studio 54, estadios y lugares de guía, fuera el metro y los nombres de Wikimedia, sin cartas repetidas; precarga reclasificada y descargas que ya no se quedan viejas",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.39/pintamapa-web-0.9.39.zip",
-  "checksum": "adec26722b9717ed07b72ce2143e3a3e75fb95e1786858dc015776073413f2ed",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.39/PintaMapa-v0.9.39.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.40/pintamapa-web-0.9.40.zip",
+  "checksum": "b31a12f63f056feb6bb528829948f083108e8b93a0d88a812ed05e0c837ecb6c",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.40/PintaMapa-v0.9.40.apk"
 }

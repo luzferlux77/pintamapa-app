@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.40 · 28 de noviembre de 2026
+- Barrios solo oficiales (fuera los generados de la v0.9.39 en 312 ciudades), motor de lugares revisado: plazas de toros con su tipo, vuelven el Apollo, Studio 54, estadios y lugares de guía, fuera el metro y los nombres de Wikimedia, sin cartas repetidas; precarga reclasificada y descargas que ya no se quedan viejas
+
 ## v0.9.39 · 27 de noviembre de 2026
 - Barrios oficiales INE 2025 calle a calle en Cataluña y España (+312 ciudades nuevas, 372 totales en España y 7 barrios oficiales de Cornellà incluida la Gavarra) y contorno de barrio discreto bajo lo pintado
 
