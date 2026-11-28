@@ -1,10 +1,10 @@
 {
-  "version": "0.9.41",
-  "notes": "Motor de lugares definitivo (España): todas las clases de Wikidata decididas, 206 correcciones de 16 ciudades revisadas como guía turística, colección de referencia de 1 263 lugares; lo que recomiendan las guías ya no se pierde",
+  "version": "0.9.42",
+  "notes": "Motor de lugares: revisadas 40 ciudades españolas como guía turística (562 correcciones, referencia de 2 949 lugares); Torre de Hércules faro, sinagogas de Toledo, estadios desaparecidos fuera; sin barrios inventados en ciudades sin límites oficiales",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.41/pintamapa-web-0.9.41.zip",
-  "checksum": "72945573bbba822e6cfd78923396f5695f33d8213567dfa8b0d6418f63cc2e6d",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.41/PintaMapa-v0.9.41.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.42/pintamapa-web-0.9.42.zip",
+  "checksum": "ee00a490f9fae02bb0d49cc2c66bddb6b1e39340aaedf1a033450f28129154e5",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.42/PintaMapa-v0.9.42.apk"
 }

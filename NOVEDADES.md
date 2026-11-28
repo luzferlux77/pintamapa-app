@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.42 · 28 de noviembre de 2026
+- Motor de lugares: revisadas 40 ciudades españolas como guía turística (562 correcciones, referencia de 2 949 lugares); Torre de Hércules faro, sinagogas de Toledo, estadios desaparecidos fuera; sin barrios inventados en ciudades sin límites oficiales
+
 ## v0.9.41 · 28 de noviembre de 2026
 - Motor de lugares definitivo (España): todas las clases de Wikidata decididas, 206 correcciones de 16 ciudades revisadas como guía turística, colección de referencia de 1 263 lugares; lo que recomiendan las guías ya no se pierde
 
