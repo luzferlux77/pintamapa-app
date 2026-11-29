@@ -1,10 +1,10 @@
 {
-  "version": "0.9.42",
-  "notes": "Motor de lugares: revisadas 40 ciudades españolas como guía turística (562 correcciones, referencia de 2 949 lugares); Torre de Hércules faro, sinagogas de Toledo, estadios desaparecidos fuera; sin barrios inventados en ciudades sin límites oficiales",
+  "version": "0.9.43",
+  "notes": "Lugares revisados en 10 ciudades más: Vitoria, Jerez, Almería, Vigo, Castellón, Pontevedra, Soria, Huelva, Jaén y Badajoz",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.42/pintamapa-web-0.9.42.zip",
-  "checksum": "ee00a490f9fae02bb0d49cc2c66bddb6b1e39340aaedf1a033450f28129154e5",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.42/PintaMapa-v0.9.42.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.43/pintamapa-web-0.9.43.zip",
+  "checksum": "0601e7814d4e7e5fe0598e9ebd8f3aad6e197213952406a5ca03cd142affe514",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.43/PintaMapa-v0.9.43.apk"
 }

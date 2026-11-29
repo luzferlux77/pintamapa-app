@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.43 · 29 de noviembre de 2026
+- Lugares revisados en 10 ciudades más: Vitoria, Jerez, Almería, Vigo, Castellón, Pontevedra, Soria, Huelva, Jaén y Badajoz
+
 ## v0.9.42 · 28 de noviembre de 2026
 - Motor de lugares: revisadas 40 ciudades españolas como guía turística (562 correcciones, referencia de 2 949 lugares); Torre de Hércules faro, sinagogas de Toledo, estadios desaparecidos fuera; sin barrios inventados en ciudades sin límites oficiales
 
