@@ -122,6 +122,12 @@
     '⭐ imprescindible': ['⭐ imprescindible', '⭐ must-see', '⭐ incontournable'],
     '⭐ Imprescindibles': ['⭐ Imprescindibles', '⭐ Must-sees', '⭐ Incontournables'],
     'Imprescindible': ['Imprescindible', 'Must-see', 'Incontournable'],
+    // (banner de captura: auditoría v0.9.43, I18N-01)
+    '{r} · quédate cerca': ['{r} · queda’t a prop', '{r} · stay close', '{r} · reste près'],
+    'Imprescindible · {r} · quédate cerca': ['Imprescindible · {r} · queda’t a prop', 'Must-see · {r} · stay close', 'Incontournable · {r} · reste près'],
+    '{n} lugares a la vez': ['{n} llocs alhora', '{n} places at once', '{n} lieux à la fois'],
+    '¡Ya!': ['Ja!', 'Got it!', 'Ça y est !'],
+    'Origen de actualización no reconocido': ['Origen d’actualització no reconegut', 'Unrecognised update source', 'Source de mise à jour non reconnue'],
     'Imprescindibles': ['Imprescindibles', 'Must-sees', 'Incontournables'],
     'Imprescindibles de': ['Imprescindibles de', 'Must-sees of', 'Incontournables de'],
     'Sobre de conquista': ['Sobre de conquesta', 'Conquest pack', 'Paquet de conquête'],

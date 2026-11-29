@@ -581,7 +581,7 @@
         ${R.nuevas ? rec('🖌️', 'Más calles nuevas', dist(R.nuevas.st.painted), R.nuevas) : ''}
         ${R.rapido ? rec('⚡', 'Ritmo más rápido', pace(mov(R.rapido), R.rapido.st.walked), R.rapido) : ''}
         ${A.bestDay && !(R.nuevas && dayKey(R.nuevas.start) === A.bestDay[0] && Math.abs(R.nuevas.st.painted - A.bestDay[1].painted) < 1) ? rec('📅', 'Mejor día', dist(A.bestDay[1].painted) + ' nuevos', null, dia(A.bestDay[0] + 'T12:00')) : ''}
-        ${rec('🔥', 'Racha más larga', plural(A.maxStreak, 'día', 'días'), null, (st.streak || 0) > 1 ? 'ahora ' + st.streak : '')}
+        ${rec('🔥', 'Racha más larga', plural(A.maxStreak, 'día', 'días'), null, PM.rachaViva(st) > 1 ? 'ahora ' + PM.rachaViva(st) : '')}
         ${rec('✖️', 'Mejor combo', 'x' + (st.bestCombo || 0))}</div></div>`;
       return h;
     }

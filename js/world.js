@@ -2070,6 +2070,9 @@ PM.world = (function () {
           }
           v = null;
         }
+        // (una carta con TU foto no se quita: al borrarla se iba también la entrada de la foto y la imagen quedaba huérfana en el
+        // móvil, fuera de la copia y de la nube —auditoría v0.9.43, DATA-02—)
+        if (v === 'quitar' && s.cardPhotos && s.cardPhotos[id]) v = null;
         if (v === 'quitar') {
           delete s.landmarks[id];
           for (const k of ['cardInfo', 'cardPhotos']) if (s[k]) delete s[k][id];

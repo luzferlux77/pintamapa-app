@@ -64,6 +64,18 @@ PM.ayer = function () {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 };
 
+// la racha que sigue viva HOY: stats.streak solo se recalcula al pintar (game.markActiveDay), así que tras días sin salir
+// guardaba el número viejo y se enseñaba —y avisaba de que «termina hoy»— una racha ya perdida (auditoría v0.9.43, UI-01).
+// Viva = jugaste hoy o ayer, o anteayer con un escudo que la salvará al volver a pintar
+PM.rachaViva = function (st) {
+  const d = st && st.lastDay;
+  if (!d || !st.streak) return 0;
+  if (d === PM.today() || d === PM.ayer()) return st.streak;
+  const a = new Date(); a.setDate(a.getDate() - 2);
+  const ante = a.getFullYear() + '-' + String(a.getMonth() + 1).padStart(2, '0') + '-' + String(a.getDate()).padStart(2, '0');
+  return d === ante && (st.shields || 0) > 0 ? st.streak : 0;
+};
+
 // número con decimales a la manera de cada idioma (1,10 en castellano; 1.10 en inglés)
 PM._decF = {};
 PM.dec = (n, d = 1) => (PM._decF[d] || (PM._decF[d] = new Intl.NumberFormat(PM.LOCALE || 'es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }))).format(n);

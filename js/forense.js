@@ -114,7 +114,9 @@
           const h = (tipo) => ({ desde: minDe(a.t), hasta: minDe(b.t), m: Math.round(d), tipo, a: a.p, b: b.p, ta: a.t, tb: b.t, vMax: vPersona, guias: entre.map((f) => [f.la, f.lo, Math.round(f.a), f.t]) });
           if (d < 100) { informe.parado++; if (dt > 300) corte = true; }
           else if (entre.length) informe.huecos.push(h('sin satélites'));
-          else if (conPausas) informe.huecos.push(h('sin datos'));
+          // (sin ninguna lectura, como en directo —main.js, vuelta larga—: más de 20 min sin la app no se adivina por dónde
+          // fuiste; antes se rellenaba cualquier hueco por la ruta más corta y sumaba km no andados: auditoría v0.9.43, GPS-01)
+          else if (conPausas && dt <= 20 * 60) informe.huecos.push(h('sin datos'));
           // (un paseo de antes no tiene sus pausas apuntadas: un hueco sin ninguna lectura puede ser una pausa, y en pausa no se
           // pinta nada. Se deja como estaba)
           else { corte = true; informe.sinDatos++; }

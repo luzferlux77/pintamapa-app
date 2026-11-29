@@ -3,6 +3,9 @@
 // inclinación del móvil; se voltea al tocarla. Se usa en la app y en «Mi progreso».
 PM.tcg = (function () {
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // (peticiones a Wikidata/Wikipedia con tiempo máximo, como el resto de la app: sin red, el texto de la carta se quedaba
+  // esperando para siempre —auditoría v0.9.43—)
+  const conTope = () => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {});
   // El nombre de la carta NUNCA se corta (petición del usuario, 13-nov-2026: salía «Torre de telecomunicaciones de…»). Se
   // calcula el tamaño de letra por su longitud, simulando el salto de línea palabra a palabra: en 2 líneas si cabe sin
   // bajar mucho la letra; si no, en 3. Como depende solo del texto, sale igual en la carta grande, en las miniaturas del
@@ -119,14 +122,14 @@ PM.tcg = (function () {
     if (d.wiki && /^[a-z]{2,3}:/.test(d.wiki)) { [lang, title] = [d.wiki.split(':')[0], d.wiki.split(':').slice(1).join(':')]; }
     if (d.wd) {
       try {
-        const j = await (await fetch(`https://www.wikidata.org/wiki/Special:EntityData/${d.wd}.json`)).json();
+        const j = await (await fetch(`https://www.wikidata.org/wiki/Special:EntityData/${d.wd}.json`, conTope())).json();
         const sl = (Object.values(j.entities)[0] || {}).sitelinks || {};
         const site = sl[L + 'wiki'] ? L + 'wiki' : null;   // (siempre en el idioma elegido)
         if (site) { lang = L; title = sl[site].title; }
       } catch (e) {}
     }
     if (!title || lang !== L) return null;
-    const j = await (await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&origin=*&titles=${encodeURIComponent(title)}`)).json();
+    const j = await (await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&origin=*&titles=${encodeURIComponent(title)}`, conTope())).json();
     let t = (Object.values((j.query && j.query.pages) || {})[0] || {}).extract || '';
     t = t.replace(/\s+/g, ' ').trim();
     if (t.length > 700) { const c = t.slice(0, 700); t = c.slice(0, Math.max(c.lastIndexOf('. ') + 1, 400)) || c; if (!/[.!?]$/.test(t)) t += '…'; }
@@ -392,7 +395,7 @@ PM.tcg = (function () {
     const wb = ov.querySelector('[data-a=wiki]');
     if (wb) {
       // solo Wikidata: se busca en qué idioma hay artículo (español, catalán, inglés… el primero que exista)
-      if (!d.wiki && d.wd && !d._wikiUrl) fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${d.wd}&props=sitelinks/urls&format=json&origin=*`)
+      if (!d.wiki && d.wd && !d._wikiUrl) fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${d.wd}&props=sitelinks/urls&format=json&origin=*`, conTope())
         .then((r) => r.json()).then((j) => {
           const sl = ((j.entities || {})[d.wd] || {}).sitelinks || {};
           const pick = [((PM.i18n && PM.i18n.lang) || 'es') + 'wiki', 'eswiki', 'cawiki', 'glwiki', 'euwiki', 'enwiki', 'frwiki', 'itwiki', 'ptwiki', 'dewiki'].find((k) => sl[k]) || Object.keys(sl).find((k) => /wiki$/.test(k) && !/commons|species/.test(k));

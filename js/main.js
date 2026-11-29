@@ -111,14 +111,6 @@
       'symbol-sort-key': ['get', 'z'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.55, 15, 0.85, 17, 1] } }, true);
   }
   map.on('style.load', () => { mapReady = true; PM.mapStyle.enhance(map, curStyle); iconMade.clear(); addOverlay(); set3D(false); flushLandmarks(true); if (placesOff) setPlaces(true, true); });
-  // marcador HTML (lugares, banderas, etiquetas)
-  function htmlMarker(p, html, opts = {}) {
-    const el = document.createElement('div');
-    el.innerHTML = html;
-    if (opts.onClick) el.addEventListener('click', (e) => { e.stopPropagation(); opts.onClick(); });
-    if (opts.z) el.style.zIndex = opts.z;
-    return new maplibregl.Marker({ element: el, anchor: opts.anchor || 'center' }).setLngLat(ll(p)).addTo(map);
-  }
 
   function paintColor() { return S().color; }
   function applyTheme() {
@@ -1273,7 +1265,7 @@
     const ring = el.querySelector('.cr-fg'), bar = el.querySelector('.cap-bar i'), sec = el.querySelector('.cap-sec');
     if (ring) ring.style.strokeDashoffset = (125.66 * (1 - frac)).toFixed(2);
     if (bar) bar.style.width = (frac * 100).toFixed(1) + '%';
-    if (sec) sec.textContent = left > 0 ? `${left} s` : '¡Ya!';
+    if (sec) sec.textContent = left > 0 ? `${left} s` : PM.t('¡Ya!');
     el.classList.add('show');
     el.classList.toggle('urgente', left <= 3 && left > 0);
     // Tensión auditiva y háptica en los últimos 3-2-1 segundos antes del sobre
@@ -1285,7 +1277,17 @@
     }
   }
   // quieto junto al monumento no llegan lecturas nuevas del GPS: se comprueba cada segundo con la última posición
-  setInterval(() => { if (session && !session.paused) checkDwell(pos, Date.now(), !document.hidden, true); }, 1000);
+  // (pero solo si esa posición es reciente: al volver del bolsillo —la web congelada—, recuperando el diario o con lecturas en
+  // cola, `pos` es la de hace minutos y la captura se daba sin haber estado los 10 s; entonces vuelve a contar desde ahora:
+  // auditoría v0.9.43, GPS-02)
+  setInterval(() => {
+    if (!session || session.paused) return;
+    if (mode === 'gps' && (recuperando || recPromesa || vivasEnCola.length || !lastFixT || Date.now() - lastFixT > 30000)) {
+      const ahora = Date.now(); for (const dw of Object.values(dwells)) if (!dw.rec) dw.since = ahora;
+      return;
+    }
+    checkDwell(pos, Date.now(), !document.hidden, true);
+  }, 1000);
   if (W.proteger) W.proteger((id) => !!dwells[id]);   // (lo que estás capturando no desaparece del mapa a mitad, aunque cambie la selección)   // también en el bolsillo: quieto junto a un lugar, el GPS no manda nada nuevo
 
   function checkLandmarks(p, visible = true, t = Date.now()) {
@@ -2911,7 +2913,6 @@
   const hudSet = (key, el, fn, v) => { if (hudCache.get(key) === v) return; hudCache.set(key, v); fn(typeof el === 'string' ? $(el) : el, v); };
   const setT = (sel, v) => hudSet('t' + sel, sel, (e, x) => { e.textContent = x; }, String(v));
   const setW = (sel, v) => hudSet('w' + sel, sel, (e, x) => { e.style.width = x; }, String(v));
-  const setH = (el, v) => hudSet('h' + el.id, el, (e, x) => { e.innerHTML = x; }, String(v));
   // los porcentajes recorren todos los tramos del barrio y todas las zonas: solo si has pintado algo, cambias de sitio o pasa 1 s
   let hudV = null;
   function hudPct(id, B, city) {
@@ -3477,7 +3478,7 @@
   async function scheduleStreakReminder() {
     const L = LN(); if (!L) return;
     try { await L.cancel({ notifications: [{ id: 7001 }] }); } catch (e) {}
-    const st = S().stats || {}, streak = st.streak || 0;
+    const st = S().stats || {}, streak = PM.rachaViva(st);
     if (!streak || st.lastDay === PM.today()) return;
     const at = new Date(); at.setHours(20, 30, 0, 0);
     if (at <= new Date()) return;
@@ -3679,7 +3680,8 @@
     try { data = await buildBackup(); } catch (e) { if (msg) msg.textContent = '❌ ' + PM.t('No se pudo preparar la copia') + ': ' + ((e && e.message) || e); return; }
     const falta = copiaIncompleta(data);
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-    const name = `PintaMapa-${(PM.player ? PM.player.slug : 'partida')}-${new Date().toISOString().slice(0, 10)}.json`;
+    // (fecha local con hora y minuto: dos copias del mismo día ya no se pisan, y de madrugada no lleva la fecha de ayer —UTC—: DATA-03)
+    const ahoraC = new Date(), name = `PintaMapa-${(PM.player ? PM.player.slug : 'partida')}-${PM.today()}-${String(ahoraC.getHours()).padStart(2, '0')}${String(ahoraC.getMinutes()).padStart(2, '0')}.json`;
     const mb = (blob.size / 1048576).toFixed(1);
     const FS = isNative && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
     if (FS) {
@@ -3851,7 +3853,7 @@
     const ahora = new Date(), med = new Date(ahora); med.setHours(24, 0, 0, 0);
     const minLeft = Math.max(1, Math.floor((med - ahora) / 60000));
     const hLeft = Math.floor(minLeft / 60), mLeft = minLeft % 60;
-    let html = `<div class="mis-head"><span>🔥 Racha: <b>${st.streak || 0} día${st.streak === 1 ? '' : 's'}</b>${st.shields ? `<span class="hm-shields" title="Escudos de racha (salvan 1 día sin salir)">🛡️ ${st.shields}</span>` : ''}</span>
+    let html = `<div class="mis-head"><span>🔥 Racha: <b>${PM.rachaViva(st)} día${PM.rachaViva(st) === 1 ? '' : 's'}</b>${st.shields ? `<span class="hm-shields" title="Escudos de racha (salvan 1 día sin salir)">🛡️ ${st.shields}</span>` : ''}</span>
       <span class="mis-timer">⏳ ${hLeft}h ${String(mLeft).padStart(2, '0')}m</span></div>`;
     html += weekStripHTML();
     html += d.missions.map((m) => `<div class="mission ${m.done ? 'done' : ''}">
@@ -3983,7 +3985,7 @@
         <button class="pf-lvl" id="pf-lvl">${lp.tier ? lp.tier.icon + ' ' : '⭐ '}Nivel ${lp.label} ›</button>
         <div class="pf-xp"><i style="width:${(lp.pct * 100).toFixed(1)}%"></i></div>
         <small>${PM.fmtNum(s.xp)} pts · ${lp.max ? '¡nivel máximo!' : `faltan ${PM.fmtNum(lp.need - lp.cur)} para el ${lp.nextLabel}`}</small>
-        ${D.first ? `<small class="pf-since">Pintando desde ${new Date(D.first).toLocaleDateString(PM.LOCALE, { month: 'long', year: 'numeric' })} · 🔥 ${st.streak || 0} día${st.streak === 1 ? '' : 's'} de racha${st.shields ? ` · 🛡️ ${st.shields}` : ''}</small>` : ''}</div></div>
+        ${D.first ? `<small class="pf-since">Pintando desde ${new Date(D.first).toLocaleDateString(PM.LOCALE, { month: 'long', year: 'numeric' })} · 🔥 ${PM.rachaViva(st)} día${PM.rachaViva(st) === 1 ? '' : 's'} de racha${st.shields ? ` · 🛡️ ${st.shields}` : ''}</small>` : ''}</div></div>
       <div class="pf-tabs">${[['res', 'Resumen'], ['cit', 'Ciudades'], ['aj', 'Ajustes']].map(([k, l]) => `<button data-tab="${k}" class="${profTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 
     // (v0.9: tres pestañas y sin accesos rápidos. Paseos, Álbum y Misiones están en la barra de abajo; Logros y el vídeo de la
@@ -4271,7 +4273,7 @@
     if (!PM.player || !players.length) { el.innerHTML = ''; return; }
     const s = S(), lp = G.levelProgress(), st = s.stats || {};
     const nB = Object.keys(s.conqueredB || {}).length, nL = Object.keys(s.landmarks || {}).length;
-    const today = PM.today(), streak = st.streak || 0, yest = PM.ayer();
+    const today = PM.today(), streak = PM.rachaViva(st), yest = PM.ayer();
     const d = s.daily && s.daily.date === today ? s.daily : null;
     // Píldora motivadora «Casi lo tienes»: la señal más cercana a recompensa
     let nudge = '';
