@@ -186,6 +186,9 @@ PM.sobre = (function () {
     const pack = ov.querySelector('.sb-pack'), [cvA, cvB] = ov.querySelectorAll('.sb-cv');
     requestAnimationFrame(() => ov.classList.add('on'));
     PM.vibrate(20);
+    // presentimiento (mejoras de enganche, 30-nov-2026): una épica o una legendaria tiembla UNA vez antes de poder rasgarla, sin
+    // decir cuál es; la sorpresa sigue en la carta. Las comunes y raras, quietas
+    if (k >= 2 && !reduce) setTimeout(() => { if (!document.getElementById('sobre') || ov.classList.contains('abierto')) return; ov.classList.add('presiente'); PM.vibrate(k >= 3 ? [20, 40, 20, 40, 30] : [15, 40, 15]); }, 950);
     ruido(0.5, 0.14, 500, 1600);   // (llega volando)
 
     // fase: 0 sobre cerrado · 1 abriéndose · 2 carta boca abajo · 3 carta vuelta
@@ -425,6 +428,8 @@ PM.sobre = (function () {
   #sobre.gira .sb-flota2 { animation: none; }
   #sobre.gira .sb-dorso { animation: sbDorso .9s both; }
   #sobre.r-legendario.gira .sb-escena { animation: sbTiembla .5s .1s; }
+  #sobre.presiente:not(.abierto) .sb-escena { animation: sbTiembla .3s; }
+  #sobre.r-legendario.presiente:not(.abierto) .sb-escena { animation: sbTiembla .45s; }
   #sobre.shiny.gira .sb-carta { filter: drop-shadow(0 0 22px #ff2e88) drop-shadow(0 0 22px #22d3ee); }
   /* guía: una frase en cada momento */
   #sobre .sb-guia { position: absolute; left: 0; right: 0; bottom: calc(30px + env(safe-area-inset-bottom)); text-align: center; z-index: 4; height: 1.6em; }

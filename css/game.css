@@ -52,8 +52,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #badges { position: absolute; z-index: 500; left: 12px; top: calc(160px + var(--safe-top)); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; pointer-events: none; }
 .badge { box-shadow: var(--shadow); background: var(--panel); border: 1px solid var(--line); padding: 5px 10px; border-radius: 99px; font-size: 12px; }
 .badge.bad { border-color: #ef4444; color: #dc2626; }
-#gps, #aura, #loading { display: none; }
-#gps.show, #aura.show, #loading.show { display: block; }
+#gps, #aura, #boost, #loading { display: none; }
+#gps.show, #aura.show, #boost.show, #loading.show { display: block; }
 .badge.aura { border-color: var(--gold); color: var(--gold); animation: glow 1.2s 6 alternate; }
 .badge.gold { background: linear-gradient(90deg, #8a6100, #ffc531); color: #1a1200; font-weight: 700; }
 @keyframes glow { to { box-shadow: 0 0 14px var(--gold); } }
@@ -765,6 +765,13 @@ body.dark .col-card .col-tier.tr-oro { color: #facc15; }
 body:has(#capture.show) #guia { display: none; }
 /* con el marcador de combo a la derecha, los avisos se apartan a su izquierda en vez de quedar debajo */
 body:has(#combo.show):not(:has(#sheet.show)) #toasts { left: 12px; transform: none; width: calc(100vw - 132px); align-items: flex-start; }
+/* tesoros del día: un regalo que se mece una vez al aparecer (nada en bucle: batería) */
+.tesoro { border: 0; background: #fff; width: 38px; height: 38px; border-radius: 50%; font-size: 21px; line-height: 38px; padding: 0; cursor: pointer;
+  box-shadow: 0 0 0 3px #f59e0b, 0 6px 16px rgba(15, 23, 42, .3); animation: tesoroSale .9s cubic-bezier(.3,1.5,.5,1) both; }
+body.dark .tesoro { background: #1e293b; }
+@keyframes tesoroSale { 0% { transform: scale(0) rotate(-20deg); } 60% { transform: scale(1.15) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+/* carta nueva: línea de colección (imprescindibles de la ciudad, brillante garantizada) */
+.tcg-badge .tcg-col { display: block; font-size: 12.5px; font-weight: 700; letter-spacing: 0; text-transform: none; opacity: .92; margin-top: 4px; }
 /* resumen del paseo: sello de récord y «+N %» del barrio (mejora 10) */
 .sum-record { display: inline-block; margin: 0 0 6px; padding: 5px 12px; border-radius: 999px; background: #fef3c7; color: #92400e; font-weight: 800; font-size: 14px; }
 body.dark .sum-record { background: #422006; color: #facc15; }

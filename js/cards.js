@@ -344,6 +344,22 @@ PM.cards = (function () {
       points: 100 * ((PM.world.RARITY[rec.rarity] || {}).mult || 1) * (rec.must ? 2 : 1) * (rec.shiny ? 2 : 1), number: number(id), total: all.length, player: PM.player && PM.player.name };
   }
 
+  // «Momento de colección» al conseguir una carta (mejoras de enganche, 30-nov-2026): cuántos imprescindibles de la ciudad llevas y,
+  // si te faltan pocos, cuántos; y si la brillante garantizada está cerca. Es el «casi lo tengo» de los juegos de colección
+  function coleccion(id) {
+    const rec = recOf(id), out = [];
+    try {
+      const L = rec && rec.city && PM.world.mustLists ? PM.world.mustLists()[rec.city] : null;
+      if (L && L.length) {
+        const got = L.filter((e) => e.id && S().landmarks[e.id]).length, falta = L.length - got;
+        out.push(falta === 0 ? '🏆 ' + PM.t('¡Tienes todos los imprescindibles de {c}!', { c: rec.city })
+          : '⭐ ' + PM.t('Imprescindibles de {c}: {g}/{n}', { c: rec.city, g: got, n: L.length }) + (falta <= 3 ? ' · ' + (falta === 1 ? PM.t('¡te falta 1!') : PM.t('¡te faltan {n}!', { n: falta })) : ''));
+      }
+      const sin = (S().stats || {}).sinBrillo || 0;
+      if (rec && !rec.shiny && sin >= 30) out.push('✨ ' + PM.t('Brillante garantizada en {n} cartas como mucho', { n: Math.max(1, 40 - sin) }));
+    } catch (e) { /* sin datos: sin línea */ }
+    return out.length ? out.map((x) => `<small class="tcg-col">${PM.esc(x)}</small>`).join('') : '';
+  }
   async function open(id, opts = {}) {
     if (!recOf(id)) return;
     let primera = !!opts.isNew;   // (carta recién conquistada: antes de verla, se abre su sobre —sobre.js—)
@@ -351,7 +367,7 @@ PM.cards = (function () {
       const d = await dataFor(id);
       if (primera) { primera = false; try { await PM.need('js/sobre.js'); return PM.sobre.abrir(d, show); } catch (e) { /* sin el sobre: la carta directamente */ } }
       PM.tcg.open(d, {
-        badge: opts.isNew ? `${PM.t(recOf(id).shiny ? '✨ ¡CARTA BRILLANTE! ✨' : recOf(id).must ? '⭐ ¡IMPRESCINDIBLE! ⭐' : '¡Nueva carta!')} ${opts.pts ? '+' + opts.pts + ' pts' : ''}` : '',   // (traducido antes de juntarlo: BUG-07)
+        badge: opts.isNew ? `${PM.t(recOf(id).shiny ? '✨ ¡CARTA BRILLANTE! ✨' : recOf(id).must ? '⭐ ¡IMPRESCINDIBLE! ⭐' : '¡Nueva carta!')} ${opts.pts ? '+' + opts.pts + ' pts' : ''}${coleccion(id)}` : '',   // (traducido antes de juntarlo: BUG-07)
         actions: [{ ico: 'camara', label: d.own ? PM.t('Cambiar foto') : d.img ? PM.t('Tu foto') : PM.t('Hazle la foto'), primary: !d.img, on: () => editPhoto(id, show) }],
         onText: (t) => { const ci = S().cardInfo[id] || (S().cardInfo[id] = { v: 3, t: Date.now(), lang: LANG() }); ci.text = t; ci.lang = LANG(); ci.v = 3; ci.t = Date.now(); delete ci.none; PM.state.save(); },
       });

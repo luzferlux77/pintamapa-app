@@ -120,7 +120,7 @@
     add({ id: 'pm-lms', type: 'symbol', source: 'pm-lms', layout: { 'icon-image': ['get', 'icon'], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
       'symbol-sort-key': ['get', 'z'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.55, 15, 0.85, 17, 1] } }, true);
   }
-  map.on('style.load', () => { mapReady = true; PM.mapStyle.enhance(map, curStyle); iconMade.clear(); addOverlay(); set3D(false); flushLandmarks(true); if (placesOff) setPlaces(true, true); });
+  map.on('style.load', () => { mapReady = true; PM.mapStyle.enhance(map, curStyle); iconMade.clear(); addOverlay(); set3D(false); flushLandmarks(true); if (placesOff) setPlaces(true, true); pintarTesoros(); });
 
   function paintColor() { return S().color; }
   function applyTheme() {
@@ -1230,7 +1230,14 @@
     if (mode !== 'gps' || document.hidden || !lastFixT || Date.now() - lastFixT < 15000 || (speed === 0 && !tooFast)) return;
     speed = 0; tooFast = false; updateSpeedBadge();
   }, 3000);
-  setInterval(() => { if (session && !session.paused) checkNearMust(pos); }, 5000);
+  setInterval(() => { if (session && !session.paused) { checkNearMust(pos); revisarTesoros(pos); } verBoost(); }, 5000);
+  // la pintura ×2 de un tesoro, a la vista mientras dure (con los minutos que quedan)
+  function verBoost() {
+    const el = $('#boost'); if (!el) return;
+    const q = (S().boostHasta || 0) - Date.now(), on = q > 0 && !!session;
+    el.classList.toggle('show', on);
+    if (on) el.textContent = '🎁 ' + PM.t('Pintura ×2 · {m} min', { m: Math.max(1, Math.ceil(q / 60000)) });
+  }
 
   // Captura por permanencia: CAPTURE_SECONDS seguidos a menos de CAPTURE_RADIUS del monumento.
   // t = hora real de la lectura GPS (con la pantalla bloqueada las lecturas llegan luego, en lote).
@@ -3603,6 +3610,69 @@
       try { await L.schedule({ notifications: [{ id: 7100, channelId: 'cerca', ...NO_EXACTA, title: PM.t(title), body: PM.t(body), schedule: { at: new Date(Date.now() + 300) } }] }); } catch (e) {}
     })();
   }
+  // ---------------- Tesoros del día (mejoras de enganche, 30-nov-2026) ----------------
+  // Cada día, en tu primer paseo, se esconden 3 tesoros en calles a 250-900 m de donde empiezas (separados entre sí). Están en el
+  // mapa; lo que hay dentro no se sabe hasta llegar (a 25 m, paseando): puntos, un cofre grande, pintura ×2 durante 15 min o un
+  // escudo de racha. Recompensa variable, que es lo que más engancha, pero siempre andando: sin paseo no se recogen
+  const TESORO_R = 25;
+  var tesoroMk = [];   // (var: style.load lo puede pedir antes de llegar aquí)
+  function tesorosHoy() { const t = S().tesoros; return t && t.date === PM.today() && Array.isArray(t.items) ? t : null; }
+  function pintarTesoros() {
+    tesoroMk.forEach((m) => m.remove()); tesoroMk = [];
+    const T = tesorosHoy();
+    if (!T || !mapReady || !window.maplibregl) return;
+    for (const it of T.items) {
+      if (!it || it.ok || !PM.puntoOk(it.pos)) continue;
+      const el = document.createElement('button');
+      el.className = 'tesoro'; el.type = 'button'; el.textContent = '🎁'; el.setAttribute('aria-label', PM.t('Tesoro escondido'));
+      el.addEventListener('click', (e) => { e.stopPropagation(); huntTarget = { id: null, name: PM.t('Tesoro escondido'), emoji: '🎁', pos: it.pos }; updateRadar(); toast('🎁 ' + PM.t('Tesoro escondido: el radar te lleva hasta él'), 'info', 2500); });
+      tesoroMk.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(ll(it.pos)).addTo(map));
+    }
+  }
+  function crearTesoros(p) {
+    if (tesorosHoy() || !p) return;
+    const cand = [];
+    for (const id in W.pieces) {
+      const pc = W.pieces[id];
+      if (pc.trail || !pc.pts || pc.pts.length < 2 || pc.len < 15) continue;
+      const m = pc.pts[pc.pts.length >> 1], d = PM.geo.dist(p, m);
+      if (d >= 250 && d <= 900) cand.push(m);
+    }
+    if (cand.length < 12) return;   // (aún no hay calles cargadas alrededor: se intenta en la siguiente vuelta)
+    const items = [];
+    for (let k = 0; k < 60 && items.length < 3; k++) {
+      const m = cand[Math.floor(Math.random() * cand.length)];
+      if (items.every((t) => PM.geo.dist(t.pos, m) > 300)) items.push({ pos: [+m[0].toFixed(6), +m[1].toFixed(6)], ok: 0 });
+    }
+    if (!items.length) return;
+    S().tesoros = { date: PM.today(), items }; PM.state.save();
+    pintarTesoros();
+    toast('🎁 ' + (items.length === 1 ? PM.t('Hoy hay un tesoro escondido cerca: está en el mapa.') : PM.t('Hoy hay {n} tesoros escondidos cerca: están en el mapa.', { n: items.length })), 'gold', 6000);
+  }
+  function abrirTesoro(it) {
+    const s = S(), r = Math.random();
+    it.ok = 1;
+    let txt;
+    if (r < 0.06 && (s.stats.shields || 0) < 2) { s.stats.shields = (s.stats.shields || 0) + 1; txt = '🛡️ ' + PM.t('¡Un escudo de racha!'); }
+    else if (r < 0.18) { s.boostHasta = Math.max(Date.now(), s.boostHasta || 0) + 15 * 60000; txt = '🖌️ ' + PM.t('¡Pintura ×2 durante 15 minutos!'); }
+    else if (r < 0.42) { const n = 500 + Math.round(Math.random() * 8) * 50; G.addXP(n, 'tesoro'); txt = '💰 ' + PM.t('¡Cofre grande! +{n} puntos', { n: PM.fmtNum(n) }); }
+    else { const n = 150 + Math.round(Math.random() * 5) * 50; G.addXP(n, 'tesoro'); txt = '🪙 ' + PM.t('¡Monedas! +{n} puntos', { n: PM.fmtNum(n) }); }
+    PM.state.save();
+    pintarTesoros();
+    const quedan = tesorosHoy().items.filter((x) => !x.ok).length;
+    toast(`🎁 ${PM.t('¡Tesoro!')} ${txt}${quedan ? ' · ' + PM.t('Quedan {n} hoy', { n: quedan }) : ' · ' + PM.t('¡Los has encontrado todos!')}`, 'gold', 6000);
+    if (huntTarget && !huntTarget.id && huntTarget.emoji === '🎁') { huntTarget = null; updateRadar(); }
+    if (!document.hidden) { confetti({ n: 120 }); PM.sound.capture(); }
+    PM.vibrate([40, 30, 40, 30, 120]);
+    notify('🎁 ' + PM.t('¡Tesoro!'), txt);
+  }
+  function revisarTesoros(p) {
+    if (!p) return;
+    if (!tesorosHoy()) { crearTesoros(p); return; }
+    if (!tesoroMk.length && tesorosHoy().items.some((x) => !x.ok)) pintarTesoros();
+    for (const it of tesorosHoy().items) if (it && !it.ok && PM.puntoOk(it.pos) && PM.geo.dist(p, it.pos) <= TESORO_R) abrirTesoro(it);
+  }
+
   // imprescindible cerca (≤ 200 m, una vez al día cada uno)
   function checkNearMust(p) {
     if (!session || session.paused) return;
@@ -3986,8 +4056,21 @@
       html += `<div class="mission chest"><div class="mt">🎁 Cofre diario: completa las 3<span>+1.000 + 🛡️</span></div>
         <small>Incluye un escudo de racha si no estás al máximo (máx. 2)</small></div>`;
     }
+    // tesoros del día: cuántos llevas y un botón que fija el más cercano en el radar
+    const TH = tesorosHoy();
+    if (TH && TH.items.length) {
+      const cog = TH.items.filter((x) => x && x.ok).length, quedan = TH.items.filter((x) => x && !x.ok && PM.puntoOk(x.pos));
+      html += `<div class="mission ${quedan.length ? '' : 'done'}"><div class="mt">🎁 ${PM.t('Tesoros de hoy')}: ${cog}/${TH.items.length}<span>${quedan.length ? '?' : '✅'}</span></div>
+        ${quedan.length ? `<small>${PM.t('Lo que hay dentro no se sabe hasta llegar.')}</small><button class="chest-btn" id="ir-tesoro">🧭 ${PM.t('Ir al más cercano')}</button>` : ''}</div>`;
+    }
     openSheet('🎯 Misiones de hoy', html, 'nav-missions');
     updateNavBadges();
+    if ($('#ir-tesoro')) $('#ir-tesoro').addEventListener('click', () => {
+      const q = tesorosHoy().items.filter((x) => x && !x.ok && PM.puntoOk(x.pos)).sort((a, b) => PM.geo.dist(pos, a.pos) - PM.geo.dist(pos, b.pos))[0];
+      if (!q) return;
+      huntTarget = { id: null, name: PM.t('Tesoro escondido'), emoji: '🎁', pos: q.pos }; closeSheet(); updateRadar();
+      map.easeTo({ center: ll(q.pos), duration: 700 });
+    });
     if ($('#open-chest')) $('#open-chest').addEventListener('click', () => {
       if (G.openChest()) { updateHUD(); updateNavBadges(); panelMissions(); }
     });
@@ -4000,7 +4083,7 @@
     const from = PM.xpForLevel(lp.level), to = PM.xpForLevel(lp.level + 1);
     const LBL = { paint: '🖌️ Pintar calles nuevas', landmark: '📸 Capturar lugares', revisit: '🔁 Volver a lugares', conquest: '🚩 Conquistar barrios',
       perfect: '💯 Barrios al 100 %', city: '👑 Conquistar ciudades', mission: '🎯 Misiones diarias', chest: '🎁 Cofre diario', set: '🗂️ Colecciones',
-      photo: '📷 Fotos de cromos', rank: '🏅 Rangos de barrio', shiny: '✨ Cartas brillantes', can: '🪣 Botes (antiguos)', bones: '🦴 Huesos (antiguos)', mystery: '🕵️ Calles misteriosas (antiguas)', otros: '✨ Otros' };
+      photo: '📷 Fotos de cromos', rank: '🏅 Rangos de barrio', shiny: '✨ Cartas brillantes', tesoro: '🎁 Tesoros del día', can: '🪣 Botes (antiguos)', bones: '🦴 Huesos (antiguos)', mystery: '🕵️ Calles misteriosas (antiguas)', otros: '✨ Otros' };
     const by = Object.assign({}, s.xpBy || {});
     const known = Object.values(by).reduce((a, b) => a + b, 0);
     if (s.xp - known > 0) by.antes = s.xp - known;   // puntos de antes de que se registrara el desglose

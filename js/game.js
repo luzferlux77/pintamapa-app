@@ -284,6 +284,7 @@ PM.game = (function () {
     if (!calma) { combo++; lastPaintT = now; if (combo > s.stats.bestCombo) s.stats.bestCombo = combo; }
     let pts = 10 * (calma ? 1 : comboMult());
     if (nearLandmark) pts *= 2;           // aura de monumento
+    if (!calma && s.boostHasta && now < s.boostHasta) pts *= 2;   // premio de un tesoro: pintura ×2 un rato (main.js, tesoros del día)
     addXP(pts, 'paint');
     if (!calma) {
       progressMission('paint', piece.len);
@@ -425,6 +426,7 @@ PM.game = (function () {
 
   // ---------------- Monumentos ----------------
   const REVISIT_MS = 20 * 60 * 60 * 1000;   // "vuelve cada día": a partir de 20 h de la última visita
+  const BRILLO_MAX = 40;
   function visitLandmark(lm, at) {
     const s = S();
     const rec = s.landmarks[lm.id];
@@ -437,8 +439,10 @@ PM.game = (function () {
         her: lm.her || 0, anio: lm.anio || 0, vis: lm.vis || 0, wp: lm.wp || 0, ...(lm.arq ? { arq: 1 } : {}),      // (para la descripción y vigencia de la carta)
         city: PM.world.cityAt(lm.pos), barrio: (PM.world.barrioAt(lm.pos) || {}).name || null };
       if (lm.must) s.landmarks[lm.id].must = 1;   // imprescindible de su ciudad: vale el doble
-      // carta BRILLANTE: 1 de cada 50 capturas sale dorada (vale el doble)
-      if (Math.random() < 1 / 50) { s.landmarks[lm.id].shiny = 1; s.stats.shiny = (s.stats.shiny || 0) + 1; }
+      // carta BRILLANTE: 1 de cada 50 capturas sale dorada (vale el doble). Garantizada como mucho cada BRILLO_MAX cartas nuevas
+      // (mejoras de enganche, 30-nov-2026: la suerte emociona, la garantía evita la racha mala; la carta nueva avisa de cuánto falta)
+      s.stats.sinBrillo = (s.stats.sinBrillo || 0) + 1;
+      if (Math.random() < 1 / 50 || s.stats.sinBrillo >= BRILLO_MAX) { s.landmarks[lm.id].shiny = 1; s.stats.shiny = (s.stats.shiny || 0) + 1; s.stats.sinBrillo = 0; }
       setTimeout(checkSets, 100);
       s.stats.captures++;
       if (/^(Iglesia|Iglesia principal|Basílica|Catedral|Templo|Ermita \/ Monasterio)$/.test(lm.kind)) s.stats.churches++;
