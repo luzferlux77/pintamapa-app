@@ -1,10 +1,10 @@
 {
-  "version": "0.9.46",
-  "notes": "Mejoras fase 1: avisos arriba sin pisarse, lo pintado se ve mucho mejor (también de noche), el trazo nuevo brilla al pintarlo, resumen del paseo con antes y después, récords y botón de compartir, y «Casi lo tienes»: el mapa marca las calles que te faltan para conquistar el barrio",
+  "version": "0.9.47",
+  "notes": "Mejoras fase 2: tesoros del día escondidos cerca (monedas, cofres, pintura ×2 o escudos), carta brillante garantizada, la carta nueva dice cuántos imprescindibles te faltan y los sobres épicos y legendarios tiemblan antes de abrirse",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.46/pintamapa-web-0.9.46.zip",
-  "checksum": "1b7593a47b44e589a7a2a6304f458f613eedd1725d9af846253dabb2e6acca54",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.46/PintaMapa-v0.9.46.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.47/pintamapa-web-0.9.47.zip",
+  "checksum": "e3ee9d8c407c330ab14742326b7643089baede1a15e74942afaea062b6639847",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.47/PintaMapa-v0.9.47.apk"
 }

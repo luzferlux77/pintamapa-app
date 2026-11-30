@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.47 · 30 de noviembre de 2026
+- Mejoras fase 2: tesoros del día escondidos cerca (monedas, cofres, pintura ×2 o escudos), carta brillante garantizada, la carta nueva dice cuántos imprescindibles te faltan y los sobres épicos y legendarios tiemblan antes de abrirse
+
 ## v0.9.46 · 30 de noviembre de 2026
 - Mejoras fase 1: avisos arriba sin pisarse, lo pintado se ve mucho mejor (también de noche), el trazo nuevo brilla al pintarlo, resumen del paseo con antes y después, récords y botón de compartir, y «Casi lo tienes»: el mapa marca las calles que te faltan para conquistar el barrio
 
