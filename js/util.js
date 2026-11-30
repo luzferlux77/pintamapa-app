@@ -564,3 +564,22 @@ PM.ciudadValida = function (ci) {
   if (out.must != null) out.must = Array.isArray(out.must) ? out.must.filter((m) => m && typeof m === 'object' && okP(m.pos) && typeof m.name === 'string') : null;
   return out;
 };
+
+// Compartir una imagen (data URL PNG): en el móvil con el menú de compartir de Android; en la web con navigator.share o, si no
+// hay, descargándola. Devuelve true si se pudo
+PM.compartirImagen = async function (url, nombre, texto) {
+  try {
+    const C = window.Capacitor, P = C && C.Plugins;
+    if (C && C.isNativePlatform && C.isNativePlatform() && P.Filesystem && P.Share) {
+      const f = await P.Filesystem.writeFile({ path: nombre + '.png', data: url.split(',')[1], directory: 'CACHE' });
+      await P.Share.share({ title: 'PintaMapa', text: texto, files: [f.uri] });
+      return true;
+    }
+    if (navigator.canShare) {
+      const file = new File([await (await fetch(url)).blob()], nombre + '.png', { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: texto }); return true; }
+    }
+    const a = document.createElement('a'); a.href = url; a.download = nombre + '.png'; a.click();
+    return true;
+  } catch (e) { return false; }
+};

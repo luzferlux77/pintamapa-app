@@ -71,7 +71,7 @@
     for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; out.push(ll(PM.geo.offset(c, Math.cos(a) * r, Math.sin(a) * r))); }
     return { type: 'Feature', properties: props || {}, geometry: { type: 'Polygon', coordinates: [out] } };
   };
-  const SRC = ['pm-streets', 'pm-painted', 'pm-barrios', 'pm-terr', 'pm-halos', 'pm-fx', 'pm-fxline', 'pm-lms', 'pm-mano'];
+  const SRC = ['pm-streets', 'pm-casi', 'pm-painted', 'pm-fresh', 'pm-barrios', 'pm-terr', 'pm-halos', 'pm-fx', 'pm-fxline', 'pm-lms', 'pm-mano'];
   let FUN = null;   // foto de perfil (js/fun.js)
   const srcData = {}; SRC.forEach((id) => (srcData[id] = FC([])));
   function setSrc(id, fc) { srcData[id] = fc; const src = mapReady && map.getSource(id); if (src) src.setData(fc); }
@@ -84,7 +84,13 @@
     const firstSym = (map.getStyle().layers || []).find((l) => l.type === 'symbol');   // lo pintado, por debajo de los nombres de calle
     const add = (l, top) => { if (!map.getLayer(l.id)) map.addLayer(l, top ? undefined : firstSym && firstSym.id); };
     const round = { 'line-cap': 'round', 'line-join': 'round' };
-    add({ id: 'pm-streets', type: 'line', source: 'pm-streets', filter: ['!=', ['get', 't'], 1], layout: round, paint: { 'line-color': '#9aa3b5', 'line-opacity': 0.38, 'line-width': zw(0.8, 2.4, 6) } });
+    // (lo que falta por pintar, visible: gris pizarra y más grueso que las aceras punteadas del mapa base; antes gris al 0,38 y casi
+    // no se distinguía —revisión de interfaz v0.9.44, UI-09—)
+    const oscuro = S().theme === 'dark';
+    add({ id: 'pm-streets', type: 'line', source: 'pm-streets', filter: ['!=', ['get', 't'], 1], layout: round, paint: { 'line-color': oscuro ? '#64748b' : '#94a3b8', 'line-opacity': oscuro ? 0.7 : 0.75, 'line-width': zw(1, 3, 7) } });
+    // «casi lo tienes»: las calles sin pintar que te faltan para la siguiente meta del barrio, en ámbar discontinuo (el color de los
+    // objetivos: en tu color se confundían con lo ya pintado)
+    add({ id: 'pm-casi', type: 'line', source: 'pm-casi', layout: { 'line-join': 'round' }, paint: { 'line-color': '#f59e0b', 'line-opacity': 0.95, 'line-width': zw(1.6, 4.5, 10), 'line-dasharray': [1.4, 1.1] } });
     add({ id: 'pm-trails', type: 'line', source: 'pm-streets', filter: ['==', ['get', 't'], 1], paint: { 'line-color': '#9a8a66', 'line-opacity': 0.85, 'line-width': zw(0.8, 2.2, 4), 'line-dasharray': [1.5, 2] } });
     // barrios conquistados: su zona teñida del color de su rango (debajo de lo pintado). La medalla ya no va en el mapa, donde
     // se perdía entre los lugares: va en su botón redondo (#btn-medalla)
@@ -95,8 +101,12 @@
     add({ id: 'pm-barrio-conq', type: 'line', source: 'pm-barrios', filter: ['==', ['get', 'c'], 1], layout: round,
       paint: { 'line-color': ['match', ['get', 'rk'], 1, PM.RANKS[1].color, 2, PM.RANKS[2].color, 3, PM.RANKS[3].color, PM.RANKS[0].color], 'line-opacity': 0.72,
         'line-width': ['+', ['case', ['==', ['get', 'cur'], 1], 2.6, 1.8], ['*', 0.5, ['get', 'rk']]] } });
-    add({ id: 'pm-glow', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': paintColor(), 'line-opacity': 0.22, 'line-width': zw(4, 14, 30), 'line-blur': zw(2, 6, 12) } });
-    add({ id: 'pm-paint', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': paintExpr(), 'line-width': zw(1.6, 5, 11, ['+', 1, ['*', 0.2, ['get', 'h']]]) } });
+    // (lo pintado resalta siempre: en claro con un filo blanco debajo —al sol, sobre el beige—; en oscuro, halo más fuerte y línea
+    // 1 px más gruesa. UI-02)
+    add({ id: 'pm-glow', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': paintColor(), 'line-opacity': oscuro ? 0.35 : 0.22, 'line-width': zw(4, 14, 30), 'line-blur': zw(2, 6, 12) } });
+    if (!oscuro) add({ id: 'pm-paint-filo', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': zw(2.8, 7, 14, ['+', 1, ['*', 0.2, ['get', 'h']]]) } });
+    add({ id: 'pm-paint', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': paintExpr(), 'line-width': oscuro ? zw(2.2, 6, 12, ['+', 1, ['*', 0.2, ['get', 'h']]]) : zw(1.6, 5, 11, ['+', 1, ['*', 0.2, ['get', 'h']]]) } });
+    add({ id: 'pm-fresh', type: 'line', source: 'pm-fresh', layout: round, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['get', 'o'], 'line-width': zw(1.6, 5, 11, ['get', 'k']) } });
     // halo de los conquistados: simbólico (tamaño fijo en pantalla, no el radio real); solo mientras pintas.
     // Las ondas y el latido de los imprescindibles van aparte, con CSS (fxSync): así el mapa no se redibuja sin parar.
     const haloVis = { visibility: haloOn ? 'visible' : 'none' };
@@ -372,6 +382,21 @@
     PM.vibrate([80, 50, 80, 50, 200]);
   }
   let fxRaf = 0, fwRaf = 0;
+  // El trazo recién pintado «se seca»: nace 1,7 veces más ancho y más claro y en 0,7 s se asienta en la línea de verdad (revisión de
+  // interfaz v0.9.44, mejora 7). Solo con la pantalla encendida y solo mientras quede algún tramo fresco: no anima nada en bucle
+  let frescos = [], frescoRaf = 0;
+  function trazoFresco(pts) {
+    if (!mapReady || !pts || pts.length < 2) return;
+    const c = paintColor().replace('#', ''), claro = c.length === 6 ? '#' + [0, 2, 4].map((i) => { const v = parseInt(c.substr(i, 2), 16); return Math.round(v + (255 - v) * 0.4).toString(16).padStart(2, '0'); }).join('') : paintColor();
+    frescos.push({ pts, t0: performance.now(), c: claro });
+    if (frescos.length > 12) frescos.shift();
+    if (!frescoRaf) frescoRaf = requestAnimationFrame(function paso(now) {
+      frescos = frescos.filter((x) => now - x.t0 < 700);
+      setSrc('pm-fresh', FC(frescos.map((x) => { const e = 1 - Math.pow(1 - (now - x.t0) / 700, 2); return lineF(x.pts, { k: 1.7 - 0.7 * e, o: 0.95 * (1 - e), c: x.c }); })));
+      frescoRaf = frescos.length && !document.hidden ? requestAnimationFrame(paso) : 0;
+      if (!frescoRaf && frescos.length) { frescos = []; setSrc('pm-fresh', FC([])); }
+    });
+  }
   const reduceMotion = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
   function fireworks() {
     if (fwRaf) { cancelAnimationFrame(fwRaf); fwRaf = 0; }
@@ -442,9 +467,11 @@
   }
   // intensidad del trazo según las pasadas: 1 vez = normal · 2-3 · 4-6 · 7+ = tu ruta habitual
   function heatLevel(id) { const n = (S().heat || {})[id] || 1; return n >= 7 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0; }
+  // las calles que más repites: en claro el color se oscurece con cada pasada; en oscuro se ACLARA (antes también se oscurecía y
+  // tus calles favoritas eran las que menos se veían de noche —UI-02—)
   function heatColor(l) {
-    const c = paintColor().replace('#', ''), k = [0, 0.2, 0.36, 0.5][l];
-    const ch = (i) => Math.round(parseInt(c.substr(i, 2), 16) * (1 - k)).toString(16).padStart(2, '0');
+    const c = paintColor().replace('#', ''), oscuro = S().theme === 'dark', k = (oscuro ? [0, 0.15, 0.3, 0.45] : [0, 0.2, 0.36, 0.5])[l];
+    const ch = (i) => { const v = parseInt(c.substr(i, 2), 16); return Math.round(oscuro ? v + (255 - v) * k : v * (1 - k)).toString(16).padStart(2, '0'); };
     return c.length === 6 ? '#' + ch(0) + ch(2) + ch(4) : paintColor();
   }
 
@@ -2151,7 +2178,8 @@
   function startSession() {
     if (placesOff) setPlaces(false, true);   // pintando, los lugares se ven siempre (si no, pasarías de largo)
     nuevoTramo();
-    session = { start: Date.now(), resumedAt: Date.now(), elapsed: 0, paused: false, st: newSessionStats(), track: [] };
+    // (xp0 y bPint: el «antes» del resumen —nivel al empezar y metros pintados en cada barrio—, revisión de interfaz, mejora 10)
+    session = { start: Date.now(), resumedAt: Date.now(), elapsed: 0, paused: false, st: newSessionStats(), track: [], xp0: S().xp || 0, bPint: {} };
     lastP = null; walkAnchor = null; cortarUnion();
     // (el diario GPS se vacía solo si el paseo anterior ya está revisado: si empiezas otro justo al terminar, antes se borraba lo
     // que la revisión aún no había leído y el paseo quedaba «revisado» sin datos —auditoría v0.9.29, FOR-03—. Sin vaciar no se
@@ -2590,6 +2618,7 @@
     return [n, m];
   }
   function endSession() {
+    limpiarCasi();   // (fuera las calles marcadas de «casi lo tienes»)
     if (!session) return;
     flushHeldFix();
     nuevoTramo();
@@ -2712,9 +2741,19 @@
     const caps = Object.entries(S().landmarks || {}).filter(([, r]) => r && r.t >= s.start && r.t <= fin);
     const lp = G.levelProgress();
     const B = curBarrio && W.barrios[curBarrio], bPct = B && B.total && W.barrioComplete(curBarrio) ? G.barrioProgress(curBarrio) * 100 : null;
+    // «antes → después» (revisión de interfaz, mejora 10): las barras suben desde donde estaban al empezar, una sola vez
+    const lp0 = s.xp0 != null ? PM.levelInfo(s.xp0) : lp, subeNivel = lp0.label !== lp.label;
+    const pctNivel0 = subeNivel ? 0 : lp0.pct * 100;
+    const bPct0 = bPct != null && s.bPint && B.total ? Math.max(0, bPct - (s.bPint[curBarrio] || 0) / B.total * 100) : bPct;
+    // récord: mejor que todos los paseos anteriores (y había alguno con el que compararse)
+    const antes = (S().walks || []).filter((w) => w && w.st && w.id !== String(s.start));
+    const maxDe = (k) => antes.reduce((m, w) => Math.max(m, w.st[k] || 0), 0);
+    const record = antes.length >= 2 && st.painted > 50 && st.painted > maxDe('painted') ? PM.t('Récord: más calles nuevas')
+      : antes.length >= 2 && st.walked > 200 && st.walked > maxDe('walked') ? PM.t('Récord: tu paseo más largo') : '';
     const extra = [st.captures ? `🏛️ ${st.captures} ${st.captures === 1 ? 'lugar' : 'lugares'}` : '', st.conquests ? `🚩 ${st.conquests} ${st.conquests === 1 ? 'barrio conquistado' : 'barrios conquistados'}` : '',
       st.repassed ? `🔥 ${PM.fmtDist(st.repassed)} repasados` : '', st.bestCombo > 1 ? `✖️ combo x${st.bestCombo}` : '', kmh > 0.5 && kmh < 25 ? `⚡ ${PM.dec(kmh, 1)} km/h` : ''].filter(Boolean);
     openSheet('🏁 Paseo completado', `
+      ${record ? `<div class="sum-record">🏅 ${esc(record)}</div>` : ''}
       <p class="muted">${new Date(s.start).toLocaleString(PM.LOCALE, { dateStyle: 'medium', timeStyle: 'short' })}${movMs < s.elapsed - 60000 ? ` · total ${fmtTime(s.elapsed)}` : ''}</p>
       ${miniTrackSVG(s.track, paintColor())}
       <div class="stats cuatro">
@@ -2726,9 +2765,9 @@
       ${extra.length ? `<p class="sum-extra">${extra.map((x) => `<span>${x}</span>`).join(' · ')}</p>` : ''}
       ${caps.length ? `<div class="sum-caps">${caps.map(([id, r]) => { const rc = (W.RARITY[r.rarity] || W.RARITY.comun).color; return `<button class="sum-cap" data-cid="${esc(id)}" style="--sc-c:${rc}"><span>${esc(r.emoji || '📍')}</span><b>${esc(r.name)}</b></button>`; }).join('')}</div>` : ''}
       <div class="sum-barrio">
-        <div class="mt"><span>${lp.tier ? lp.tier.icon : '⭐'} Nivel ${lp.label}</span><span>${lp.max ? 'Máx.' : Math.round(lp.pct * 100) + ' %'}</span></div>
-        <div class="bar"><i style="width:${(lp.pct * 100).toFixed(1)}%"></i></div>
-        ${bPct != null ? `<div class="mt" style="margin-top:8px"><span>📍 ${esc(B.name || 'Tu barrio')}</span><span>${PM.dec(bPct, 1)} %</span></div><div class="bar"><i style="width:${Math.min(100, bPct).toFixed(1)}%"></i></div>` : ''}
+        <div class="mt"><span>${lp.tier ? lp.tier.icon : '⭐'} ${subeNivel ? `${PM.t('Nivel {n}', { n: lp0.label })} → <b>${lp.label}</b>` : `Nivel ${lp.label}`}</span><span>${lp.max ? 'Máx.' : Math.round(lp.pct * 100) + ' %'}</span></div>
+        <div class="bar"><i class="sube" data-a="${Math.min(100, lp.pct * 100).toFixed(1)}" style="width:${pctNivel0.toFixed(1)}%"></i></div>
+        ${bPct != null ? `<div class="mt" style="margin-top:8px"><span>📍 ${esc(B.name || 'Tu barrio')}</span><span>${PM.dec(bPct, 1)} %${bPct - bPct0 >= 0.05 ? ` <em class="sum-mas">+${PM.dec(bPct - bPct0, 1)}</em>` : ''}</span></div><div class="bar"><i class="sube" data-a="${Math.min(100, bPct).toFixed(1)}" style="width:${Math.min(100, bPct0).toFixed(1)}%"></i></div>` : ''}
       </div>
       ${informeGPS(st)}
       ${st.repaso ? `<p class="muted">🧩 Repaso: he pintado ${PM.fmtDist(st.repaso)} que se habían quedado sin pintar en tu recorrido.</p>` : ''}
@@ -2736,13 +2775,66 @@
       ${st.painted > 0 ? '' : '<p class="muted">Hoy no pintaste calles nuevas: prueba por calles que aún estén grises.</p>'}
       <div class="sum-acts">
         ${s.elapsed >= 120000 ? '<button class="btn on" id="sum-detail">🎬 Vídeo y estadísticas</button>' : ''}
+        ${(s.track || []).filter(Boolean).length > 1 ? '<button class="btn" id="sum-share">📤 Compartir</button>' : ''}
         <button class="btn" id="sum-close">🗺️ Al mapa</button>
       </div>`);
+    // (las barras suben desde el «antes» una sola vez, 0,9 s)
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('#sheet .bar i.sube[data-a]').forEach((i) => { i.style.transition = 'width .9s cubic-bezier(.2,.8,.2,1)'; i.style.width = i.dataset.a + '%'; })));
+    if ($('#sum-share')) $('#sum-share').addEventListener('click', () => compartirPaseo(s, record));
     if ($('#sum-detail')) $('#sum-detail').addEventListener('click', () => openWalk(S().walks.find((w) => w.id === String(s.start))));
     if ($('#sum-close')) $('#sum-close').addEventListener('click', closeSheet);
     document.querySelectorAll('.sum-cap[data-cid]').forEach((b) => b.addEventListener('click', () => PM.cards.open(b.dataset.cid)));
     if ($('#gps-bat')) $('#gps-bat').addEventListener('click', async () => { try { await PmSys.requestBattery(); } catch (e) { toast('Ábrelo en Ajustes → Aplicaciones → PintaMapa → Batería → Sin restricciones', 'warn', 6000); } });
     if (st.painted > 0 || st.captures > 0) { confetti({ n: 100 }); PM.sound.capture(); PM.vibrate([60, 40, 120]); }
+  }
+
+  // Imagen del paseo para compartir (revisión de interfaz, mejora 10): tu trazo grande, las cifras y el sello de récord. Es la versión
+  // rápida del vídeo: una imagen fija, al momento
+  async function compartirPaseo(s, record) {
+    const st = s.st, color = paintColor(), W0 = 1080, H0 = 1350;
+    const cv = document.createElement('canvas'); cv.width = W0; cv.height = H0;
+    const x = cv.getContext('2d'), font = (w, px) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    const g = x.createLinearGradient(0, 0, 0, H0); g.addColorStop(0, '#0f172a'); g.addColorStop(1, '#1e293b');
+    x.fillStyle = g; x.fillRect(0, 0, W0, H0);
+    // el trazo
+    const segs = []; let cur = [];
+    for (const q of s.track || []) { if (!q) { if (cur.length > 1) segs.push(cur); cur = []; } else cur.push(q); }
+    if (cur.length > 1) segs.push(cur);
+    const all = segs.flat();
+    if (all.length > 1) {
+      let a = 90, b = -90, l = 180, r = -180;
+      all.forEach((q) => { a = Math.min(a, q[0]); b = Math.max(b, q[0]); l = Math.min(l, q[1]); r = Math.max(r, q[1]); });
+      const k = Math.cos((a + b) / 2 * Math.PI / 180), sx = Math.max(1e-5, (r - l) * k), sy = Math.max(1e-5, b - a);
+      const bx = 90, by = 210, bw = W0 - 180, bh = 720, sc = Math.min(bw / sx, bh / sy);
+      const ox = bx + (bw - sx * sc) / 2, oy = by + (bh - sy * sc) / 2;
+      const P = (q) => [ox + (q[1] - l) * k * sc, oy + (b - q[0]) * sc];
+      x.lineCap = 'round'; x.lineJoin = 'round';
+      for (const [w, al] of [[34, 0.18], [12, 1]]) {
+        x.strokeStyle = color; x.globalAlpha = al; x.lineWidth = w;
+        for (const sg of segs) { x.beginPath(); sg.forEach((q, i) => { const [px, py] = P(q); if (i) x.lineTo(px, py); else x.moveTo(px, py); }); x.stroke(); }
+      }
+      x.globalAlpha = 1;
+      const [fx, fy] = P(all[0]), [lx, ly] = P(all[all.length - 1]);
+      x.fillStyle = '#22c55e'; x.beginPath(); x.arc(fx, fy, 16, 0, 7); x.fill();
+      x.fillStyle = '#fff'; x.beginPath(); x.arc(lx, ly, 18, 0, 7); x.fill(); x.fillStyle = color; x.beginPath(); x.arc(lx, ly, 11, 0, 7); x.fill();
+    }
+    x.textAlign = 'center'; x.fillStyle = '#fff';
+    x.font = font(900, 72); x.fillText('PintaMapa', W0 / 2, 110);
+    x.font = font(500, 34); x.globalAlpha = 0.75;
+    x.fillText(new Date(s.start).toLocaleDateString(PM.LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }), W0 / 2, 160); x.globalAlpha = 1;
+    if (record) { x.font = font(800, 40); x.fillStyle = '#facc15'; x.fillText('🏅 ' + record, W0 / 2, 985); x.fillStyle = '#fff'; }
+    const cifras = [[PM.fmtDist(st.walked), PM.t('caminados')], [PM.fmtDist(st.painted), PM.t('calles nuevas')], [fmtTime(PM.movingMs(s)), PM.t('en movimiento')]];
+    cifras.forEach(([v, l], i) => {
+      const cx = W0 / 6 + i * W0 / 3;
+      x.font = font(900, 64); x.fillText(v, cx, 1110);
+      x.font = font(500, 30); x.globalAlpha = 0.7; x.fillText(l, cx, 1156); x.globalAlpha = 1;
+    });
+    x.fillStyle = color; x.fillRect(0, H0 - 120, W0, 120);
+    x.fillStyle = '#fff'; x.font = font(700, 38); x.fillText(PM.t('Pinta tu ciudad andando'), W0 / 2, H0 - 48);
+    const dia = new Date(s.start), p2 = (n) => String(n).padStart(2, '0');
+    const ok = await PM.compartirImagen(cv.toDataURL('image/png'), `PintaMapa-paseo-${dia.getFullYear()}-${p2(dia.getMonth() + 1)}-${p2(dia.getDate())}`,
+      PM.t('He pintado {d} de calles en PintaMapa 🖌️', { d: PM.fmtDist(st.painted || st.walked) }));
+    if (!ok) toast('No se pudo compartir la imagen', 'warn');
   }
 
   // Detalle de un paseo (estadísticas tipo Strava, vídeo y exportar GPX/KML/KMZ…)
@@ -3142,9 +3234,11 @@
         paintedF.push(lineF(d.piece.pts, { h: 0 })); paintedAdd = true;   // solo el tramo nuevo (y sus uniones con lo ya pintado)
         for (const j of W.joinsOf(d.piece, (id) => !!S().painted[id])) paintedF.push(lineF(j, { h: 0 }));
         geoAdd(d.piece);
+        if (session && session.bPint && d.piece.barrio && !d.piece.trail) session.bPint[d.piece.barrio] = (session.bPint[d.piece.barrio] || 0) + d.piece.len;
         if (session) { session.st.painted += d.piece.len; session.st.pieces++; session.st.bestCombo = Math.max(session.st.bestCombo, d.combo); }
         const now = performance.now();
         if (enRepaso || d.gemela) break;   // (el repaso del final y la otra mitad de la calle pintan en silencio: ni salpicaduras ni avisos de combo)
+        if (!document.hidden) trazoFresco(d.piece.pts);
         if (!document.hidden && now - splatThrottle > 120) {
           splatThrottle = now;
           floatText('+' + Math.round(d.pts), d.aura ? 'aura' : '');
@@ -3516,16 +3610,37 @@
       const lm = W.landmarks[id];
       if (!lm.must || S().landmarks[id]) continue;
       const d = PM.geo.dist(p, lm.pos);
-      if (d > 40 && d <= 200 && once('must:' + id)) notify('⭐ Imprescindible cerca', `${lm.name} está a ${Math.round(d / 10) * 10} m. ¡Vale el doble!`, 'gold', true);
+      // (con una captura en marcha el aviso espera: se apilaba con la tarjeta de captura —UI-01—)
+      if (d > 40 && d <= 200 && !Object.keys(dwells).length && once('must:' + id)) notify('⭐ Imprescindible cerca', `${lm.name} está a ${Math.round(d / 10) * 10} m. ¡Vale el doble!`, 'gold', true);
     }
   }
   // barrio a punto de conquistarse o de subir de rango (a menos de un 3 %)
+  // «Casi lo tienes» (mejoras de enganche, 30-nov-2026): a menos de 15 puntos —y de 1,5 km— de la siguiente meta del barrio, el mapa
+  // marca las calles sin pintar más cercanas que suman justo lo que falta, y un aviso lo dice una vez. Se recalcula como mucho
+  // cada 15 s (o al cambiar de barrio o avanzar medio punto)
+  let casi = { id: null, t: 0, pr: -1, m: 0 };
+  function limpiarCasi() { if (casi.id) { casi = { id: null, t: 0, pr: -1, m: 0 }; setSrc('pm-casi', FC([])); } }
+  function marcarCasi(id, pr, B, left, goal) {
+    const m = left * B.total;
+    if (left > 0.15 || m > 1500 || !pos) { if (casi.id === id) limpiarCasi(); return; }
+    if (casi.id === id && Date.now() - casi.t < 15000 && Math.abs(pr - casi.pr) < 0.005) return;
+    const pintado = S().painted, cerca = [];
+    for (const pc of B.pieces || []) if (!pc.trail && !pintado[pc.id] && pc.pts && pc.pts.length > 1) cerca.push([PM.geo.dist(pos, pc.pts[pc.pts.length >> 1]), pc]);
+    cerca.sort((a, b) => a[0] - b[0]);
+    const feats = []; let suma = 0;
+    for (const [, pc] of cerca) { if (suma >= m) break; feats.push(lineF(pc.pts)); suma += pc.len; }
+    casi = { id, t: Date.now(), pr, m };
+    setSrc('pm-casi', FC(feats));
+    if (feats.length && once('casi:' + id + ':' + goal)) toast(`🎯 ${PM.t('Casi lo tienes: te faltan {m} para {g} {b}', { m: PM.fmtDist(Math.ceil(m / 10) * 10), g: PM.t(goal), b: B.name })}. ${PM.t('Te marco en el mapa las calles más cercanas.')}`, 'gold', 6000);
+  }
   function checkBarrioNear(id, pr, B) {
-    if (!session || !B || !B.name) return;
+    if (!session || session.paused || !B || !B.name) { limpiarCasi(); return; }
+    if (casi.id && casi.id !== id) limpiarCasi();
     const conq = !!S().conqueredB[id], rk = conq ? rankOf(id) : -1;
     const next = conq ? PM.RANK_MIN.barrio[rk + 1] : PM.CONQ.barrio;
-    if (!next || pr >= next) return;
+    if (!next || pr >= next) { limpiarCasi(); return; }
     const left = next - pr;
+    marcarCasi(id, pr, B, left, conq ? 'subir a ' + PM.RANKS[rk + 1].name.toLowerCase() : 'conquistar');
     if (left <= 0.03 && once('bar:' + id + ':' + next)) {
       const goal = conq ? `la ${PM.RANKS[rk + 1].name.toLowerCase()} ${PM.RANKS[rk + 1].ic}` : 'conquistarlo 🚩';
       notify(`🎯 ${B.name}`, `Te falta un ${Math.max(1, Math.round(left * 100))} % para ${goal}.`);

@@ -759,7 +759,17 @@ body.dark .col-card .col-tier.tr-oro { color: #facc15; }
 .cap-bar i { display: block; height: 100%; width: 0%; background: var(--cap-c, #f59e0b); border-radius: 99px; transition: width .35s linear; }
 #capture.capture-card.urgente { box-shadow: 0 12px 32px rgba(15,23,42,.3), 0 0 18px var(--cap-c, #f59e0b); }
 #capture.capture-card.urgente .cap-sec { transform: scale(1.12); transition: transform .15s; }
-body:has(#capture.show) #toasts { bottom: calc(228px + var(--safe-bottom)); }
+/* Un solo carril (revisión de interfaz v0.9.44, UI-01): los avisos SIEMPRE arriba, bajo la cabecera y los botones del mapa; abajo,
+   una sola tarjeta —la captura manda sobre la guía—. Antes los tres compartían el hueco de encima del botón y se pisaban */
+#toasts { bottom: auto; top: calc(158px + var(--safe-top)); flex-direction: column; }
+body:has(#capture.show) #guia { display: none; }
+/* con el marcador de combo a la derecha, los avisos se apartan a su izquierda en vez de quedar debajo */
+body:has(#combo.show):not(:has(#sheet.show)) #toasts { left: 12px; transform: none; width: calc(100vw - 132px); align-items: flex-start; }
+/* resumen del paseo: sello de récord y «+N %» del barrio (mejora 10) */
+.sum-record { display: inline-block; margin: 0 0 6px; padding: 5px 12px; border-radius: 999px; background: #fef3c7; color: #92400e; font-weight: 800; font-size: 14px; }
+body.dark .sum-record { background: #422006; color: #facc15; }
+.sum-mas { font-style: normal; font-weight: 800; color: #15803d; margin-left: 4px; }
+body.dark .sum-mas { color: #4ade80; }
 
 /* 4) Combo con fondo legible, escalado por calor y barra de mecha de 12 s */
 #combo { position: absolute; z-index: 520; right: 12px; top: calc(158px + var(--safe-top)); text-align: center; opacity: 0; transform: scale(.75); transition: opacity .2s, transform .2s; pointer-events: none;
