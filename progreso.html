@@ -310,7 +310,7 @@
       if (s.avatar) { if (!av) { av = document.createElement('div'); av.id = 'avatar'; $('.who').insertBefore(av, $('.who-txt')); } av.style.backgroundImage = `url('${s.avatar}')`; }
       else if (av) av.remove();
       // (traducido por piezas, con el nombre del rango también: salía a medias en castellano —caza de bugs v0.9.44, BUG-08—)
-      const trNivel = (l) => String(l).replace(/^(Bronce|Plata|Oro|Platino|Diamante|Master)/, (m) => PM.t(m));
+      const trNivel = (l) => String(l).replace(/^(Bronce|Plata|Oro|Platino|Diamante|Master)\b/, (m) => PM.t(m));
       $('#lvltext').textContent = `${PM.t('Nivel {n}', { n: trNivel(LI.label) })}${LI.tier ? ' ' + LI.tier.icon : ''} · ${PM.t('{n} puntos', { n: PM.fmtNum(s.xp || 0) })} · ` + (LI.max ? PM.t('¡nivel máximo!') : PM.t('faltan {n} para el {l}', { n: PM.fmtNum(LI.need - LI.cur), l: trNivel(LI.nextLabel) }));
       const ult = Math.max(s.syncedAt || 0, ...(s.walks || []).map((w) => (w.start || 0) + (w.elapsed || 0)));
       $('#synced').textContent = ult ? PM.t('Datos del {d}', { d: new Date(ult).toLocaleString(PM.LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : '';

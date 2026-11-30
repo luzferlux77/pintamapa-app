@@ -194,7 +194,11 @@ PM.limpiarPartida = function (d) {
   delete d.avoid; delete d.avoidRemoved;   // (las «zonas a evitar» se quitaron del todo, 21-nov-2026: las guardadas se borran)
   // (el color y la foto de perfil van dentro de un style="…": solo un color y una imagen de verdad)
   if (d.color != null && !/^#[0-9a-f]{3,8}$/i.test(String(d.color))) d.color = '#2563eb';
-  if (d.pointer != null && !/^(🖌️|🧭|⚡|🚀|🌟|👑)$/.test(String(d.pointer))) delete d.pointer;
+  if (d.pointer != null && !/^(🖌️|🧭|⚡|🚀|🌟|👑|⛄|💘|🌱|🌷|🌼|☀️|🏖️|🔥|🍇|🎃|🌰|❄️)$/.test(String(d.pointer))) delete d.pointer;
+  // (temporada: colores de verdad, iconos de la lista e insignias con texto limpio)
+  if (d.coloresTemporada != null) d.coloresTemporada = Array.isArray(d.coloresTemporada) ? d.coloresTemporada.filter((x) => x && /^#[0-9a-f]{6}$/i.test(String(x.c))).map((x) => ({ c: x.c, name: L(String(x.name || '')) })) : [];
+  if (d.punterosTemporada != null) d.punterosTemporada = Array.isArray(d.punterosTemporada) ? d.punterosTemporada.filter((x) => /^(⛄|💘|🌱|🌷|🌼|☀️|🏖️|🔥|🍇|🎃|🌰|❄️)$/.test(String(x))) : [];
+  if (d.insignias != null) d.insignias = Array.isArray(d.insignias) ? d.insignias.filter((x) => x && /^\d{4}-\d{2}$/.test(String(x.id))).map((x) => ({ id: x.id, ic: '🏅', txt: L(String(x.txt || '')) })) : [];
   // (solo fotos: jpeg, png, webp o gif; un SVG puede llevar código dentro —informe de Gemini, 20-nov-2026—)
   if (d.avatar != null && !/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(String(d.avatar))) delete d.avatar;
   return d;
@@ -424,6 +428,12 @@ PM.RANKS = [
   { id: 'leyenda', ic: '🏆', name: 'Leyenda', color: '#a855f7' },
 ];
 PM.RANK_MIN = { barrio: [0.6, 0.8, 0.9], city: [0.7, 0.8, 0.9] };
+// Cartas que mejoran al volver (mejoras de enganche, fase 3, 30-nov-2026): con 3, 5 y 10 visitas (en días distintos: REVISIT_MS) la
+// carta gana un aro de bronce, plata u oro por fuera de su marco (el marco sigue diciendo la rareza)
+PM.MARCOS = [{ n: 3, ic: '🥉', name: 'Bronce', color: '#cd7f32' }, { n: 5, ic: '🥈', name: 'Plata', color: '#a8b0bd' }, { n: 10, ic: '🥇', name: 'Oro', color: '#eab308' }];
+PM.marcoDe = (visitas) => PM.MARCOS.filter((m) => (visitas || 0) >= m.n).length;
+// de noche: entre las 21:00 y las 6:00 (la carta guarda un sello 🌙 si la visitaste alguna vez a esas horas)
+PM.esDeNoche = (t) => { const h = new Date(t || Date.now()).getHours(); return h >= 21 || h < 6; };
 PM.rankFor = (kind, pct) => { const m = PM.RANK_MIN[kind]; return pct >= m[2] ? 2 : pct >= m[1] ? 1 : pct >= m[0] ? 0 : -1; };
 
 // ---------- Iconos iguales en todos los móviles (Twemoji, CC-BY 4.0, dentro de la app) ----------

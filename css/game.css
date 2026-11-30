@@ -770,6 +770,19 @@ body:has(#combo.show):not(:has(#sheet.show)) #toasts { left: 12px; transform: no
   box-shadow: 0 0 0 3px #f59e0b, 0 6px 16px rgba(15, 23, 42, .3); animation: tesoroSale .9s cubic-bezier(.3,1.5,.5,1) both; }
 body.dark .tesoro { background: #1e293b; }
 @keyframes tesoroSale { 0% { transform: scale(0) rotate(-20deg); } 60% { transform: scale(1.15) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+/* colecciones temáticas de tus ciudades (temas.js): encabezado de cada ciudad */
+.tm-ciudad { margin: 12px 2px 6px; font-size: 13.5px; color: var(--muted); }
+/* temporada (fase 3): la pista de 30 escalones, con los premios marcados */
+.temporada .tp-pista { display: grid; grid-template-columns: repeat(15, 1fr); gap: 3px; margin: 8px 0 6px; }
+.temporada .tp-pista i { height: 16px; border-radius: 4px; background: var(--track); font-style: normal; font-size: 11px; line-height: 16px; text-align: center; }
+.temporada .tp-pista i.ok { background: var(--accent); }
+.temporada .tp-pista i.tp-p { background: #fef3c7; }
+.temporada .tp-pista i.tp-p.ok { background: #fbbf24; }
+body.dark .temporada .tp-pista i.tp-p { background: #422006; }
+.color.temp, .ptr-btn.temp { outline: 2px dashed #f59e0b; outline-offset: 2px; }
+.insignias { display: flex; flex-wrap: wrap; gap: 6px; }
+.insignia { padding: 5px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-weight: 700; font-size: 13px; }
+body.dark .insignia { background: #422006; color: #facc15; }
 /* carta nueva: línea de colección (imprescindibles de la ciudad, brillante garantizada) */
 .tcg-badge .tcg-col { display: block; font-size: 12.5px; font-weight: 700; letter-spacing: 0; text-transform: none; opacity: .92; margin-top: 4px; }
 /* resumen del paseo: sello de récord y «+N %» del barrio (mejora 10) */

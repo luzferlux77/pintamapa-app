@@ -73,6 +73,13 @@
     for (const [k, v] of Object.entries(b.cities || {})) { const o = out.cities[k]; out.cities[k] = o && o.total && !o.src && v && v.src ? o : v; }
     out.setsDone = Object.assign({}, a.setsDone);
     for (const [k, v] of Object.entries(b.setsDone || {})) out.setsDone[k] = Math.max(out.setsDone[k] || 0, v);
+    // (temporada: lo ganado se suma; la temporada en curso, la del mismo mes con el punto de partida más bajo y el escalón más alto)
+    for (const k of ['coloresTemporada', 'insignias']) if (a[k] || b[k]) { const m = new Map(); for (const x of [...(a[k] || []), ...(b[k] || [])]) if (x) m.set(x.c || x.id, x); out[k] = [...m.values()]; }
+    if (a.punterosTemporada || b.punterosTemporada) out.punterosTemporada = [...new Set([...(a.punterosTemporada || []), ...(b.punterosTemporada || [])])];
+    if (a.temporada && b.temporada && a.temporada.id === b.temporada.id) out.temporada = { id: a.temporada.id, xp0: Math.min(a.temporada.xp0 || 0, b.temporada.xp0 || 0), esc: Math.max(a.temporada.esc || 0, b.temporada.esc || 0) };
+    else if (a.temporada || b.temporada) out.temporada = [a.temporada, b.temporada].filter(Boolean).sort((x, y) => (y.id > x.id ? 1 : -1))[0];
+    // (colecciones temáticas completadas: la primera vez que se completó, en cualquiera de los dos móviles)
+    if (a.temasHechos || b.temasHechos) { out.temasHechos = Object.assign({}, a.temasHechos); for (const [k, v] of Object.entries(b.temasHechos || {})) if (typeof v === 'number') out.temasHechos[k] = out.temasHechos[k] ? Math.min(out.temasHechos[k], v) : v; }
     ['conquered', 'perfect', 'conqueredB', 'perfectB', 'citiesWon', 'achievements', 'albumes'].forEach(unionMin);
     out.xpBy = Object.assign({}, a.xpBy);
     for (const [k, v] of Object.entries(b.xpBy || {})) out.xpBy[k] = Math.max(out.xpBy[k] || 0, v);

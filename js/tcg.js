@@ -251,7 +251,8 @@ PM.tcg = (function () {
     const R = RAR[d.rarity] || RAR.comun;
     const pts = d.points || 100;
     const sitio = [d.barrio, d.city].filter(Boolean).join(', ');
-    return `<div class="tcg r-${d.rarity || 'comun'} t-${tk} ${opts.mini ? 'mini' : ''} ${d.shiny ? 'shiny' : ''} ${d.must ? 'must' : ''}" style="--orb:${T.orb};--t1:${T.t1};--t2:${T.t2};--c1:${T.c1};--c2:${T.c2};--holo:${R.holo}" data-id="${esc(d.id)}">
+    const marco = PM.marcoDe ? PM.marcoDe(d.visits) : 0, M = marco ? PM.MARCOS[marco - 1] : null;   // (aro por visitas: fase 3)
+    return `<div class="tcg r-${d.rarity || 'comun'} t-${tk} ${opts.mini ? 'mini' : ''} ${d.shiny ? 'shiny' : ''} ${d.must ? 'must' : ''} ${marco ? 'marco marco-' + marco : ''}" style="--orb:${T.orb};--t1:${T.t1};--t2:${T.t2};--c1:${T.c1};--c2:${T.c2};--holo:${R.holo}${M ? ';--marco:' + M.color : ''}" data-id="${esc(d.id)}">
       <div class="tcg-rot">
         <div class="tcg-face tcg-front">
           <div class="tcg-inner">
@@ -269,7 +270,7 @@ PM.tcg = (function () {
               </div>
             </div>
             <div class="tcg-panel" data-ic="${T.ic}">
-              ${d.must || d.shiny ? `<div class="tcg-etiquetas">${d.must ? `<span class="tcg-shinytag musttag">★ ${esc(PM.t('IMPRESCINDIBLE'))}</span>` : ''}${d.shiny ? `<span class="tcg-shinytag">✨ ${esc(PM.t('BRILLANTE'))}</span>` : ''}</div>` : ''}
+              ${d.must || d.shiny || M || d.noche ? `<div class="tcg-etiquetas">${M ? `<span class="tcg-shinytag marcotag">${M.ic} ${esc(PM.t('{n} visitas', { n: d.visits }))}</span>` : ''}${d.noche ? `<span class="tcg-shinytag nochetag">🌙 ${esc(PM.t('DE NOCHE'))}</span>` : ''}${d.must ? `<span class="tcg-shinytag musttag">★ ${esc(PM.t('IMPRESCINDIBLE'))}</span>` : ''}${d.shiny ? `<span class="tcg-shinytag">✨ ${esc(PM.t('BRILLANTE'))}</span>` : ''}</div>` : ''}
               ${(() => { const tx = descText(d); return `<div class="tcg-flavor ${fitClass(tx)}" translate="no">${esc(tx)}</div>`; })()}
               <div class="tcg-foot"><span class="tcg-num">Nº ${d.number || 1}<small>/${d.total || 1}</small></span>
                 <span class="tcg-credit">${esc(d.own ? PM.t('Foto propia') : (d.credit || 'Foto: Wikimedia Commons'))}</span>
@@ -472,6 +473,11 @@ PM.tcg = (function () {
   .tcg { --b1: #f1f3f6; --b2: #b9c1cc; --b3: #8e98a6; --b4: #e6e9ee; --bl: rgba(178,187,200,.75); --bl2: rgba(178,187,200,.35); }
   .tcg.r-raro { --b1: #d9eeff; --b2: #63b7f6; --b3: #2b86d6; --b4: #d2e9ff; --bl: rgba(99,183,246,.75); --bl2: rgba(99,183,246,.35); }
   .tcg.r-epico { --b1: #f0e0ff; --b2: #b97cf1; --b3: #8a3fd1; --b4: #e8d6ff; --bl: rgba(185,124,241,.75); --bl2: rgba(185,124,241,.35); }
+  /* aro por visitas (fase 3): por fuera del marco de rareza, del metal ganado */
+  .tcg.marco .tcg-face { box-shadow: 0 1.4em 3em rgba(0,0,0,.35), 0 0 0 .32em var(--marco), 0 0 0 .5em rgba(255,255,255,.55); }
+  .tcg.marco-3 .tcg-face { box-shadow: 0 1.4em 3em rgba(0,0,0,.35), 0 0 0 .32em var(--marco), 0 0 0 .5em rgba(255,255,255,.6), 0 0 1.6em rgba(234,179,8,.55); }
+  .tcg-shinytag.marcotag { background: var(--marco); color: #fff; }
+  .tcg-shinytag.nochetag { background: #1e1b4b; color: #e0e7ff; }
   .tcg.r-legendario { --b1: #fff1a8; --b2: #f6d44c; --b3: #d4a52c; --b4: #fff3b0; --bl: rgba(212,175,106,.75); --bl2: rgba(212,175,106,.35); }
   /* ===== Anverso (v0.9.15): marco de rareza · foto a sangre con el nombre encima · panel de cristal del color del tipo ===== */
   .tcg { --ang: 0deg; }

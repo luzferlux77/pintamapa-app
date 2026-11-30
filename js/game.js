@@ -239,6 +239,7 @@ PM.game = (function () {
   ];
   function currentPointer() {
     const p = S().pointer, ok = POINTERS.find((x) => x.ic === p && level() >= x.lvl);
+    if (!ok && p && (S().punterosTemporada || []).includes(p)) return p;   // (icono ganado en una temporada)
     return ok ? ok.ic : '🖌️';
   }
 
@@ -439,6 +440,7 @@ PM.game = (function () {
         her: lm.her || 0, anio: lm.anio || 0, vis: lm.vis || 0, wp: lm.wp || 0, ...(lm.arq ? { arq: 1 } : {}),      // (para la descripción y vigencia de la carta)
         city: PM.world.cityAt(lm.pos), barrio: (PM.world.barrioAt(lm.pos) || {}).name || null };
       if (lm.must) s.landmarks[lm.id].must = 1;   // imprescindible de su ciudad: vale el doble
+      if (PM.esDeNoche(now)) s.landmarks[lm.id].noche = 1;   // (sello 🌙: conseguida de noche)
       // carta BRILLANTE: 1 de cada 50 capturas sale dorada (vale el doble). Garantizada como mucho cada BRILLO_MAX cartas nuevas
       // (mejoras de enganche, 30-nov-2026: la suerte emociona, la garantía evita la racha mala; la carta nueva avisa de cuánto falta)
       s.stats.sinBrillo = (s.stats.sinBrillo || 0) + 1;
@@ -463,6 +465,10 @@ PM.game = (function () {
       const pts = Math.round(lm.points * (rec.must ? 2 : 1) * (rec.shiny ? 2 : 1) * 0.2);   // lo mismo que dice su carta
       addXP(pts, 'revisit');
       emit('captured', { lm, first: false, pts });
+      // la carta mejora: aro de bronce, plata u oro (3, 5 y 10 visitas), con premio; y sello 🌙 la primera vez de noche
+      const marco = PM.marcoDe(rec.visits);
+      if (marco > PM.marcoDe(rec.visits - 1)) { const extra = [0, 200, 500, 1000][marco]; addXP(extra, 'revisit'); emit('marco', { lm, marco, visits: rec.visits, extra }); }
+      if (!rec.noche && PM.esDeNoche(now)) { rec.noche = 1; emit('noche', { lm }); }
       return true;
     }
     return false;

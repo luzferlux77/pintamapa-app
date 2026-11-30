@@ -1230,7 +1230,32 @@
     if (mode !== 'gps' || document.hidden || !lastFixT || Date.now() - lastFixT < 15000 || (speed === 0 && !tooFast)) return;
     speed = 0; tooFast = false; updateSpeedBadge();
   }, 3000);
-  setInterval(() => { if (session && !session.paused) { checkNearMust(pos); revisarTesoros(pos); } verBoost(); }, 5000);
+  setInterval(() => { if (session && !session.paused) { checkNearMust(pos); revisarTesoros(pos); } verBoost(); revisarTemporada(); }, 5000);
+  // temporada (temporada.js): cada escalón nuevo se avisa; los que traen premio, con fiesta
+  function revisarTemporada() {
+    if (!PM.temporada) return;
+    const nuevos = PM.temporada.revisar(S());
+    if (!nuevos.length) return;
+    PM.state.save();
+    const E = PM.temporada.estado(S());
+    for (const x of nuevos) {
+      if (x.premio) {
+        const p = x.premio, txt = p.tipo === 'color' ? PM.t('Nuevo color de pintura: {c}', { c: PM.t(p.txt) }) : p.tipo === 'icono' ? PM.t('Nuevo icono del mapa: {i}', { i: p.ic }) : PM.t(p.txt);
+        celebrate(`🎟️ ${PM.t('Temporada de {m}: escalón {n}', { m: PM.t(E.mes), n: x.n })}`, `${p.ic} ${txt}`, p.ic);
+        if (!document.hidden) confetti();
+      } else toast(`🎟️ ${PM.t('Temporada de {m}: escalón {n}/{t}', { m: PM.t(E.mes), n: x.n, t: E.total })}`, 'gold', 3000);
+    }
+  }
+  // la temporada en una tarjeta (Misiones y Perfil): escalón, barra, próximo premio y días que quedan
+  function temporadaHTML() {
+    if (!PM.temporada) return '';
+    const E = PM.temporada.estado(S());
+    const pista = Array.from({ length: E.total }, (_, i) => { const n = i + 1, p = E.premio(n); return p ? `<i class="tp-p ${n <= E.esc ? 'ok' : ''}" title="${esc(PM.t(p.txt))}">${p.ic}</i>` : `<i class="${n <= E.esc ? 'ok' : ''}"></i>`; }).join('');
+    return `<div class="mission temporada"><div class="mt">🎟️ ${PM.t('Temporada de {m}', { m: PM.t(E.mes) })}<span>${E.esc}/${E.total}</span></div>
+      <div class="tp-pista">${pista}</div>
+      <div class="bar"><i style="width:${E.esc >= E.total ? 100 : (E.enEscalon / E.porEscalon * 100).toFixed(1)}%"></i></div>
+      <small>${E.esc >= E.total ? PM.t('¡Temporada completada! Eres campeón del mes.') : PM.t('{p} puntos para el siguiente escalón', { p: PM.fmtNum(E.porEscalon - E.enEscalon) })}${E.sig ? ' · ' + PM.t('Próximo premio en el {n}: {x}', { n: E.sig.n, x: E.sig.ic + ' ' + PM.t(E.sig.txt) }) : ''} · ${E.diasQuedan === 1 ? PM.t('acaba hoy') : PM.t('quedan {d} días', { d: E.diasQuedan })}</small></div>`;
+  }
   // la pintura ×2 de un tesoro, a la vista mientras dure (con los minutos que quedan)
   function verBoost() {
     const el = $('#boost'); if (!el) return;
@@ -3169,6 +3194,14 @@
     clearTimeout(celebrateT); celebrateT = null;
     if (celebrateQ.length) celebrateT = setTimeout(() => { celebrateT = null; const nx = celebrateQ.shift(); if (nx) showCelebrateNow(nx); }, 220);
   }
+  // colección temática completa: la fiesta espera a que se cierre la carta (y el sobre) para no taparla
+  function celebrarTema(x, intentos = 0) {
+    const ocupado = document.getElementById('sobre') || ($('#tcg-view') && $('#tcg-view').classList.contains('show')) || cardQueue.length;
+    if (ocupado && intentos < 120) { setTimeout(() => celebrarTema(x, intentos + 1), 1000); return; }
+    celebrate(`${x.icon} ${PM.t('¡Colección completa!')}`, `${x.nombre}: ${x.total}/${x.total} · +${PM.fmtNum(x.pts)}`, x.icon);
+    if (!document.hidden) { confetti(); PM.sound.fanfare(); }
+    PM.vibrate([80, 50, 80, 50, 200]);
+  }
   function celebrate(title, sub, emoji, opts) {
     const o = $('#celebrate');
     const item = { title, sub, emoji, sound: opts && opts.sound };
@@ -3270,6 +3303,9 @@
           cardQueue.push([lm.id, d.pts]); showNextCard();   // varias capturas a la vez: una carta detrás de otra
           PM.sound.capture(); PM.vibrate([60, 40, 120]);
           if (d.shiny) { setTimeout(() => { confetti(); PM.sound.fanfare(); PM.vibrate([100, 60, 100, 60, 300]); }, 400); }
+          // colecciones temáticas de la ciudad (temas.js): se recalculan ya —la carta nueva dice cómo va la suya— y, si se completa
+          // alguna, premio y fiesta cuando acabe de enseñarse la carta
+          if (PM.temas) PM.temas.trasCaptura(S().landmarks[lm.id]).then((nuevos) => { for (const x of nuevos) { G.addXP(x.pts, 'set'); celebrarTema(x); } if (nuevos.length) PM.state.save(); }).catch(() => {});
         } else toast(`${lm.emoji} Has vuelto a <b>${PM.esc(lm.name)}</b> · +${d.pts}`, 'ok');
         break;
       }
@@ -3316,6 +3352,16 @@
         break;
       case 'shieldGain':
         toast(`🛡️ ¡Escudo de racha ganado por ${d.streak} días seguidos!`, 'gold', 4500);
+        break;
+      case 'marco': {   // la carta mejora al volver (fase 3)
+        const M = PM.MARCOS[d.marco - 1];
+        toast(`${M.ic} ${PM.t('¡{l}: marco de {m}!', { l: PM.esc(d.lm.name), m: PM.t(M.name).toLowerCase() })} ${PM.t('Visita nº {n}', { n: d.visits })} · +${d.extra}`, 'gold', 5000);
+        if (!document.hidden) { confetti({ n: 60 + d.marco * 40 }); PM.sound.capture(); }
+        PM.vibrate([40, 30, 80]);
+        break;
+      }
+      case 'noche':
+        toast(`🌙 ${PM.t('{l} de noche: tu carta gana el sello nocturno', { l: PM.esc(d.lm.name) })}`, 'gold', 4000);
         break;
       case 'set':
         toast(`${d.set.icon} ¡Colección «${d.set.name}» ${['', '🥉 Bronce', '🥈 Plata', '🥇 Oro'][d.tier]}!`, 'gold', 4500);
@@ -4056,6 +4102,7 @@
       html += `<div class="mission chest"><div class="mt">🎁 Cofre diario: completa las 3<span>+1.000 + 🛡️</span></div>
         <small>Incluye un escudo de racha si no estás al máximo (máx. 2)</small></div>`;
     }
+    html += temporadaHTML();
     // tesoros del día: cuántos llevas y un botón que fija el más cercano en el radar
     const TH = tesorosHoy();
     if (TH && TH.items.length) {
@@ -4201,12 +4248,14 @@
       html += card('🎨 Color de tu pintura', `<div class="colors">` + G.COLORS.map((c) => {
         const locked = lp.level < c.lvl;
         return `<button class="color ${s.color === c.c ? 'sel' : ''}" ${locked ? 'disabled' : ''} data-c="${c.c}" style="background:${c.c}" title="${c.name}" aria-label="${c.name}${locked ? ' (nivel ' + c.lvl + ')' : ''}">${locked ? '🔒' + c.lvl : ''}</button>`;
-      }).join('') + '</div>', 'hasta nivel 100');
+      }).join('') + (s.coloresTemporada || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c.c)).map((c) => `<button class="color temp ${s.color === c.c ? 'sel' : ''}" data-c="${c.c}" style="background:${c.c}" title="${esc(c.name)}" aria-label="${esc(c.name)}">🎟️</button>`).join('') + '</div>', 'hasta nivel 100');
       const curPtr = G.currentPointer();
       html += card('🧭 Icono en el mapa', `<div class="pointers">` + G.POINTERS.map((p) => {
         const locked = lp.level < p.lvl;
         return `<button class="ptr-btn ${curPtr === p.ic ? 'sel' : ''}" ${locked ? 'disabled' : ''} data-p="${p.ic}" title="${p.name}" aria-label="${p.name}${locked ? ' (nivel ' + p.lvl + ')' : ''}">${locked ? '🔒' + p.lvl : p.ic}</button>`;
-      }).join('') + '</div>', 'se desbloquean subiendo de nivel');
+      }).join('') + (s.punterosTemporada || []).map((p) => `<button class="ptr-btn temp ${curPtr === p ? 'sel' : ''}" data-p="${esc(p)}" title="${esc(PM.t('Icono de temporada'))}">${esc(p)}</button>`).join('') + '</div>', 'se desbloquean subiendo de nivel');
+      html += temporadaHTML();
+      if ((s.insignias || []).length) html += card('🏅 ' + PM.t('Insignias'), `<div class="insignias">${s.insignias.map((x) => `<span class="insignia">${esc(x.ic)} ${esc(PM.t(x.txt))}</span>`).join('')}</div>`, '');
     }
     if (profTab === 'cit') {
       const cities = {};

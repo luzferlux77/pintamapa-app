@@ -337,7 +337,7 @@ PM.cards = (function () {
         if (rec.barrio !== barrio) { rec.barrio = barrio; PM.state.save(); }
       }
     }
-    return { id, capR: lm.capR, shiny: !!rec.shiny, must: !!rec.must, name: rec.name, kind: rec.kind, emoji: rec.emoji, rarity: rec.rarity, city: rec.city, barrio, t: rec.t, visits: rec.visits, pos, color: S().color,
+    return { id, capR: lm.capR, shiny: !!rec.shiny, must: !!rec.must, noche: !!rec.noche, name: rec.name, kind: rec.kind, emoji: rec.emoji, rarity: rec.rarity, city: rec.city, barrio, t: rec.t, visits: rec.visits, pos, color: S().color,
       wiki: rec.wiki || lm.wiki, wd: rec.wd || lm.wd, desc: info.desc, addr: info.addr, ctx: info.ctx,
       her: rec.her != null ? rec.her : lm.her, anio: rec.anio || lm.anio, vis: rec.vis || lm.vis, wp: rec.wp || lm.wp,
       img: img && img.src, own: !!(img && img.own), text: info.text || rec.texto || '', credit: img && img.own ? 'Foto: ' + (PM.player ? PM.player.name : 'tuya') : (info.credit || rec.fuente),
@@ -349,6 +349,8 @@ PM.cards = (function () {
   function coleccion(id) {
     const rec = recOf(id), out = [];
     try {
+      const tema = PM.temas && PM.temas.linea(rec);   // (su colección temática de la ciudad: «🌉 Puentes de Sevilla 2/5»)
+      if (tema) out.push(tema);
       const L = rec && rec.city && PM.world.mustLists ? PM.world.mustLists()[rec.city] : null;
       if (L && L.length) {
         const got = L.filter((e) => e.id && S().landmarks[e.id]).length, falta = L.length - got;
@@ -453,6 +455,8 @@ PM.cards = (function () {
       } else if (tab === 'col') {
         // colecciones temáticas: cada una es desplegable para ver tus cartas de esa categoría, con contraste AA en medallas
         const tierCls = ['', 'tr-bronce', 'tr-plata', 'tr-oro'];
+        // (primero las temáticas de tus ciudades —temas.js, con la lista fija de cada álbum—; se rellenan al llegar los álbumes)
+        if (PM.temas) html += `<h4 class="ab-sec-h">🏙️ ${PM.t('Colecciones de tus ciudades')}</h4><div id="temas-ciudades"><p class="muted">${PM.t('Calculando…')}</p></div><h4 class="ab-sec-h">🗂️ ${PM.t('Colecciones generales')}</h4>`;
         html += SETS.map((set) => {
           const n = setCount(set), tier = s.setsDone[set.id] || 0, next = set.goals[tier];
           const lista = set.photos
@@ -499,6 +503,7 @@ PM.cards = (function () {
         if (opts.ciudad) vista.ciudad(opts.ciudad);
         if (sueltas.length) { const box = document.createElement('div'); box.className = 'ab-sueltas'; container.appendChild(box); PM.tcg.stacks(box, [{ city: 'Otros lugares', ids: sueltas }], dataFor, (el, id) => el.addEventListener('click', () => open(id)), 'cromos'); }
       }
+      if (tab === 'col' && PM.temas) temasCiudades(container.querySelector('#temas-ciudades'));
       container.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.t; draw(); }));
       container.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { const id = b.dataset.go; if (s.landmarks[id]) open(id); else if (opts.goTo) opts.goTo(id); }));
       container.querySelectorAll('[data-bpos]').forEach((b) => b.addEventListener('click', () => {
@@ -507,6 +512,35 @@ PM.cards = (function () {
       }));
       container.querySelectorAll('.cromo[data-id], .tcg[data-id]').forEach((el) => el.addEventListener('click', () => open(el.dataset.id)));
     };
+    // colecciones temáticas de tus 4 ciudades con más cartas: cada una desplegable, con lo que tienes (abre la carta) y lo que te
+    // falta (te lleva al mapa)
+    async function temasCiudades(box) {
+      if (!box) return;
+      const porCiudad = {};
+      for (const id of ids) { const c = s.landmarks[id].city; if (c && !PM.album.NO_ES_CIUDAD.test(c)) porCiudad[c] = (porCiudad[c] || 0) + 1; }
+      const top = Object.entries(porCiudad).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c]) => c);
+      let h = '';
+      for (const c of top) {
+        const r = await PM.temas.calcular(c).catch(() => null);
+        if (!box.isConnected) return;
+        if (!r || !r.temas.length) continue;
+        const L = r.temas.slice().sort((a, b) => b.got / b.total - a.got / a.total || a.total - b.total).slice(0, 8);
+        h += `<h5 class="tm-ciudad" translate="no">📍 ${esc(c)}</h5>` + L.map((x) => {
+          const hecho = x.got >= x.total;
+          const chips = x.tengo.map((id) => { const rr = s.landmarks[id]; return rr ? `<button class="col-item" data-go="${esc(id)}"><span>${esc(rr.emoji || '📍')}</span><b translate="no">${esc(rr.name)}</b></button>` : ''; }).join('')
+            + x.faltan.map((e) => `<button class="col-item falta" data-tpos="${e.pos ? e.pos.join(',') : ''}" data-tname="${esc(e.name)}"><span>${esc(e.emoji || '📍')}</span><b translate="no">${esc(e.name)}</b><small>${PM.t('ir')}</small></button>`).join('');
+          return `<details class="mission col-card ${hecho ? 'done' : ''}"><summary><div class="mt">${x.icon} ${esc(x.corto)}<span class="col-tier ${hecho ? 'tr-oro' : ''}">${hecho ? '✅' : x.got + '/' + x.total}</span></div>
+            <div class="bar"><i style="width:${Math.min(100, x.got / x.total * 100)}%"></i></div>
+            <small>${hecho ? PM.t('¡colección completa!') : (x.total - x.got === 1 ? PM.t('¡te falta 1!') : PM.t('Te faltan {n}', { n: x.total - x.got }))} · +${PM.fmtNum(PM.temas.premio(x.total))}</small></summary><div class="col-chips">${chips}</div></details>`;
+        }).join('');
+      }
+      box.innerHTML = h || `<p class="muted">${PM.t('Consigue cartas en una ciudad y aquí verás sus colecciones: iglesias, puentes, museos…')}</p>`;
+      box.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => open(b.dataset.go)));
+      box.querySelectorAll('[data-tpos]').forEach((b) => b.addEventListener('click', () => {
+        const p = (b.dataset.tpos || '').split(',').map(Number);
+        if (p.length === 2 && isFinite(p[0]) && isFinite(p[1]) && opts.goTo) opts.goTo({ pos: p, name: b.dataset.tname || '' });
+      }));
+    }
     draw();
     // completar info de los cromos que aún no la tienen (poco a poco; se detiene si se cierra el panel o la hoja)
     const sh = container.closest && container.closest('#sheet');
