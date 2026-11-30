@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.48 · 30 de noviembre de 2026
+- Mejoras fase 3: colecciones temáticas de cada ciudad (iglesias, puentes, museos…), cartas que mejoran al volver con aros de bronce, plata y oro, sello nocturno y temporada mensual gratuita con colores e iconos exclusivos
+
 ## v0.9.47 · 30 de noviembre de 2026
 - Mejoras fase 2: tesoros del día escondidos cerca (monedas, cofres, pintura ×2 o escudos), carta brillante garantizada, la carta nueva dice cuántos imprescindibles te faltan y los sobres épicos y legendarios tiemblan antes de abrirse
 
