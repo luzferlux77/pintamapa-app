@@ -181,7 +181,7 @@ PM.wrapped = (function () {
     text(c, L.emoji || '📍', W / 2, y + 230, 180);
     textoEntero(c, L.name || '', W / 2, y + 410, cw - 50, 38, { c: '#111827', sinT: true });   // (antes se cortaba con «…»)
     text(c, L.kind || '', W / 2, y + 505, 28, { c: '#6b7280', w: 600 });
-    text(c, (L.shiny ? '✨ BRILLANTE · ' : '') + (RN[L.rarity] || RN.comun), W / 2, y + 560, 30, { c: L.shiny ? '#b45309' : (RC[L.rarity] || RC.comun) });
+    text(c, (L.shiny ? tr('✨ BRILLANTE ·') + ' ' : '') + tr(RN[L.rarity] || RN.comun), W / 2, y + 560, 30, { c: L.shiny ? '#b45309' : (RC[L.rarity] || RC.comun), sinT: true });   // (traducido por piezas: BUG-08)
     if (L.shiny) { const sx = x + ((t * 400) % (cw + 200)) - 100; const g = c.createLinearGradient(sx - 80, 0, sx + 80, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,240,180,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x, y, cw, ch); }
     c.restore();
     if (D.nCards > 1) text(c, `y ${D.nCards - 1} carta${D.nCards > 2 ? 's' : ''} más esta semana`, W / 2, 1060, 32, { w: 600, o: ease((t - 1) / 1) });
@@ -192,12 +192,13 @@ PM.wrapped = (function () {
     confettiBits(c, t, D, 50);
     const o0 = ease(t / 0.6);
     text(c, tr('{n} de 7 días en la calle', { n: D.days }), W / 2, 200, 50, { o: o0, sinT: true });
-    ['L', 'M', 'X', 'J', 'V', 'S', 'D'].forEach((l, i) => {
+    // (las iniciales de los días en el idioma elegido —el 1-1-2024 fue lunes—: salían en castellano, BUG-08)
+    Array.from({ length: 7 }, (_, i) => { try { return new Date(2024, 0, 1 + i).toLocaleDateString(PM.LOCALE || 'es-ES', { weekday: 'narrow' }).toUpperCase(); } catch (e) { return 'LMXJVSD'[i]; } }).forEach((l, i) => {
       const x = W / 2 + (i - 3) * 86, y = 300, on = D.diasSemana[i];
       c.globalAlpha = o0; c.beginPath(); c.arc(x, y, 32, 0, 7); c.fillStyle = on ? '#fff' : 'rgba(255,255,255,.18)'; c.fill(); c.globalAlpha = 1;
       text(c, l, x, y + 1, 28, { c: on ? D.color : 'rgba(255,255,255,.7)', o: o0, w: 900, sinT: true });
     });
-    text(c, `${D.lvl.tier ? D.lvl.tier.icon + ' ' : '⭐ '}Nivel ${D.lvl.label}`, W / 2, 400, 46, { o: ease((t - 0.3) / 0.6), w: 700 });
+    text(c, `${D.lvl.tier ? D.lvl.tier.icon + ' ' : '⭐ '}${tr('Nivel {n}', { n: D.lvl.tier ? tr(D.lvl.tier.name) + ' ' + D.lvl.short : D.lvl.label })}`, W / 2, 400, 46, { o: ease((t - 0.3) / 0.6), w: 700, sinT: true });
     dogAt(c, A, W / 2, 1010, 360, t, true);
     text(c, '¡A por la próxima semana!', W / 2, 1100, 44, { o: ease((t - 0.8) / 0.6) });
     text(c, 'PintaMapa', W / 2, 1190, 30, { w: 700, o: 0.8 });
@@ -262,7 +263,7 @@ PM.wrapped = (function () {
     const D = weekData(ctx.S, ctx.W, ctx), A = await assets(D);
     const ov = document.createElement('div'); ov.id = 'wrapped-view';
     ov.innerHTML = `<div class="wr-box"><canvas width="${W}" height="${H}"></canvas>
-      <div class="wr-bar"><button class="wr-replay">↻ Repetir</button><button class="wr-share">📤 Compartir vídeo</button><button class="wr-close">✕</button></div>
+      <div class="wr-bar"><button class="wr-replay">↻ Repetir</button><button class="wr-share">📤 Compartir vídeo</button><button class="wr-close" aria-label="${PM.t('Cerrar')}">✕</button></div>
       <div class="wr-msg"></div></div>`;
     document.body.appendChild(ov);
     const cv = ov.querySelector('canvas'), c = cv.getContext('2d');
@@ -280,7 +281,7 @@ PM.wrapped = (function () {
         if (!ov.isConnected) return;
         if (!blob) { msg.textContent = 'Este móvil no puede crear el vídeo MP4.'; return; }
         msg.textContent = '✅ Vídeo listo';
-        const name = 'PintaMapa-mi-semana-' + new Date().toISOString().slice(0, 10) + '.mp4';
+        const name = 'PintaMapa-mi-semana-' + PM.today() + '.mp4';   // (fecha local: BUG-14)
         if (PM.replay && PM.replay.save) await PM.replay.save(blob, name, 'Mi semana pintando');
       } catch (er) { if (ov.isConnected) msg.textContent = '❌ ' + (er.message || er); } finally { b.disabled = false; }
     };

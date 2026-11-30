@@ -3237,6 +3237,7 @@
   });
 
   let fixT = null;
+  let mustNombresT = null;   // (BUG-11)
   const programarFix = () => {
     clearTimeout(fixT);
     fixT = setTimeout(() => { const f = W.fixRecords(S()); if (PM.fillLandmarkCities(S()) + f) PM.state.save(); if (f) renderLandmarks(); }, 1500);
@@ -3254,7 +3255,8 @@
       return;
     }
     if (ev === 'named') {
-      if (W.updateMustSee()) { lmDirty = true; flushLandmarks(); }
+      // (agrupado: recalcular todos los imprescindibles con cada nombre —uno por segundo— daba tirones en ciudades grandes, BUG-11)
+      clearTimeout(mustNombresT); mustNombresT = setTimeout(() => { if (W.updateMustSee()) { lmDirty = true; flushLandmarks(); } }, 800);
       hudB.dirty = true;
       // (los nombres llegan de uno en uno, cada segundo, y repasar todas tus cartas por cada nombre pesa: una vez, al llegar el último)
       programarFix();

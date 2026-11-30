@@ -439,7 +439,7 @@ ${segs.map((s) => `<LineString><tessellate>1</tessellate><altitudeMode>clampToGr
     const ov = document.createElement('div');
     ov.id = 'replay-view';
     ov.innerHTML = `<div class="rp-box"><div class="rp-head"><div><small>${esc(new Date(walk.start).toLocaleDateString(PM.LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</small>
-      <h2>${esc(opts.title || 'Paseo')} · ${new Date(walk.start).toLocaleTimeString(PM.LOCALE, { hour: '2-digit', minute: '2-digit' })}</h2></div><button class="rp-x" data-a="close">✕</button></div>
+      <h2>${esc(opts.title || 'Paseo')} · ${new Date(walk.start).toLocaleTimeString(PM.LOCALE, { hour: '2-digit', minute: '2-digit' })}</h2></div><button class="rp-x" data-a="close" aria-label="${PM.t('Cerrar')}">✕</button></div>
       <div class="rp-body"><p class="rp-loading">Calculando estadísticas y altitud…</p></div></div>`;
     document.body.appendChild(ov);
     ov.querySelector('[data-a=close]').onclick = close;
@@ -576,7 +576,8 @@ ${segs.map((s) => `<LineString><tessellate>1</tessellate><altitudeMode>clampToGr
     muxer.finalize();
     return new Blob([muxer.target.buffer], { type: 'video/mp4' });
   }
-  const fileBase = (walk) => 'PintaMapa-paseo-' + new Date(walk.start).toISOString().slice(0, 16).replace(/[T:]/g, '-');
+  // (fecha y hora locales: con toISOString el paseo de las 00:30 salía con la fecha de ayer —BUG-14—)
+  const fileBase = (walk) => { const d = new Date(walk.start), p = (n) => String(n).padStart(2, '0'); return `PintaMapa-paseo-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}-${p(d.getMinutes())}`; };
   async function save(blob, name, title) {
     try {
       if (PM.isNative && window.Capacitor.Plugins.Filesystem && window.Capacitor.Plugins.Share) {

@@ -1217,7 +1217,7 @@ PM.world = (function () {
       const to = setTimeout(() => ctl.abort(), 8000);
       const r = await fetch(CDN + k + '.json', { signal: ctl.signal });
       clearTimeout(to);
-      if (!r.ok) { cdnMissing.add(k); return null; }
+      if (!r.ok) { if (r.status === 404) cdnMissing.add(k); return null; }   // (solo el 404 es «no existe»; un 5xx se reintentará: BUG-06)
       const j = await r.json();
       if (!(j.v >= 3)) { cdnMissing.add(k); return null; }   // formato muy antiguo (sin barrios): mejor de OpenStreetMap
       const entry = { v: CACHE_V, t: Date.now(), els: j.els, wdMiss: !!j.wdMiss || j.v < 4, extrasMiss: j.v < 6 };   // v<6: sin estudios de TV ni bomberos nuevos
@@ -1229,7 +1229,7 @@ PM.world = (function () {
         if (PM.state) PM.state.data.tileNames[k] = { name: t.name, city: t.city };
       }
       return j.els;
-    } catch (e) { cdnMissing.add(k); return null; }
+    } catch (e) { return null; }   // (sin red o tiempo agotado: se volverá a intentar; antes vetaba GitHub toda la sesión —BUG-06—)
   }
 
   async function cachedTile(k) {
@@ -1499,6 +1499,7 @@ PM.world = (function () {
     keys = keys.filter((k) => !ensureTile(k).loaded && !loading.has(k));
     if (!keys.length) return;
     keys.forEach((k) => loading.add(k));
+    let listo = null;   // (las que sí entraron cuando falla la red: se avisan igual)
     try {
       const els = [];
       const fetchKeys = [];
@@ -1515,15 +1516,24 @@ PM.world = (function () {
       if (demoMode) {
         lmBatch = []; keys.forEach((k) => buildDemoTile(k)); commitLandmarks(lmBatch); lmBatch = null;
       } else {
+        // (sin red, Overpass falla: lo que ya estaba en el móvil o llegó de otra fuente entra igual, y solo falla lo que falta.
+        // Antes la excepción tiraba el lote entero y las zonas guardadas no se cargaban: caza de bugs v0.9.44, BUG-01)
+        let errRed = null;
         if (fetchKeys.length) {
           emit('loading', { count: fetchKeys.length });
-          const per = await fetchTiles(fetchKeys);
-          for (const k of fetchKeys) els.push(...per[k]);
+          try { const per = await fetchTiles(fetchKeys); for (const k of fetchKeys) els.push(...per[k]); fetchKeys.length = 0; } catch (e) { errRed = e; }
         }
-        await ingestPorTurnos(els, new Set(keys));
-        keys.forEach((k) => { tiles[k].loaded = true; tiles[k].partial = false; });
+        const listas = keys.filter((k) => !fetchKeys.includes(k));
+        if (listas.length) {
+          await ingestPorTurnos(els, new Set(listas));
+          listas.forEach((k) => { tiles[k].loaded = true; tiles[k].partial = false; });
+        }
+        if (errRed) { listo = listas; throw errRed; }
       }
-    } finally { keys.forEach((k) => loading.delete(k)); }
+    } finally {
+      keys.forEach((k) => loading.delete(k));
+      if (listo && listo.length) { emit('loaded', { tiles: listo }); listo.forEach((k) => nameTile(k)); }
+    }
     emit('loaded', { tiles: keys });
     keys.forEach((k) => nameTile(k));
   }
@@ -1688,15 +1698,18 @@ PM.world = (function () {
     }
     return d || null;
   }
+  // (si la foto de portada falla, no se reintenta en esta sesión y se espera como mucho 6 s: con poca cobertura el álbum se quedaba
+  // hasta 15 s en «Abriendo el álbum…» cada vez; plazo() comprueba que el WebView tenga AbortSignal.timeout —BUG-10—)
+  const fotoFallo = new Set();
   async function fotoCiudad(ci) {
-    if (ci.foto !== undefined || !ci.q) return ci.foto || null;
+    if (ci.foto !== undefined || !ci.q || fotoFallo.has(ci.q)) return ci.foto || null;
     try {
-      const j = await (await fetch(`https://www.wikidata.org/wiki/Special:EntityData/${ci.q}.json`, { signal: AbortSignal.timeout(15000) })).json();
+      const j = await (await fetch(`https://www.wikidata.org/wiki/Special:EntityData/${ci.q}.json`, plazo(6000))).json();
       const c = ((j.entities[ci.q] || {}).claims || {}).P18, f = c && c[0].mainsnak.datavalue && c[0].mainsnak.datavalue.value;
       ci.foto = f ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f)}?width=900` : null;
       saveCityInfo();
       return ci.foto;
-    } catch (e) { return null; }
+    } catch (e) { fotoFallo.add(ci.q); return null; }
   }
   // el barrio de un lugar para el álbum: solo un barrio de verdad (una celda del mapa sin nombre, «Zona 4138·217», no es una carpeta)
   const barrioSoloNombre = (p) => { const b = barrioOf(p); return b && (b.kind !== 'tile' || (tiles[b.tile] && tiles[b.tile].name)) ? b.name : ''; };
@@ -1764,7 +1777,10 @@ PM.world = (function () {
         await loadTiles([cur]);
         // el anillo de alrededor en tandas de 2 (consultas pequeñas = rápidas, y si una falla no se pierde todo)
         const step = vtDown() ? 2 : 8;   // con mapas vectoriales, todo el anillo de una vez (en paralelo)
-        for (let i = 0; i < ring.length; i += step) await loadTiles(ring.slice(i, i + step));
+        // (todo el anillo aunque falle un lote: antes el primero que fallaba cortaba el bucle —BUG-01—)
+        let errAnillo = null;
+        for (let i = 0; i < ring.length; i += step) { try { await loadTiles(ring.slice(i, i + step)); } catch (e) { errAnillo = errAnillo || e; } }
+        if (errAnillo) throw errAnillo;
         retries = 0;
       } catch (err) {
         // Nunca inventamos calles sobre una ciudad real: reintentamos más tarde

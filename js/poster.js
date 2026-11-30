@@ -42,7 +42,7 @@ PM.poster = (function () {
     for (const [id, g] of Object.entries(shapes)) if (s.conqueredB[id] && !W.barrios[id] && g.segs && g.segs.length) barrios.push([{ id, name: g.name, segs: g.segs, pos: g.pos }, (s.barrioRank || {})[id] || 0]);
     const lms = Object.values(s.landmarks || {}).filter((v) => v.pos && v.pos[0] > box[0] && v.pos[0] < box[2] && v.pos[1] > box[1] && v.pos[1] < box[3]);
     const cities = {}; painted.forEach((pc) => { const c = pc.mid && W.cityAt(pc.mid); if (c) cities[c] = (cities[c] || 0) + 1; });
-    const title = area !== 'all' ? area : (Object.entries(cities).sort((x, y) => y[1] - x[1])[0] || ['Mi mapa'])[0];
+    const title = area !== 'all' ? area : (Object.entries(cities).sort((x, y) => y[1] - x[1])[0] || [PM.t('Mi mapa')])[0];
     const nB = Object.entries(s.barrioCards || {}).filter(([, v]) => area === 'all' || v.city === area).length;
     const nL = Object.values(s.landmarks || {}).filter((v) => area === 'all' || v.city === area).length;
     const first = (s.walks || []).length ? s.walks.reduce((m, w) => (w.start < m ? w.start : m), Infinity) : Date.now();
@@ -123,7 +123,7 @@ PM.poster = (function () {
     const cityList = Object.entries(cities).sort((a, b) => b[1] - a[1]).map(([c]) => c);
     let theme = 'claro', area = inicial && (inicial === 'all' || cityList.includes(inicial)) ? inicial : cityList[0] || 'all';
     const ov = document.createElement('div'); ov.id = 'poster-view';
-    ov.innerHTML = `<div class="po-box"><div class="po-head"><b>🖼️ Póster de tu mapa</b><button class="po-x">✕</button></div>
+    ov.innerHTML = `<div class="po-box"><div class="po-head"><b>🖼️ Póster de tu mapa</b><button class="po-x" aria-label="${PM.t('Cerrar')}">✕</button></div>
       <div class="po-prev"><canvas></canvas><div class="po-load">Preparando tus calles…</div></div>
       <div class="po-opts"><div class="po-row">${Object.entries(THEMES).map(([k, t]) => `<button class="po-th ${k === theme ? 'on' : ''}" data-th="${k}"><i style="background:${t.bg};border-color:${t.street}"></i>${t.name}</button>`).join('')}</div>
       <select class="po-area">${cityList.map((c) => `<option value="${PM.esc(c)}">${PM.esc(c)}</option>`).join('')}<option value="all">Todo lo que has pintado</option></select>

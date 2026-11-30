@@ -112,7 +112,7 @@ PM.fiesta = (function () {
   }
   async function compartir(d) {
     const url = imagen(d), nombre = 'PintaMapa-' + (d.rango ? d.titulo : 'nivel-' + d.numero).replace(/\s+/g, '-');
-    const texto = d.rango ? PM.t('¡Ya soy {r} en PintaMapa! 🖌️ Pinto mi ciudad andando', { r: d.titulo }) : PM.t('¡Nivel {n} en PintaMapa! 🖌️ Pinto mi ciudad andando', { n: d.titulo });
+    const texto = d.rango ? PM.t('¡Ya soy {r} en PintaMapa! 🖌️ Pinto mi ciudad andando', { r: d.titulo }) : PM.t('¡Nivel {n} en PintaMapa! 🖌️ Pinto mi ciudad andando', { n: d.etiqueta || d.titulo });
     try {
       if (PM.isNative && window.Capacitor.Plugins.Filesystem && window.Capacitor.Plugins.Share) {
         const f = await window.Capacitor.Plugins.Filesystem.writeFile({ path: nombre + '.png', data: url.split(',')[1], directory: 'CACHE' });
@@ -134,14 +134,18 @@ PM.fiesta = (function () {
     if (abierta) abierta();
     const nm = PM.levelName(h.nivel), rango = h.tipo === 'rango', tier = nm.tier;
     const pal = tier ? PALETA[tier.name] || DECENAS[2] : DECENAS[(Math.max(1, Math.floor(h.nivel / 10)) - 1) % DECENAS.length];
-    const numero = nm.short, titulo = rango ? tier.name : (tier ? nm.label : PM.t('Nivel {n}', { n: nm.label }));
+    // (el nombre del rango traducido antes de usarlo: salía «BRONCE» o «I'm Plata» en inglés; y la etiqueta sin la palabra «Nivel»
+    // para el texto de compartir, que ya la lleva: salía «¡Nivel Nivel 20!» —caza de bugs v0.9.44, BUG-04 y BUG-05—)
+    const tierN = tier ? PM.t(tier.name) : '';
+    const numero = nm.short, titulo = rango ? tierN : (tier ? tierN + ' ' + nm.short : PM.t('Nivel {n}', { n: nm.label }));
+    const etiqueta = tier ? tierN + ' ' + nm.short : nm.label;
     const cifras = [ctx.km ? PM.fmtDist(ctx.km) + ' ' + PM.t('pintados') : '', ctx.lugares ? ctx.lugares + ' ' + PM.t('lugares') : '', ctx.barrios ? ctx.barrios + ' ' + PM.t('barrios') : ''].filter(Boolean).join(' · ');
-    const d = { rango, numero, titulo, icono: tier ? tier.icon : '⭐', pal, quien: ctx.nombre || 'PintaMapa', cifras };
+    const d = { rango, numero, titulo, etiqueta, icono: tier ? tier.icon : '⭐', pal, quien: ctx.nombre || 'PintaMapa', cifras };
     // camino: los hitos de alrededor (hito) o la escalera de rangos (rango)
     let camino = '';
     if (rango) {
       const ti = PM.LEVEL_TIERS.indexOf(tier);
-      camino = `<div class="fz-escalera">${[{ icon: '⭐', name: PM.t('Normal') }].concat(PM.LEVEL_TIERS).map((t, i) => `<span class="${i - 1 < ti ? 'ok' : ''} ${i - 1 === ti ? 'aqui' : ''}"><i>${t.icon}</i><small>${esc(t.name)}</small></span>`).join('')}</div>`;
+      camino = `<div class="fz-escalera">${[{ icon: '⭐', name: PM.t('Normal') }].concat(PM.LEVEL_TIERS).map((t, i) => `<span class="${i - 1 < ti ? 'ok' : ''} ${i - 1 === ti ? 'aqui' : ''}"><i>${t.icon}</i><small>${esc(PM.t(t.name))}</small></span>`).join('')}</div>`;
     } else {
       const n = Number(nm.short);
       const marcas = []; for (let k = n - 20; k <= n + 20; k += 10) if (k >= 10 && k <= (nm.tier ? 100 : 90)) marcas.push(k);
@@ -155,7 +159,7 @@ PM.fiesta = (function () {
     ov.innerHTML = `<canvas class="fz-cv"></canvas><div class="fz-rayos"></div>${rango ? '<div class="fz-flash"></div><div class="fz-onda"></div><div class="fz-onda o2"></div>' : ''}
       <div class="fz-in">
         <div class="fz-kicker">${rango ? PM.t('¡NUEVO RANGO!') : PM.t('¡NUEVO HITO!')}</div>
-        ${rango ? `<div class="fz-medalla"><div class="fz-brillo"></div><span>${tier.icon}</span></div><div class="fz-tit grande">${esc(tier.name.toUpperCase())}</div>
+        ${rango ? `<div class="fz-medalla"><div class="fz-brillo"></div><span>${tier.icon}</span></div><div class="fz-tit grande">${esc(tierN.toUpperCase())}</div>
           <div class="fz-sub">${h.nivel === 100 ? PM.t('Dejas atrás los niveles normales: empieza tu camino de rangos') : PM.t('Has subido de rango. Muy pocos pintores llegan aquí.')}</div>`
           : `<div class="fz-num">${esc(numero)}</div><div class="fz-tit">${esc(titulo)}</div>`}
         ${cifras ? `<div class="fz-cifras">${esc(cifras)}</div>` : ''}

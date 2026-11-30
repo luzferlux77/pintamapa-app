@@ -105,14 +105,16 @@ PM.cards = (function () {
   const vieja = (c) => !c.none && (c.v || 0) < 3;
   const otraLengua = (c) => (c.lang || 'es') !== LANG();
   // ¿hay que volver a buscar la información de esta carta?
-  const caduca = (c) => !c || vieja(c) || otraLengua(c) || (c.none && Date.now() - c.t > 7 * 86400000);
+  // (parcial: la búsqueda se cortó a medias —red floja—; se reintenta a la hora. Antes se guardaba como completa y la carta se
+  // quedaba sin foto para siempre: caza de bugs v0.9.44, BUG-02)
+  const caduca = (c) => !c || vieja(c) || otraLengua(c) || (c.none && Date.now() - c.t > 7 * 86400000) || (c.parcial && Date.now() - c.t > 3600000);
   async function fetchInfo(id, lm) {
     const cache = S().cardInfo[id], L = LANG();
     // (las fotos de los alrededores elegidas con la regla antigua —cualquier foto a menos de 60 m— se revisan; y al
     // cambiar de idioma, el texto se vuelve a buscar en el nuevo)
     if (cache && !caduca(cache)) return cache;
     // (un lugar añadido a mano no tiene artículo: su texto viene con él)
-    let info = lm.texto ? { text: lm.texto, credit: lm.fuente } : null, foto = null;
+    let info = lm.texto ? { text: lm.texto, credit: lm.fuente } : null, foto = null, incompleto = false;
     try {
       // su artículo de Wikipedia EN EL IDIOMA ELEGIDO (de un artículo en otro idioma solo se aprovecha la foto)
       if (lm.wiki && /^[a-z]{2,3}:/.test(lm.wiki)) {
@@ -134,9 +136,9 @@ PM.cards = (function () {
       if (!info || !info.img) { const ph = await nearbyPhoto(lm); if (ph) info = Object.assign(info || { text: '' }, { img: ph, credit: 'Foto: Wikimedia Commons' }); }
       // sin artículo propio: datos reales de ESE sitio para la descripción (su dirección y una frase de su barrio)
       if (!info || !info.text) Object.assign(info || (info = { text: '' }), await contexto(lm));
-    } catch (e) { if (!info) return cache || null; }   // sin conexión: se reintentará
+    } catch (e) { if (!info) return cache || null; incompleto = true; }   // sin conexión: se reintentará
     const rec = info && (info.img || info.text || info.desc || info.addr || info.ctx)
-      ? { v: 3, lang: L, img: info.img || null, text: info.text || '', desc: info.desc || null, addr: info.addr || null, ctx: info.ctx || null, url: info.url || null, credit: info.credit || (info.url ? 'Texto y foto: Wikipedia (CC BY-SA)' : 'Foto: Wikimedia Commons'), t: Date.now() }
+      ? { v: 3, lang: L, img: info.img || null, text: info.text || '', desc: info.desc || null, addr: info.addr || null, ctx: info.ctx || null, url: info.url || null, credit: info.credit || (info.url ? 'Texto y foto: Wikipedia (CC BY-SA)' : 'Foto: Wikimedia Commons'), t: Date.now(), ...(incompleto ? { parcial: 1 } : {}) }
       : { none: true, lang: L, t: Date.now() };
     S().cardInfo[id] = rec; PM.state.save();
     return rec;
@@ -349,7 +351,7 @@ PM.cards = (function () {
       const d = await dataFor(id);
       if (primera) { primera = false; try { await PM.need('js/sobre.js'); return PM.sobre.abrir(d, show); } catch (e) { /* sin el sobre: la carta directamente */ } }
       PM.tcg.open(d, {
-        badge: opts.isNew ? `${recOf(id).shiny ? '✨ ¡CARTA BRILLANTE! ✨' : recOf(id).must ? '⭐ ¡IMPRESCINDIBLE! ⭐' : '¡Nueva carta!'} ${opts.pts ? '+' + opts.pts + ' pts' : ''}` : '',
+        badge: opts.isNew ? `${PM.t(recOf(id).shiny ? '✨ ¡CARTA BRILLANTE! ✨' : recOf(id).must ? '⭐ ¡IMPRESCINDIBLE! ⭐' : '¡Nueva carta!')} ${opts.pts ? '+' + opts.pts + ' pts' : ''}` : '',   // (traducido antes de juntarlo: BUG-07)
         actions: [{ ico: 'camara', label: d.own ? PM.t('Cambiar foto') : d.img ? PM.t('Tu foto') : PM.t('Hazle la foto'), primary: !d.img, on: () => editPhoto(id, show) }],
         onText: (t) => { const ci = S().cardInfo[id] || (S().cardInfo[id] = { v: 3, t: Date.now(), lang: LANG() }); ci.text = t; ci.lang = LANG(); ci.v = 3; ci.t = Date.now(); delete ci.none; PM.state.save(); },
       });
@@ -455,9 +457,10 @@ PM.cards = (function () {
         const enProg = [];
         if (PM.world && PM.world.barrios) {
           for (const B of Object.values(PM.world.barrios)) {
-            if (!B || !(B.total > 0) || !B.name || (s.barrioCards || {})[B.id]) continue;
-            let pm = 0; for (const pc of B.pieces || []) if ((s.painted || {})[pc.id]) pm += pc.len;
-            const pct = pm / B.total * 100;
+            // (el mismo % que el HUD: sin senderos y solo con el barrio entero cargado; antes sumaba los caminos de parque y
+            // con medio barrio cargado salía muy alto —caza de bugs v0.9.44, BUG-03—)
+            if (!B || !(B.total > 0) || !B.name || (s.barrioCards || {})[B.id] || !PM.world.barrioComplete(B.id)) continue;
+            const pct = PM.game.barrioProgress(B.id) * 100;
             if (pct >= 3 && pct < 100) enProg.push({ id: B.id, name: B.name, pct, pos: B.pos });
           }
           enProg.sort((a, b) => b.pct - a.pct);

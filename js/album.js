@@ -287,7 +287,7 @@ PM.album = (function () {
         </div>
         ${rars.length > 1 ? `<div class="ab-chips ab-rars" role="group" aria-label="${esc(PM.t('Rareza'))}" hidden>${rars.map((x) => `<button class="ab-chip ab-rar" data-r="${x.r}" aria-pressed="false" style="--rz:${PM.lugares.RARITY[x.r].color}"><i></i>${PM.t(PM.lugares.RARITY[x.r].label)} <small>${PM.fmtNum(x.g)}/${PM.fmtNum(x.n)}</small></button>`).join('')}</div>` : ''}
         <div class="ab-chips" role="group" aria-label="${esc(PM.t('Qué ver'))}">
-          ${chip('todo', PM.t('Todo'))}${faltan ? chip('faltan', `${PM.t('Me faltan')} <small>${PM.fmtNum(faltan)}</small>`) : ''}${chip('tengo', `${PM.t('Tengo')} <small>${PM.fmtNum(tengoCat)}</small>`)}
+          ${chip('todo', PM.t('Todo'))}${faltan ? chip('faltan', `${PM.t('Me faltan')} <small>${PM.fmtNum(faltan)}</small>`) : ''}${chip('tengo', `${PM.t('Tengo')} <small>${PM.fmtNum(tengoCat + demas)}</small>`)}
           ${mn ? chip('must', `★ ${PM.t('Imprescindibles')} <small>${mg}/${mn}</small>`) : ''}${posFn && faltan ? chip('cerca', `📍 ${PM.t('Cerca de ti')}`) : ''}</div>
         ${esGrande ? `<div class="ab-acc-bar"><button class="ab-acc-btn" type="button">${PM.t('Desplegar todo')}</button></div>` : ''}
         <div class="ab-lista"></div>

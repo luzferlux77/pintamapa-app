@@ -235,12 +235,24 @@ PM.vtiles = (function () {
     try { localStorage.setItem('pm_tj_' + src.name, JSON.stringify({ url, t: Date.now() })); } catch (e) {}
     return url;
   }
+  // (la dirección de las teselas cambia cada semana y se guarda 24 h: si da 404/410, se pide la nueva una vez por sesión y se
+  // reintenta; antes las zonas nuevas se quedaban sin lugares hasta que caducaba la guardada —caza de bugs v0.9.44, BUG-12—)
+  const tjRenovado = new Set();
   async function fetchTile(src, X, Y) {
     const url = (await urlOf(src)).replace('{z}', Z).replace('{x}', X).replace('{y}', Y);
-    const buf = await fetchConPlazo(url, 12000, async (r) => {
+    const pedir = (u) => fetchConPlazo(u, 12000, async (r) => {
       if (!r.ok) throw new Error(src.name + ' HTTP ' + r.status);
       return await r.arrayBuffer();
     });
+    let buf;
+    try { buf = await pedir(url); } catch (e) {
+      if (src.url || tjRenovado.has(src.name) || !/HTTP 4(04|10)$/.test(e.message)) throw e;
+      tjRenovado.add(src.name);
+      try { localStorage.removeItem('pm_tj_' + src.name); } catch (e2) {}
+      const nueva = (await urlOf(src)).replace('{z}', Z).replace('{x}', X).replace('{y}', Y);
+      if (nueva === url) throw e;
+      buf = await pedir(nueva);
+    }
     return convert(decode(buf), X, Y, src.schema, Z + '/' + X + '/' + Y);
   }
   // Una tesela: se pide a la primera fuente; si en 2,5 s no ha llegado, también a la siguiente (gana la primera)

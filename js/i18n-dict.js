@@ -127,6 +127,13 @@
     'Imprescindible · {r} · quédate cerca': ['Imprescindible · {r} · queda’t a prop', 'Must-see · {r} · stay close', 'Incontournable · {r} · reste près'],
     '{n} lugares a la vez': ['{n} llocs alhora', '{n} places at once', '{n} lieux à la fois'],
     '¡Ya!': ['Ja!', 'Got it!', 'Ça y est !'],
+    // (Mi progreso: caza de bugs v0.9.44, BUG-08)
+    'faltan {n} para el {l}': ['en falten {n} per al {l}', '{n} to go for {l}', 'encore {n} pour le {l}'],
+    'Datos del {d}': ['Dades del {d}', 'Data from {d}', 'Données du {d}'],
+    'Mes anterior': ['Mes anterior', 'Previous month', 'Mois précédent'],
+    'Mes siguiente': ['Mes següent', 'Next month', 'Mois suivant'],
+    'sobre todo el {d}': ['sobretot el {d}', 'mostly on {d}', 'surtout le {d}'],
+    'Qué días': ['Quins dies', 'Which days', 'Quels jours'],
     'Origen de actualización no reconocido': ['Origen d’actualització no reconegut', 'Unrecognised update source', 'Source de mise à jour non reconnue'],
     'Imprescindibles': ['Imprescindibles', 'Must-sees', 'Incontournables'],
     'Imprescindibles de': ['Imprescindibles de', 'Must-sees of', 'Incontournables de'],

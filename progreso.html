@@ -309,9 +309,11 @@
       let av = document.getElementById('avatar');   // tu foto de perfil (de la app)
       if (s.avatar) { if (!av) { av = document.createElement('div'); av.id = 'avatar'; $('.who').insertBefore(av, $('.who-txt')); } av.style.backgroundImage = `url('${s.avatar}')`; }
       else if (av) av.remove();
-      $('#lvltext').textContent = `Nivel ${LI.label}${LI.tier ? ' ' + LI.tier.icon : ''} · ${PM.fmtNum(s.xp || 0)} puntos · ` + (LI.max ? '¡nivel máximo!' : `faltan ${PM.fmtNum(LI.need - LI.cur)} para el ${LI.nextLabel}`);
+      // (traducido por piezas, con el nombre del rango también: salía a medias en castellano —caza de bugs v0.9.44, BUG-08—)
+      const trNivel = (l) => String(l).replace(/^(Bronce|Plata|Oro|Platino|Diamante|Master)/, (m) => PM.t(m));
+      $('#lvltext').textContent = `${PM.t('Nivel {n}', { n: trNivel(LI.label) })}${LI.tier ? ' ' + LI.tier.icon : ''} · ${PM.t('{n} puntos', { n: PM.fmtNum(s.xp || 0) })} · ` + (LI.max ? PM.t('¡nivel máximo!') : PM.t('faltan {n} para el {l}', { n: PM.fmtNum(LI.need - LI.cur), l: trNivel(LI.nextLabel) }));
       const ult = Math.max(s.syncedAt || 0, ...(s.walks || []).map((w) => (w.start || 0) + (w.elapsed || 0)));
-      $('#synced').textContent = ult ? 'Datos del ' + new Date(ult).toLocaleString(PM.LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      $('#synced').textContent = ult ? PM.t('Datos del {d}', { d: new Date(ult).toLocaleString(PM.LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : '';
       document.documentElement.style.setProperty('--paint', s.color || '#ff2e88');
     }
 
@@ -622,8 +624,8 @@
       }
       const inMonth = walks.filter((w) => new Date(w.start).getFullYear() === y && new Date(w.start).getMonth() === mo);
       const dayList = calDay && byDay[calDay] ? byDay[calDay] : [];
-      h += `<div class="card"><div class="calhead"><button class="calnav" data-m="-1" aria-label="Mes anterior">‹</button><b>${calMonth.toLocaleDateString(PM.LOCALE, { month: 'long', year: 'numeric' })}</b><button class="calnav" data-m="1" aria-label="Mes siguiente">›</button></div>
-        <div class="calgrid"><small>L</small><small>M</small><small>X</small><small>J</small><small>V</small><small>S</small><small>D</small>${cells}</div>
+      h += `<div class="card"><div class="calhead"><button class="calnav" data-m="-1" aria-label="${PM.t('Mes anterior')}">‹</button><b>${calMonth.toLocaleDateString(PM.LOCALE, { month: 'long', year: 'numeric' })}</b><button class="calnav" data-m="1" aria-label="${PM.t('Mes siguiente')}">›</button></div>
+        <div class="calgrid">${Array.from({ length: 7 }, (_, i) => `<small>${new Date(2024, 0, 1 + i).toLocaleDateString(PM.LOCALE, { weekday: 'narrow' }).toUpperCase()}</small>`).join('')}${cells}</div>
         <p class="calsum">${inMonth.length ? `${plural(new Set(inMonth.map((w) => dayKey(w.start))).size, 'día', 'días')} · ${plural(inMonth.length, 'paseo', 'paseos')} · ${dist(sum(inMonth, (w) => w.st.walked))} andados · ${dist(sum(inMonth, (w) => w.st.painted))} nuevos` : 'Sin paseos este mes'}</p>
         ${dayList.length ? dayList.map((i) => { const w = walks[i]; return `
           <div class="walk" data-i="${i}"><b>${new Date(w.start).toLocaleDateString(PM.LOCALE, { weekday: 'long', day: 'numeric', month: 'short' })} · ${new Date(w.start).toLocaleTimeString(PM.LOCALE, { hour: '2-digit', minute: '2-digit' })}</b>
@@ -632,10 +634,11 @@
           <button class="wdet" data-w="${i}">📊 Estadísticas, vídeo y exportar</button></div>`; }).join('') : ''}</div>`;
       // tus costumbres: a qué hora y qué días sales
       if (walks.length) {
-        const WD = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+        // (los días en el idioma elegido —el 1-1-2024 fue lunes—: BUG-08)
+        const WD = Array.from({ length: 7 }, (_, i) => { const n = new Date(2024, 0, 1 + i).toLocaleDateString(PM.LOCALE, { weekday: 'long' }); return n.charAt(0).toUpperCase() + n.slice(1); });
         const peakH = A.hours.indexOf(Math.max(...A.hours)), peakD = A.wdays.indexOf(Math.max(...A.wdays));
         h += `<div class="grid2"><div class="card"><h3>¿A qué hora sales? <span>sobre las ${peakH}:00</span></h3>${clock24(A.hours)}</div>
-          <div class="card"><h3>Qué días <span>sobre todo el ${WD[peakD].toLowerCase()}</span></h3>${hbars(WD.map((x) => x.slice(0, 3)), A.wdays, peakD)}</div></div>`;
+          <div class="card"><h3>Qué días <span>sobre todo el ${/^en/.test(PM.LOCALE) ? WD[peakD] : WD[peakD].toLowerCase()}</span></h3>${hbars(WD.map((x) => x.slice(0, 3)), A.wdays, peakD)}</div></div>`;
       }
       return h;
     }
@@ -647,8 +650,8 @@
       const ach = PM.game.ACHIEVEMENTS, got = s.achievements || {}, nA = Object.keys(ach).length, gA = Object.keys(got).filter((k) => ach[k]).length;
       const bc = Object.entries(s.barrioCards || {}).map(([id, v]) => Object.assign({ id }, v)).sort((a, b) => b.t - a.t);
       let h = `<div class="card"><div class="coltop"><div><b>${PM.fmtNum(lms.length)}</b><small>cartas</small></div><div><b>${Object.keys(s.cardPhotos || {}).length}</b><small>con tu foto</small></div><div><b>${gA} / ${nA}</b><small>logros</small></div></div>
-        ${lms.length ? `<div class="stackbar">${byR.filter((x) => x.v).map((x) => `<i style="flex:${x.v};background:${x.c}" title="${RAR[x.r].label}: ${x.v}"></i>`).join('')}</div>
-        <div class="legend">${byR.map((x) => `<span><i style="background:${x.c}"></i>${RAR[x.r].label} ${x.v}</span>`).join('')}</div>` : ''}</div>`;
+        ${lms.length ? `<div class="stackbar">${byR.filter((x) => x.v).map((x) => `<i style="flex:${x.v};background:${x.c}" title="${PM.t(RAR[x.r].label)}: ${x.v}"></i>`).join('')}</div>
+        <div class="legend">${byR.map((x) => `<span><i style="background:${x.c}"></i>${PM.t(RAR[x.r].label)} ${x.v}</span>`).join('')}</div>` : ''}</div>`;
       h += `<div class="card"><h3>Mis álbumes <button class="hbtn" id="alb-fs">⛶ Pantalla completa</button></h3><div id="alb-home"><div id="album-box"></div></div></div>`;
       h += `<div class="card"><h3>Barrios conquistados <span>${bc.length}</span></h3>${bc.length ? bc.map((b) => { const rk = (s.barrioRank || {})[b.id] != null ? s.barrioRank[b.id] : ((s.perfectB || {})[b.id] ? 2 : 0); return `<div class="row"><span>${PM.RANKS[rk].ic} ${esc(b.name)} <small class="muted">· ${PM.RANKS[rk].name}</small></span><b>${new Date(b.t).toLocaleDateString(PM.LOCALE)}</b></div>`; }).join('') : '<div class="empty">Pinta el 60 % de un barrio para conquistarlo (80 % plata, 90 % oro).</div>'}</div>`;
       h += `<details class="card logros"><summary><h3>Logros <span>${gA} de ${nA} · ver todos</span></h3></summary><div class="ach">${Object.entries(ach).map(([id, a]) => `<div class="${got[id] ? '' : 'off'}" title="${esc(a.desc)}"><span>${a.icon}</span>${esc(a.name)}</div>`).join('')}</div></details>`;
