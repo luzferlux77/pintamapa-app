@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.45 · 30 de noviembre de 2026
+- Bugs corregidos: sin cobertura ya se cargan las zonas guardadas, las cartas sin foto se reintentan, el % de barrios en progreso es el real, la fiesta de nivel y Mi progreso traducidos, álbum más rápido con poca red
+
 ## v0.9.44 · 29 de noviembre de 2026
 - Auditoría corregida: el GPS ya no pinta calles no andadas tras más de 20 min sin datos, las capturas necesitan los 10 s de verdad al sacar el móvil del bolsillo, la racha perdida ya no se muestra como viva, las cartas con tu foto no se retiran y más textos traducidos
 

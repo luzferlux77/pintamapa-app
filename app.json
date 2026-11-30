@@ -1,10 +1,10 @@
 {
-  "version": "0.9.44",
-  "notes": "Auditoría corregida: el GPS ya no pinta calles no andadas tras más de 20 min sin datos, las capturas necesitan los 10 s de verdad al sacar el móvil del bolsillo, la racha perdida ya no se muestra como viva, las cartas con tu foto no se retiran y más textos traducidos",
+  "version": "0.9.45",
+  "notes": "Bugs corregidos: sin cobertura ya se cargan las zonas guardadas, las cartas sin foto se reintentan, el % de barrios en progreso es el real, la fiesta de nivel y Mi progreso traducidos, álbum más rápido con poca red",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.44/pintamapa-web-0.9.44.zip",
-  "checksum": "4b92b2e9ae08ddf87821fcd4c62ec2c067c295ed0d9b7b0a095f4c754fb57820",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.44/PintaMapa-v0.9.44.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.45/pintamapa-web-0.9.45.zip",
+  "checksum": "335c9b6d1d73ab99e1121f7dfba19253156efb6a05eed8a9bb832635b1fbcc04",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.45/PintaMapa-v0.9.45.apk"
 }
