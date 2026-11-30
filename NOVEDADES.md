@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.46 · 30 de noviembre de 2026
+- Mejoras fase 1: avisos arriba sin pisarse, lo pintado se ve mucho mejor (también de noche), el trazo nuevo brilla al pintarlo, resumen del paseo con antes y después, récords y botón de compartir, y «Casi lo tienes»: el mapa marca las calles que te faltan para conquistar el barrio
+
 ## v0.9.45 · 30 de noviembre de 2026
 - Bugs corregidos: sin cobertura ya se cargan las zonas guardadas, las cartas sin foto se reintentan, el % de barrios en progreso es el real, la fiesta de nivel y Mi progreso traducidos, álbum más rápido con poca red
 
