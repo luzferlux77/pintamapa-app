@@ -5,11 +5,12 @@
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 
-  const PAINT_RADIUS = 12;      // m: margen para el error del GPS (calle por la que vas). Ajustado con pruebas de GPS realista (tests/pruebas-navegador.js)
-  const TRAIL_RADIUS = 20;      // m: en senderos (GPS peor entre árboles)
-  const ACERA_RADIUS = 18;      // m: por la acera de una calle con aceras anchas, si es la calle más cercana y vas en paralelo
-  const PAINT_CORE = 5;        // m: parado o sin dirección conocida, se pinta solo lo que pisas
-  const WIDE_RADIUS = 40;       // m: en avenidas anchas basta una acera para pintar ambas calzadas
+  // radios del pintado: los del motor de pintado (www/js/pintado.js), en un solo sitio
+  const PAINT_RADIUS = PM.pintado.R.CALLE;      // m: margen para el error del GPS (calle por la que vas). Ajustado con pruebas de GPS realista (tests/pruebas-navegador.js)
+  const TRAIL_RADIUS = PM.pintado.R.SENDERO;      // m: en senderos (GPS peor entre árboles)
+  const ACERA_RADIUS = PM.pintado.R.ACERA;      // m: por la acera de una calle con aceras anchas, si es la calle más cercana y vas en paralelo (18 → 25 el 1-dic-2026: Carrer de l'Acer)
+  const PAINT_CORE = PM.pintado.R.NUCLEO;        // m: parado o sin dirección conocida, se pinta solo lo que pisas
+  const WIDE_RADIUS = PM.pintado.R.AVENIDA;       // m: en avenidas anchas basta una acera para pintar ambas calzadas
   const CAPTURE_RADIUS = 30;    // m: hay que estar así de cerca de un monumento…
   const CAPTURE_SECONDS = 10;   // …durante este tiempo para capturarlo (no vale pasar de largo)
   const CAPTURE_EXIT = 40;      // m: margen para que un salto del GPS no cancele la captura
@@ -182,6 +183,12 @@
     if (Object.keys(bgeo).length) geoDb().then((db) => db.transaction('meta', 'readwrite').objectStore('meta').put(bgeo, 'barrios')).catch(() => {});
     paintedDirty = true; renderBarrios();
   })();
+  function geoQuitar(id) {
+    const g = pgeo.get(id); if (!g) return;
+    pgeo.delete(id);
+    const L = pgeoTile.get(g.k); if (L) L.delete(id);
+    pgeoNew.add(g.k);   // (se vuelve a guardar la zona sin esa línea)
+  }
   function geoAdd(pc) {
     if (!pc) return;
     // (ya guardado: solo se cambia si ahora el tramo está más completo, para reparar los que quedaron recortados)
@@ -1096,6 +1103,26 @@
   // Lo que ya tenías pintado de antes: al cargar una zona, la otra mitad de cada calle pintada (las 6,5 km que faltaban en el
   // móvil del usuario el 17-nov-2026). Una vez por zona y sesión
   const gemelasHechas = new Set();
+  // Lo pintado que ya no es un tramo del mapa (sobre todo aceras que antes entraban como caminos: Carrer de l'Acer, 1-dic-2026) y va
+  // pegado o paralelo a una calle: la calle se pinta y esa línea suelta se quita. Así se arregla también lo pintado en paseos de antes
+  function rellenarAceras(keys) {
+    let m = 0, quitados = 0;
+    for (const k of keys || []) {
+      const ids = pgeoTile.get(k);
+      if (!ids) continue;
+      for (const id of [...ids]) {
+        if (W.pieces[id] || !S().painted[id]) continue;
+        const g = pgeo.get(id);
+        if (!g || !g.p || g.p.length < 2) continue;
+        const de = PM.pintado.esAceraTramo({ pts: g.p }, W.callesCerca);
+        if (!de) continue;
+        for (const c of de) if (!S().painted[c.id] && G.pintarGemela(c)) m += c.len;
+        delete S().painted[id]; geoQuitar(id); quitados++;
+      }
+    }
+    if (m || quitados) { PM.state.save(); paintedDirty = true; streetsDirty = true; wakeLoop(); }
+    return m;
+  }
   function rellenarGemelas(keys) {
     let m = 0;
     for (const k of keys || []) {
@@ -1112,50 +1139,11 @@
     if (m) PM.state.save();
     return m;
   }
-  // Los tramos de calle que corresponden a una posición y un rumbo (lo usan el pintado en marcha y el repaso del final)
+  // Los tramos de calle que corresponden a una posición y un rumbo (lo usan el pintado en marcha y el repaso del final): lo decide el
+  // motor de pintado (www/js/pintado.js), con sus reglas y su colección de referencia (tests/pintado.mjs)
   function tramosEn(p, heading) {
-    const hl = heading ? Math.hypot(heading[0], heading[1]) : 0;
-    // 1) candidatas: cerca y en tu dirección
-    const cand = [], cerca = W.piecesNear(p, WIDE_RADIUS).map((pc) => [pc, PM.geo.distToPolyline(p, pc.pts)]);
-    // la calle o camino más cercano de todos (cualquier dirección, senderos incluidos: si vas por un camino del mapa que
-    // va junto a la calle, vas por el camino y no por la acera)
-    let masCerca = Infinity; for (const [, d] of cerca) if (d < masCerca) masCerca = d;
-    for (const [piece, dist] of cerca) {
-      const lim = piece.wide ? WIDE_RADIUS : piece.trail ? TRAIL_RADIUS : (PM.debug.radio || PAINT_RADIUS);
-      // Acera: en una calle con aceras anchas (o aparcamiento, o un bulevar) andas a 12-18 m de la línea de la calle, que el
-      // mapa dibuja por el centro. Si es la calle más cercana de todas y vas en paralelo, es la tuya: se pinta. Antes esos
-      // tramos se quedaban sin pintar si la calle no estaba marcada como ancha.
-      const acera = !PM.debug.sinAcera && !piece.wide && !piece.trail && hl && dist > lim && dist <= ACERA_RADIUS && dist <= masCerca + 0.01;
-      // senderos: el GPS va peor entre árboles y los caminos serpentean → más margen de distancia y de ángulo
-      if (dist > lim && !acera) continue;
-      // Sin dirección conocida (parado, primera lectura): solo lo que pisas. Con dirección: solo tramos
-      // que van en tu misma dirección (al pasar por un cruce no se pinta el arranque de la calle lateral).
-      let ok = !hl && dist <= PAINT_CORE;
-      if (hl) {
-        const a = piece.pts[0], b = piece.pts[piece.pts.length - 1];
-        const v = [b[0] - a[0], (b[1] - a[1]) * Math.cos(a[0] * Math.PI / 180)];
-        const vl = Math.hypot(v[0], v[1]);
-        // lejos (otra calzada de una avenida) se exige ir casi paralelo: < ~30°; cerca basta < ~53°
-        ok = vl > 0 && Math.abs((v[0] * heading[0] + v[1] * heading[1]) / (vl * hl)) >= (piece.trail ? 0.4 : acera ? 0.9 : dist > PAINT_RADIUS ? 0.85 : 0.6);
-      }
-      // cruces: el arranque de la calle lateral justo en la esquina se pinta un poquito (si lo pisas)
-      if (!ok && hl && piece.len < 8 && dist <= 5) ok = true;
-      if (ok) cand.push([piece, dist]);
-    }
-    // 2) solo la calle por la que vas: la más cercana y las que estén casi igual de cerca (margen para el GPS).
-    //    Así no se pintan calles paralelas a 12-14 m que no pisas (antes se pintaba bastante más de lo andado).
-    //    Las avenidas anchas siguen pintando ambas calzadas.
-    //    Las avenidas anchas pintan ambas calzadas SOLO si vas por la avenida (es lo más cercano a ti); si vas por
-    //    una calle paralela a 20-40 m, la avenida no se pinta (antes sí: se pintaban tramos que no habías pisado).
-    let best = Infinity, nearest = null;
-    for (const [pc, d] of cand) { if (!pc.wide && d < best) best = d; if (!nearest || d < nearest[1]) nearest = [pc, d]; }
-    const onAvenue = nearest && nearest[0].wide, lista = [];
-    for (const [piece, dist] of cand) {
-      if (piece.wide && !onAvenue && dist > PAINT_RADIUS) continue;
-      if (!piece.wide && dist > best + (PM.debug.margen != null ? PM.debug.margen : 3) && !(piece.len < 8 && dist <= 5)) continue;   // (3 m: un tercio menos de calles paralelas pintadas sin pisarlas, misma cobertura)
-      lista.push(piece);
-    }
-    return { lista, nearest };
+    const cerca = W.piecesNear(p, WIDE_RADIUS).map((pc) => [pc, PM.geo.distToPolyline(p, pc.pts)]);
+    return PM.pintado.tramosEn(p, heading, cerca, { radio: PM.debug.radio, sinAcera: PM.debug.sinAcera, margen: PM.debug.margen });
   }
   // Sin cortes en lo pintado: si la calle que pintas ahora no enlaza con la anterior (cruzando una plaza en diagonal,
   // dos calles que en el mapa no llegan a tocarse…), se pinta también lo que las une POR LAS CALLES, solo si el
@@ -3396,6 +3384,14 @@
       return;
     }
     if (ev === 'migrated') { paintedDirty = true; return; }
+    if (ev === 'reclasificado') {   // (motor de pintado: aceras que habían entrado como caminos; lo pintado en ellas ya pasó a la calle)
+      let cambio = false;
+      for (const id of d.quitados || []) { if (S().painted[id]) { delete S().painted[id]; cambio = true; } geoQuitar(id); }
+      if (cambio) PM.state.save();
+      (d.tiles || []).forEach((k) => renderTile(k, true));
+      streetsDirty = true; paintedDirty = true; hudB.dirty = true; wakeLoop();
+      return;
+    }
     if (ev === 'unloaded') {   // zonas lejanas quitadas de la memoria: sus calles grises dejan de dibujarse (lo pintado sigue)
       for (const k of [...rendered]) { const t = W.tiles[k]; if (!t || !(t.loaded || t.partial)) { rendered.delete(k); delete tileFeat[k]; } }
       streetsDirty = true; paintedDirty = true; hudB.dirty = true; wakeLoop();
@@ -3417,7 +3413,7 @@
       return;
     }
     if (ev === 'loaded' || ev === 'partial') {
-      if (ev === 'loaded') { retryGaps(); geoHarvest(d.tiles); rellenarGemelas(d.tiles); }
+      if (ev === 'loaded') { retryGaps(); geoHarvest(d.tiles); rellenarGemelas(d.tiles); rellenarAceras(d.tiles); }
       d.tiles.forEach((k) => renderTile(k, true));
       renderLandmarks();
       if (ev === 'loaded') $('#loading').classList.remove('show');

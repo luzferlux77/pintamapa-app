@@ -1400,7 +1400,48 @@ PM.world = (function () {
     return per;
   }
 
-  // Tramos de un camino peatonal que van a más de 11 m de cualquier calle (20 m en avenidas) (los de al lado de una calle son aceras)
+  // Las calles (no senderos) de las 9 casillas alrededor de q (~40-55 m): lo que mira el motor de pintado para decidir si una línea
+  // peatonal es una acera (www/js/pintado.js)
+  function callesCerca(q) {
+    const ci = Math.floor(q[0] / CELL), cj = Math.floor(q[1] / CELL), out = [], vistos = new Set();
+    for (const [di, dj] of VECINAS) for (const id of index[(ci + di) + ':' + (cj + dj)] || []) {
+      if (vistos.has(id)) continue; vistos.add(id);
+      const pc = pieces[id]; if (pc && !pc.trail) out.push(pc);
+    }
+    return out;
+  }
+  // Una acera que entró como camino porque su calle aún no había llegado (la calle estaba en otra zona del mapa, o llegó en otra
+  // tanda): al llegar la calle se quita, y si estaba pintada, lo pintado pasa a la calle (motor de pintado, 1-dic-2026)
+  function quitarTramo(p) {
+    if (pieces[p.id] !== p) return;
+    delete pieces[p.id];
+    const cells = new Set(p.cells || []);
+    for (const g of [p.pts].concat(p.alt || [])) for (const q of g) cells.add(cellKey(q[0], q[1]));
+    cells.add(cellKey(p.mid[0], p.mid[1]));
+    for (const c of cells) { const L = index[c]; if (!L) continue; const i = L.indexOf(p.id); if (i >= 0) L.splice(i, 1); if (!L.length) delete index[c]; }
+    graphRemove(p);
+    const t = tiles[p.tile]; if (t) t.pieces = t.pieces.filter((x) => x !== p);
+  }
+  function reclasificarCaminos(calles) {
+    if (!calles || !calles.length) return 0;
+    const revisar = new Set();
+    for (const c of calles) for (const q of [c.pts[0], c.mid, c.pts[c.pts.length - 1]]) {
+      const ci = Math.floor(q[0] / CELL), cj = Math.floor(q[1] / CELL);
+      for (const [di, dj] of VECINAS) for (const id of index[(ci + di) + ':' + (cj + dj)] || []) { const pc = pieces[id]; if (pc && pc.fw) revisar.add(pc); }
+    }
+    const painted = PM.state ? PM.state.data.painted : {}, zonas = new Set(), quitados = [];
+    for (const pc of revisar) {
+      const de = PM.pintado.esAceraTramo(pc, callesCerca);
+      if (!de) continue;
+      const estaba = !!painted[pc.id];
+      quitarTramo(pc); zonas.add(pc.tile); quitados.push(pc.id);
+      if (estaba && PM.game && PM.game.pintarGemela) for (const c of de) if (!painted[c.id]) PM.game.pintarGemela(c);
+    }
+    if (quitados.length) { scheduleReassign(); emit('reclasificado', { tiles: [...zonas], quitados }); }
+    return quitados.length;
+  }
+  // (antes: tramos de un camino peatonal a más de 11 m de cualquier calle, 20 m en avenidas. Sustituido por el motor de pintado:
+  // las aceras anchas de Barcelona van a 12-19 m del eje y entraban como caminos —Carrer de l'Acer, 1-dic-2026—)
   function offStreetRuns(geom) {
     const dense = [];
     for (let i = 0; i < geom.length - 1; i++) {
@@ -1464,8 +1505,11 @@ PM.world = (function () {
     for (const el of footways) {
       yield;
       const geom = el.geometry.map((g) => [g.lat, g.lon]);
-      offStreetRuns(geom).forEach((run, n) => newPieces.push(...addWay('w' + el.id + 'f' + n, run, accept, false, true)));
+      // (fw: viene de una línea peatonal; si su calle llega después, se puede descubrir que era una acera —reclasificarCaminos—)
+      PM.pintado.trozosDeCamino(geom, callesCerca).forEach((run, n) => { const nuevos = addWay('w' + el.id + 'f' + n, run, accept, false, true); nuevos.forEach((p) => { p.fw = 1; }); newPieces.push(...nuevos); });
     }
+    yield;
+    reclasificarCaminos(newPieces.filter((p) => !p.trail));
     yield;
     commitLandmarks(lote);
     migrate(newPieces);
@@ -2006,6 +2050,7 @@ PM.world = (function () {
   // hace falta que las dos tengan el MISMO nombre (sin nombre no hay pruebas de que sea la misma calle).
   function gemelasDe(A) {
     if (!A || A.trail || A.ped || !A.pts || A.pts.length < 2) return [];
+    if (PM.pintado) return PM.pintado.gemelas(A, piecesNear(A.mid, 42));
     const cosL = Math.cos(A.mid[0] * Math.PI / 180), M = 111320;
     const xy = (q) => [(q[1] - A.mid[1]) * cosL * M, (q[0] - A.mid[0]) * M];   // metros respecto al centro de A (x este, y norte)
     const dirDe = (pc) => { const a = xy(pc.pts[0]), b = xy(pc.pts[pc.pts.length - 1]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
@@ -2028,7 +2073,7 @@ PM.world = (function () {
 
   const api = {
     TILE, RARITY, tiles, pieces, landmarks, updateMustSee,
-    tileKeyOf, tileBounds, ensureAround, piecesNear, gemelasDe, onChange,
+    tileKeyOf, tileBounds, ensureAround, piecesNear, gemelasDe, callesCerca, reclasificarCaminos, onChange,
     barrios, barrioAt: barrioOf, barrioComplete, route, joinsOf, addLegacyGeo, diagnostico, ensureKeys, unloadTiles,
     cityAt(p) { const c = shapeCity(p); if (c) return c; const t = tiles[tileKeyOf(p[0], p[1])]; return (t && t.city) || (PM.state && (PM.state.data.tileNames[tileKeyOf(p[0], p[1])] || {}).city) || null; },
     // los imprescindibles fijos de cada ciudad, con el lugar del mapa que les corresponde (id) si ya está cargado

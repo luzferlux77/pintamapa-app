@@ -1,0 +1,188 @@
+// PintaMapa — MOTOR DE PINTADO (1-dic-2026). Tan importante como el de lugares: decide qué calles pintas al andar.
+// Todas sus reglas viven aquí, puras (sin pantalla ni mapa ni partida: reciben tramos y posiciones y devuelven decisiones),
+// para que se puedan probar con calles reales (tests/pintado.mjs y su colección de referencia) y nada las cambie por accidente.
+// Lo usan world.js (qué camino peatonal es una acera y de qué calle; la otra mitad de una calle) y main.js (qué tramos pinta cada
+// lectura del GPS). Un tramo es { id, pts: [[lat, lon]…], len, mid, wide, trail, ped, ow, nom }.
+//
+// Lo que pidió el usuario y de dónde sale cada regla:
+//  · «Andar por la acera pinta la calle» (1-dic-2026, Carrer de l'Acer, Barcelona: «pintaba la acera pero no la calle»). Allí las
+//    aceras están dibujadas aparte y van a 9,5-19 m del eje de la calzada; con la regla de antes (acera = a menos de 11 m) entraban
+//    como caminos propios y, al ir por ellas, el camino ganaba a la calle. Ahora una línea peatonal que va PARALELA a una calle a
+//    menos de 25 m (32 en avenidas) es su acera, aunque esté lejos del eje; y si la calle llega después que la acera (otra zona del
+//    mapa), la acera se reclasifica entonces (world.js) y lo pintado en ella pasa a la calle.
+//  · «Si voy por una acera, la calle se debería pintar toda, incluso la acera de enfrente» (17-nov-2026): la otra mitad de una
+//    avenida o de una calle con mediana (gemelas).
+//  · No pintar calles que no pisas: solo la más cercana (y las casi igual de cercanas), en tu dirección.
+PM.pintado = (function () {
+  // ---------------- Radios (m) ----------------
+  const R = {
+    CALLE: 12,          // margen del GPS en la calle por la que vas
+    SENDERO: 20,        // en senderos (GPS peor entre árboles)
+    ACERA: 25,          // por la acera de una calle ancha (aparcamiento, aceras de 6-10 m): si es la calle más cercana y vas en paralelo
+    NUCLEO: 5,          // parado o sin dirección: solo lo que pisas
+    AVENIDA: 40,        // en avenidas, una acera pinta las dos calzadas
+    ACERA_PEGADA: 11,   // una línea peatonal a menos de esto de una calle es su acera, vaya como vaya
+    ACERA_PEGADA_AV: 20,
+    ACERA_PARALELA: 25, // …y a menos de esto, si va paralela a la calle (aceras anchas, bulevares, aparcamiento en batería)
+    ACERA_PARALELA_AV: 32,
+    PARALELO: 0.9,      // coseno mínimo para «paralela» (~25°)
+    CAMINO_MIN: 15,     // un trozo de camino peatonal fuera de las calles cuenta si mide al menos esto
+  };
+  const M = 111320, RAD = Math.PI / 180;
+
+  // ---------------- Geometría local (metros) ----------------
+  // el punto más cercano de una polilínea a q: distancia y dirección (unitaria, x este / y norte) del segmento donde cae
+  function cercano(q, pts) {
+    const c = Math.cos(q[0] * RAD);
+    let best = Infinity, dx = 0, dy = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = (pts[i][1] - q[1]) * c * M, ay = (pts[i][0] - q[0]) * M;
+      const bx = (pts[i + 1][1] - q[1]) * c * M, by = (pts[i + 1][0] - q[0]) * M;
+      const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy;
+      let t = l2 ? -(ax * vx + ay * vy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(ax + vx * t, ay + vy * t);
+      if (d < best) { best = d; const l = Math.sqrt(l2) || 1; dx = vx / l; dy = vy / l; }
+    }
+    return { d: best, dx, dy };
+  }
+  // dirección (unitaria) de a hacia b
+  function dir(a, b) {
+    const c = Math.cos(a[0] * RAD), x = (b[1] - a[1]) * c * M, y = (b[0] - a[0]) * M, l = Math.hypot(x, y) || 1;
+    return [x / l, y / l];
+  }
+
+  // ---------------- Aceras ----------------
+  // ¿El punto q de una línea peatonal (que va en la dirección d) es la acera de alguna calle? Devuelve esa calle o null.
+  // calles: los tramos de calle de alrededor (no senderos)
+  // (primera: basta la primera que encaje —al cargar una zona se pregunta por cada 5 m de cada camino peatonal—)
+  function aceraDe(q, d, calles, primera) {
+    let mejor = null, dm = Infinity;
+    for (const pc of calles) {
+      if (!pc || pc.trail || !pc.pts || pc.pts.length < 2) continue;
+      const k = cercano(q, pc.pts);
+      const pegada = k.d <= (pc.wide ? R.ACERA_PEGADA_AV : R.ACERA_PEGADA);
+      const paralela = d && k.d <= (pc.wide ? R.ACERA_PARALELA_AV : R.ACERA_PARALELA) && Math.abs(d[0] * k.dx + d[1] * k.dy) >= R.PARALELO;
+      if ((pegada || paralela) && k.d < dm) { dm = k.d; mejor = pc; if (primera) return pc; }
+    }
+    return mejor;
+  }
+  // Una línea peatonal, cada 5 m: ¿acera o camino? Devuelve los trozos que son CAMINO de verdad (fuera de las calles, de 15 m o más).
+  // callesEn(q): los tramos de calle de alrededor de q
+  function trozosDeCamino(geom, callesEn) {
+    const puntos = [];
+    for (let i = 0; i < geom.length - 1; i++) {
+      const d = dir(geom[i], geom[i + 1]);
+      const n = Math.max(1, Math.ceil(PM.geo.dist(geom[i], geom[i + 1]) / 5));
+      for (let k = 0; k < n; k++) puntos.push([PM.geo.lerp(geom[i], geom[i + 1], k / n), d]);
+    }
+    if (geom.length > 1) puntos.push([geom[geom.length - 1], dir(geom[geom.length - 2], geom[geom.length - 1])]);
+    const trozos = [];
+    let cur = [];
+    const cerrar = () => {
+      let len = 0;
+      for (let i = 1; i < cur.length; i++) len += PM.geo.dist(cur[i - 1], cur[i]);
+      if (len >= R.CAMINO_MIN) trozos.push(cur);
+      cur = [];
+    };
+    for (const [q, d] of puntos) {
+      if (aceraDe(q, d, callesEn(q), true)) { if (cur.length) cerrar(); } else cur.push(q);
+    }
+    if (cur.length) cerrar();
+    return trozos;
+  }
+  // ¿Un tramo de camino (ya en el mundo) es en realidad una acera? (la calle llegó después): sí si al menos el 60 % de sus puntos lo
+  // son. Devuelve las calles de las que es acera (para pasarles lo pintado) o null
+  function esAceraTramo(pc, callesEn) {
+    if (!pc || !pc.pts || pc.pts.length < 2) return null;
+    let n = 0, si = 0, largo = 0, todoCerca = true;
+    const de = new Set(), cerca = new Set();
+    for (let i = 0; i < pc.pts.length - 1; i++) {
+      const d = dir(pc.pts[i], pc.pts[i + 1]);
+      const L = PM.geo.dist(pc.pts[i], pc.pts[i + 1]);
+      largo += L;
+      const pasos = Math.max(1, Math.ceil(L / 5));
+      for (let k = 0; k < pasos; k++) {
+        const q = PM.geo.lerp(pc.pts[i], pc.pts[i + 1], (k + 0.5) / pasos);
+        n++;
+        const cs = callesEn(q), calle = aceraDe(q, d, cs);
+        if (calle) { si++; de.add(calle); }
+        // (la más cercana a menos de 25 m, para los trocitos de esquina)
+        let mc = null, md = Infinity;
+        for (const c of cs) { if (!c || c.trail || !c.pts) continue; const dd = cercano(q, c.pts).d; if (dd < md) { md = dd; mc = c; } }
+        if (mc && md <= (mc.wide ? R.ACERA_PARALELA_AV : R.ACERA_PARALELA)) cerca.add(mc); else todoCerca = false;
+      }
+    }
+    if (n && si / n >= 0.6) return [...de];
+    // un trocito (menos de 15 m) con todo a menos de 25 m de una calle es el resto de una acera en una esquina, donde dobla y deja de ir
+    // paralela: al cargarlo todo junto ya no entraría (los caminos de menos de 15 m no cuentan)
+    if (largo < R.CAMINO_MIN && todoCerca && cerca.size) return [...cerca];
+    return null;
+  }
+
+  // ---------------- La otra mitad de una calle (gemelas) ----------------
+  // (ver world.js: avenidas de dos calzadas y calles con mediana). vecinos: los tramos a menos de 42 m de A.mid
+  function gemelas(A, vecinos) {
+    if (!A || A.trail || A.ped || !A.pts || A.pts.length < 2) return [];
+    const cosL = Math.cos(A.mid[0] * RAD);
+    const xy = (q) => [(q[1] - A.mid[1]) * cosL * M, (q[0] - A.mid[0]) * M];
+    const dirDe = (pc) => { const a = xy(pc.pts[0]), b = xy(pc.pts[pc.pts.length - 1]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+    const da = dirDe(A), out = [];
+    for (const B of vecinos) {
+      if (B === A || B.trail || B.ped || !B.pts || B.pts.length < 2) continue;
+      if (A.nom && B.nom && A.nom !== B.nom) continue;    // dos calles distintas
+      const avenida = A.wide && B.wide, mediana = A.ow && B.ow && !!A.nom && A.nom === B.nom;
+      if (!avenida && !mediana) continue;
+      const db = dirDe(B), cos = da[0] * db[0] + da[1] * db[1];
+      if (Math.abs(cos) < 0.96) continue;                 // paralelas (menos de ~16°)
+      if (!avenida && cos > -0.9) continue;               // calle con mediana: sentidos contrarios
+      const c = xy(B.mid), lado = Math.abs(c[0] * da[1] - c[1] * da[0]), largo = Math.abs(c[0] * da[0] + c[1] * da[1]);
+      if (lado < 4 || lado > (avenida ? 40 : 20)) continue;   // a su lado (ni encima ni lejos)
+      if (largo > Math.max(A.len, B.len) / 2 + 4) continue;  // solapadas a lo largo (no delante ni detrás)
+      out.push(B);
+    }
+    return out;
+  }
+
+  // ---------------- Qué tramos pinta una lectura ----------------
+  // p: posición; heading: dirección de la marcha (vector [norte, este·cos], o null parado); cerca: [[tramo, distancia]…] a menos
+  // de R.AVENIDA; op: { radio, sinAcera, margen } (ajustes de depuración). Devuelve { lista, nearest }
+  function tramosEn(p, heading, cerca, op = {}) {
+    const hl = heading ? Math.hypot(heading[0], heading[1]) : 0;
+    const radio = op.radio || R.CALLE;
+    // la calle o camino más cercano de todos (cualquier dirección, senderos incluidos: si vas por un camino del mapa que va junto a
+    // la calle, vas por el camino y no por la acera). Las aceras ya no son caminos (aceraDe), así que no le quitan la calle a nadie
+    let masCerca = Infinity; for (const [, d] of cerca) if (d < masCerca) masCerca = d;
+    const cand = [];
+    for (const [piece, dist] of cerca) {
+      const lim = piece.wide ? R.AVENIDA : piece.trail ? R.SENDERO : radio;
+      // acera: en una calle con aceras anchas (o aparcamiento, o un bulevar) andas a 12-25 m de la línea de la calle, que el mapa
+      // dibuja por el centro. Si es la calle más cercana de todas y vas en paralelo, es la tuya
+      const acera = !op.sinAcera && !piece.wide && !piece.trail && hl && dist > lim && dist <= R.ACERA && dist <= masCerca + 0.01;
+      if (dist > lim && !acera) continue;
+      // sin dirección (parado, primera lectura): solo lo que pisas; con dirección, solo tramos en tu dirección (al pasar por un cruce
+      // no se pinta el arranque de la calle lateral). Lejos (otra calzada de una avenida) casi paralelo: < ~30°; cerca, < ~53°
+      let ok = !hl && dist <= R.NUCLEO;
+      if (hl) {
+        const a = piece.pts[0], b = piece.pts[piece.pts.length - 1];
+        const v = [b[0] - a[0], (b[1] - a[1]) * Math.cos(a[0] * RAD)];
+        const vl = Math.hypot(v[0], v[1]);
+        ok = vl > 0 && Math.abs((v[0] * heading[0] + v[1] * heading[1]) / (vl * hl)) >= (piece.trail ? 0.4 : acera ? 0.9 : dist > R.CALLE ? 0.85 : 0.6);
+      }
+      if (!ok && hl && piece.len < 8 && dist <= 5) ok = true;   // cruces: el arranque de la lateral justo en la esquina, si lo pisas
+      if (ok) cand.push([piece, dist]);
+    }
+    // solo la calle por la que vas: la más cercana y las casi igual de cercanas (3 m de margen); las avenidas pintan sus dos
+    // calzadas solo si vas por la avenida
+    let best = Infinity, nearest = null;
+    for (const [pc, d] of cand) { if (!pc.wide && d < best) best = d; if (!nearest || d < nearest[1]) nearest = [pc, d]; }
+    const onAvenue = nearest && nearest[0].wide, lista = [], margen = op.margen != null ? op.margen : 3;
+    for (const [piece, dist] of cand) {
+      if (piece.wide && !onAvenue && dist > R.CALLE) continue;
+      if (!piece.wide && dist > best + margen && !(piece.len < 8 && dist <= 5)) continue;
+      lista.push(piece);
+    }
+    return { lista, nearest };
+  }
+
+  return { R, cercano, dir, aceraDe, trozosDeCamino, esAceraTramo, gemelas, tramosEn, VERSION: 1 };
+})();
