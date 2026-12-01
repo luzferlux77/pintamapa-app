@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.49 · 1 de diciembre de 2026
+- Motor de pintado nuevo: andar por la acera pinta la calle aunque la acera esté dibujada aparte y lejos del centro (como en Carrer de l'Acer), también si la acera se cargó antes que la calle, y se arregla solo lo pintado antes en aceras
+
 ## v0.9.48 · 30 de noviembre de 2026
 - Mejoras fase 3: colecciones temáticas de cada ciudad (iglesias, puentes, museos…), cartas que mejoran al volver con aros de bronce, plata y oro, sello nocturno y temporada mensual gratuita con colores e iconos exclusivos
 

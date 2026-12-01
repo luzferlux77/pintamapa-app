@@ -1,10 +1,10 @@
 {
-  "version": "0.9.48",
-  "notes": "Mejoras fase 3: colecciones temáticas de cada ciudad (iglesias, puentes, museos…), cartas que mejoran al volver con aros de bronce, plata y oro, sello nocturno y temporada mensual gratuita con colores e iconos exclusivos",
+  "version": "0.9.49",
+  "notes": "Motor de pintado nuevo: andar por la acera pinta la calle aunque la acera esté dibujada aparte y lejos del centro (como en Carrer de l'Acer), también si la acera se cargó antes que la calle, y se arregla solo lo pintado antes en aceras",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.48/pintamapa-web-0.9.48.zip",
-  "checksum": "8c94c2324a4e4e3196679ca539ad9a9ba21e3d261e56ae4cd45cec3178961c15",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.48/PintaMapa-v0.9.48.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.49/pintamapa-web-0.9.49.zip",
+  "checksum": "943bff025a1380bb573c27426dfbc6730cddbba0e34abec513e406488857f1e1",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.49/PintaMapa-v0.9.49.apk"
 }
