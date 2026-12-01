@@ -200,7 +200,7 @@
   const crudoKey = (start) => (PM.player ? PM.player.slug : 'partida') + ':' + start;
   function crudoActual() {
     if (!session) return null;
-    if (!crudo || crudo.start !== session.start) crudo = { start: session.start, v: PM.VERSION && PM.VERSION.app, motor: PM.pintado.VERSION, lecturas: [], pintados: [] };
+    if (!crudo || crudo.start !== session.start) { crudo = { start: session.start, v: PM.VERSION && PM.VERSION.app, motor: PM.pintado.VERSION, lecturas: [], pintados: [] }; emparejo = null; }
     return crudo;
   }
   function anotarCrudo(c, t, acc, rec) {
@@ -218,6 +218,7 @@
     const k = crudo; if (!k || !k.lecturas.length) return;
     try {
       const db = await crudoDb(), tx = db.transaction('paseos', 'readwrite'), st = tx.objectStore('paseos');
+      if (emparejo && emparejo.est) k.motorEst = { lecturas: emparejo.est.lecturas, sinCalle: emparejo.est.sinCalle, rutas: emparejo.est.rutas, msMedia: emparejo.est.lecturas ? +(emparejo.est.ms / emparejo.est.lecturas).toFixed(2) : 0, msMax: +emparejo.est.msMax.toFixed(1) };
       st.put(k, crudoKey(k.start));
       if (fin) {   // (solo los 15 últimos paseos de este pintor)
         const r = st.getAllKeys();
@@ -238,7 +239,7 @@
     const pintados = (k ? k.pintados : []).map(([id, t, gem, tr]) => ({ id, t, gemela: !!gem, camino: !!tr, pts: forma(id) }));
     return JSON.stringify({ tipo: 'informe-pintado', version: 1, app: PM.VERSION && PM.VERSION.app, motor: PM.pintado.VERSION, generado: new Date().toISOString(),
       paseo: { start: w.start, elapsed: w.elapsed, pausas: w.pausas || [], st: w.st, track: w.track, gps: (w.st && w.st.gps) || null },
-      lecturas: k ? k.lecturas : [], formatoLecturas: ['lat', 'lon', 'precision_m', 'hora_ms', 'velocidad_ms', 'rumbo', 'recuperada_del_diario'], pintados,
+      motorEst: (k && k.motorEst) || null, lecturas: k ? k.lecturas : [], formatoLecturas: ['lat', 'lon', 'precision_m', 'hora_ms', 'velocidad_ms', 'rumbo', 'recuperada_del_diario'], pintados,
       nota: k ? '' : 'Sin lecturas en bruto (paseo anterior al informe, o de otro móvil): solo va el recorrido.' });
   }
   function geoQuitar(id) {
@@ -892,7 +893,9 @@
           // se pinta con la posición «suavizada» de lado (media de las 3 últimas lecturas): con el ruido del GPS
           // (5-10 m en ciudad) una lectura suelta caía más cerca de la calle paralela y se pintaba la que no era
           if (usarEmparejador()) {
+            const sinCalleAntes = empar().est.sinCalle;
             pintarEmparejado(empar().leer(p, heading));   // (la lectura tal cual: el emparejador ya cuenta con el ruido del GPS)
+            if (empar().est.sinCalle > sinCalleAntes) session.st.sinCalle = (session.st.sinCalle || 0) + d;
             if (!walkedPts.length || PM.geo.dist(walkedPts[walkedPts.length - 1], p) > 3) { walkedPts.push(p); if (walkedPts.length > 40) walkedPts.shift(); }
           } else {
             const a = paintPrev || lastP, b = PM.debug.sinSuavizado ? p : lateralSmooth(p);
@@ -1015,7 +1018,12 @@
         continue;
       }
       // sin camino posible (de verdad no lo hay): como antes, lo que haya justo en línea recta (si es corto)
-      if (g.d < 400) { const st = Math.ceil(g.d / 4), h = [g.b[0] - g.a[0], (g.b[1] - g.a[1]) * Math.cos(g.b[0] * Math.PI / 180)]; for (let i = 1; i <= st; i++) paintAround(PM.geo.lerp(g.a, g.b, i / st), h); }
+      if (g.d < 400) {
+        const st = Math.ceil(g.d / 4), h = [g.b[0] - g.a[0], (g.b[1] - g.a[1]) * Math.cos(g.b[0] * Math.PI / 180)];
+        // (con el emparejador: lo que encaje de verdad con la recta, por las calles; nunca medio barrio en diagonal)
+        if (usarEmparejador()) { const ep = nuevoEmparejador(); for (let i = 0; i <= Math.ceil(g.d / 8); i++) pintarEmparejado(ep.leer(PM.geo.lerp(g.a, g.b, i / Math.ceil(g.d / 8)), h)); pintarEmparejado(ep.vaciar()); }
+        else for (let i = 1; i <= st; i++) paintAround(PM.geo.lerp(g.a, g.b, i / st), h);
+      }
       // y lo andado cuenta igual: metros y recorrido por tus puntos (antes ese trozo desaparecía del paseo)
       // (por tus puntos si dan un camino posible a pie; si no —lecturas flojas que saltan—, en línea recta)
       const way = lenV / dt <= MAX_SPEED * 1.5 ? wayV : [g.a, g.b];
@@ -1234,7 +1242,8 @@
   // cada paso, en línea recta)
   var emparejo = null;
   const usarEmparejador = () => !!(PM.pintado && PM.pintado.emparejador) && !PM.debug.sinEmparejar;
-  function empar() { return emparejo || (emparejo = PM.pintado.emparejador({ piecesNear: W.piecesNear, route: W.route, tramo: (id) => W.pieces[id] })); }
+  const nuevoEmparejador = () => PM.pintado.emparejador({ piecesNear: W.piecesNear, route: W.route, tramo: (id) => W.pieces[id] });
+  function empar() { return emparejo || (emparejo = nuevoEmparejador()); }
   function pintarEmparejado(lista) {
     if (!lista || !lista.length) return;
     const now = performance.now();
@@ -2904,6 +2913,7 @@
         ${bPct != null ? `<div class="mt" style="margin-top:8px"><span>📍 ${esc(B.name || 'Tu barrio')}</span><span>${PM.dec(bPct, 1)} %${bPct - bPct0 >= 0.05 ? ` <em class="sum-mas">+${PM.dec(bPct - bPct0, 1)}</em>` : ''}</span></div><div class="bar"><i class="sube" data-a="${Math.min(100, bPct).toFixed(1)}" style="width:${Math.min(100, bPct0).toFixed(1)}%"></i></div>` : ''}
       </div>
       ${informeGPS(st)}
+      ${(st.sinCalle || 0) >= 50 ? `<p class="muted">🗺️ ${PM.t('{d} por donde el mapa no tiene calle ni camino: ahí no se pinta.', { d: PM.fmtDist(st.sinCalle) })}</p>` : ''}
       ${st.repaso ? `<p class="muted">🧩 Repaso: he pintado ${PM.fmtDist(st.repaso)} que se habían quedado sin pintar en tu recorrido.</p>` : ''}
       ${st.unidos ? `<p class="muted">🧩 Repaso: he unido ${st.unidos} ${st.unidos === 1 ? 'corte' : 'cortes'} de lo pintado (esquinas y trozos sueltos).</p>` : ''}
       ${st.painted > 0 ? '' : '<p class="muted">Hoy no pintaste calles nuevas: prueba por calles que aún estén grises.</p>'}
@@ -3052,7 +3062,10 @@
       let enVehiculo = 0;
       enRepaso = true;
       cortarUnion();
+      let epImp = null;
+      const cerrarImp = () => { if (epImp) { pintarEmparejado(epImp.vaciar()); epImp = null; } };
       try { G.enCalma(() => segs.forEach((seg, si) => {
+        cerrarImp();
         cortarUnion();
         if (si && track.length && track[track.length - 1] !== null) track.push(null);
         let last = null, j = 0;
@@ -3073,9 +3086,15 @@
           }
           if (i) {
             const a = [seg[i - 1].lat, seg[i - 1].lon], d = PM.geo.dist(a, q);
-            if (rapido) { enVehiculo += d; cortarUnion(); if (track.length && track[track.length - 1] !== null) track.push(null); last = null; continue; }
+            if (rapido) { cerrarImp(); enVehiculo += d; cortarUnion(); if (track.length && track[track.length - 1] !== null) track.push(null); last = null; continue; }
+            if (d >= 400) cerrarImp();
             if (d >= 400 && track.length && track[track.length - 1] !== null) { cortarUnion(); track.push(null); last = null; }   // (salto sin puntos: corte, no una línea recta)
-            if (d < 400) { const n = Math.ceil(d / 4), hd = [q[0] - a[0], (q[1] - a[1]) * Math.cos(q[0] * Math.PI / 180)]; for (let k = 1; k <= n; k++) paintAround(PM.geo.lerp(a, q, k / n), hd); st.walked += d; }
+            if (d < 400) {
+              const n = Math.ceil(d / 4), hd = [q[0] - a[0], (q[1] - a[1]) * Math.cos(q[0] * Math.PI / 180)];
+              if (usarEmparejador()) { if (!epImp) { epImp = nuevoEmparejador(); epImp.leer(a, null); } pintarEmparejado(epImp.leer(q, hd)); }
+              else for (let k = 1; k <= n; k++) paintAround(PM.geo.lerp(a, q, k / n), hd);
+              st.walked += d;
+            }
           }
           if (!last || PM.geo.dist(last, q) >= 8 || i === seg.length - 1) {
             const p = [+q[0].toFixed(6), +q[1].toFixed(6), Math.round(((isFinite(seg[i].t) ? seg[i].t : t0) - t0) / 1000)];
@@ -3083,7 +3102,7 @@
             track.push(p); last = q;
           }
         }
-      })); } finally { cortarUnion(); enRepaso = false; }
+      }), cerrarImp()); } finally { cortarUnion(); enRepaso = false; }
       if (track.length && track[track.length - 1] === null) track.pop();
       st.painted = S().stats.paintedM - before.m; st.pts = S().xp - before.xp;
       // Solo un recorrido grabado HOY cuenta para las misiones diarias de caminar; uno antiguo suma a tu total de km sin tocar hoy
@@ -3533,7 +3552,7 @@
       renderLandmarks();
       if (ev === 'loaded') $('#loading').classList.remove('show');
       else $('#loading').textContent = '🗺️ Ya puedes pintar · completando el barrio…';
-      if (lastP && session && !session.paused) paintAround(lastP);
+      if (lastP && session && !session.paused && !usarEmparejador()) paintAround(lastP);
     } else if (ev === 'loading') {
       $('#loading').textContent = d.quick ? '🗺️ Descargando las calles de tu alrededor…' : '🗺️ Descargando calles del barrio…';
       $('#loading').classList.add('show');

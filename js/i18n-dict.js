@@ -127,6 +127,7 @@
     'Imprescindible · {r} · quédate cerca': ['Imprescindible · {r} · queda’t a prop', 'Must-see · {r} · stay close', 'Incontournable · {r} · reste près'],
     '{n} lugares a la vez': ['{n} llocs alhora', '{n} places at once', '{n} lieux à la fois'],
     '¡Ya!': ['Ja!', 'Got it!', 'Ça y est !'],
+    '{d} por donde el mapa no tiene calle ni camino: ahí no se pinta.': ['{d} per on el mapa no té carrer ni camí: allà no es pinta.', '{d} where the map has no street or path: nothing is painted there.', '{d} là où la carte n’a ni rue ni chemin : rien n’y est peint.'],
     '¿Algo se pintó mal?': ['Alguna cosa s’ha pintat malament?', 'Something painted wrong?', 'Quelque chose mal peint ?'],
     'Informe del pintado': ['Informe del pintat', 'Painting report', 'Rapport de peinture'],
     'Un archivo con las lecturas del GPS de este paseo y lo que se pintó. Mándalo y el fallo se reproduce exacto para corregirlo. Lleva tu recorrido: solo sale si tú lo envías.': ['Un fitxer amb les lectures del GPS d’aquest passeig i el que s’ha pintat. Envia’l i l’error es reprodueix exacte per corregir-lo. Porta el teu recorregut: només surt si l’envies tu.', 'A file with this walk’s GPS readings and what got painted. Send it and the issue can be reproduced exactly to fix it. It contains your route: it only leaves if you send it.', 'Un fichier avec les relevés GPS de cette balade et ce qui a été peint. Envoie-le et le problème se reproduit exactement pour le corriger. Il contient ton trajet : il ne part que si tu l’envoies.'],

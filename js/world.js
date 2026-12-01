@@ -576,7 +576,8 @@ PM.world = (function () {
       const painted = PM.state ? PM.state.data.painted : {};
       if (!painted[id]) for (const alt of [base + (sec + 1) % 8, base + (sec + 7) % 8]) if (painted[alt] && !pieces[alt]) { id = alt; break; }
       if (pieces[id]) { let n = 2; while (pieces[id + '~' + n]) n++; id = id + '~' + n; }   // dos calles en la misma casilla
-      const p = { id, tile: tk, pts, len, mid, wide: !!wide, trail: !!trail, ped: !!ped, ow: !!ow, nom };   // ped: plaza o calle peatonal · ow: de sentido único · nom: nombre en minúsculas
+      // (via: la vía del mapa de la que sale el tramo: el emparejador del motor de pintado agrupa por calle, no por trocito de 8 m)
+      const p = { id, tile: tk, pts, len, mid, wide: !!wide, trail: !!trail, ped: !!ped, ow: !!ow, nom, via: wayId };   // ped: plaza o calle peatonal · ow: de sentido único · nom: nombre en minúsculas
       if (gemelo && painted[gemelo]) painted[id] = 1;   // (la otra mitad del mismo tramo: si estaba pintado, ella también)
       graphAdd(p);
       pieces[id] = p;

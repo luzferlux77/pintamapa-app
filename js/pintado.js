@@ -256,17 +256,24 @@ const motor = (function () {
   // En vez de pintar, lectura a lectura, la calle más cercana y lo que hay en línea recta hasta la siguiente (que en una esquina corta
   // en diagonal y pinta el arranque de la otra calle, y con el GPS rebotando en las fachadas se cuela la calle de al lado), se elige la
   // secuencia de calles más coherente con las lecturas Y con la red de calles (Viterbi, como los navegadores): cada lectura tiene sus
-  // tramos candidatos (cerca y en tu dirección) y pasar de uno a otro cuesta lo que se aparte el camino por las calles de la distancia
-  // entre las dos lecturas. Se decide con una lectura de retraso (la siguiente confirma la anterior; la app ya espera a la siguiente
-  // antes de pintar) y se pinta el camino por las calles entre los tramos elegidos. Lo pintado es para siempre: mejor acertar.
+  // candidatos (la calle o camino de alrededor, en tu dirección) y pasar de uno a otro cuesta lo que se aparte el camino por las calles
+  // de la distancia entre las dos lecturas. Se pinta el camino por las calles entre los elegidos. Lo pintado es para siempre: mejor acertar.
+  // Versión 4 (tanda 4, 1-dic-2026):
+  //  · MARGEN: cada lectura se decide cuando llegan las DOS siguientes (antes, una): ver por dónde sigues evita el «espolón» de los
+  //    cruces (una lectura que cae en la calle lateral y la vuelta) y los fallos en las esquinas;
+  //  · GIRO_U: un camino entre dos lecturas que da media vuelta (sale hacia atrás o llega dando la vuelta) cuesta más: es el espolón;
+  //  · rutas más baratas (de ~50 búsquedas por lectura a ~12; 10 ms → 3 ms en el PC): entre tramos que se tocan, sin buscar; y una
+  //    pareja que no puede ganar ni con el mejor camino posible, ni se busca. (AGRUPAR —un candidato por vía del mapa— se probó y se
+  //    descartó: en un camino de montaña en zigzag, o con el GPS rebotando, se perdía el tramo bueno; queda como interruptor)
   // (SIGMA_SENDERO: bajo los árboles el GPS va peor y los caminos de un parque van a pocos metros unos de otros: ahí se fía menos de la
   // distancia y más de seguir por el mismo camino)
-  const EMP = { RADIO: 25, RADIO_AV: 40, SIGMA: 9, SIGMA_SENDERO: 14, BETA: 8, MAX_CAND: 8, PERP: 0.45 };
+  const EMP = { RADIO: 25, RADIO_AV: 40, SIGMA: 9, SIGMA_SENDERO: 14, BETA: 8, MAX_CAND: 8, PERP: 0.45, MARGEN: 2, GIRO_U: 2.5, AGRUPAR: false, QUIETO: 3, REBOTE: 20 };
   // mundo: { piecesNear(p, r), route(a, b, maxLen), tramo(id) }
   function emparejador(mundo) {
-    let prev = null, fijo = null;
+    let hist = [], fijo = null;   // hist: las lecturas aún sin decidir (las últimas MARGEN + 1), cada una con sus candidatos
+    const est = { lecturas: 0, sinCalle: 0, rutas: 0, ms: 0, msMax: 0 };
     function candidatos(p, heading) {
-      const hl = heading ? Math.hypot(heading[0], heading[1]) : 0, out = [];
+      const hl = heading ? Math.hypot(heading[0], heading[1]) : 0, porVia = new Map();
       for (const pc of mundo.piecesNear(p, EMP.RADIO_AV)) {
         if (!pc.pts || pc.pts.length < 2) continue;
         const k = cercano(p, pc.pts);
@@ -275,64 +282,129 @@ const motor = (function () {
         let e = -(k.d * k.d) / (2 * sg * sg);
         // (heading: [norte, este]; un tramo atravesado a tu marcha es poco probable, salvo en un cruce —ahí lo decide la red—)
         if (hl) { const c = Math.abs((k.dx * heading[1] + k.dy * heading[0]) / hl); if (c < EMP.PERP) e -= 2 * (EMP.PERP - c) / EMP.PERP; }
-        out.push({ pc, q: k.p, d: k.d, e, s: 0, from: null });
+        const c = { pc, q: k.p, d: k.d, e, s: 0, from: null };
+        // (de una misma vía, uno por cada sitio: un camino en zigzag que pasa dos veces cerca son dos candidatos, a más de 12 m)
+        const clave = (EMP.AGRUPAR && pc.via) || pc.id, L = porVia.get(clave) || porVia.set(clave, []).get(clave);
+        const ya = L.find((x) => PM.geo.dist(x.q, c.q) < 12);
+        if (!ya) L.push(c); else if (c.e > ya.e) L[L.indexOf(ya)] = c;
       }
-      out.sort((a, b) => b.e - a.e);
-      return out.slice(0, EMP.MAX_CAND);
+      return [...porVia.values()].flat().sort((a, b) => b.e - a.e).slice(0, EMP.MAX_CAND);
     }
-    const ruta = (a, b) => { const d = PM.geo.dist(a.q, b.q); return mundo.route(a.q, b.q, d * 2 + 60); };
-    function transicion(a, b, d) {
+    // el camino por las calles entre dos candidatos: entre tramos que se tocan, directo (sin buscar); si no, la red de calles
+    function ruta(a, b) {
+      const A = a.pc.pts, B = b.pc.pts;
+      for (const u of [A[0], A[A.length - 1]]) for (const v of [B[0], B[B.length - 1]]) {
+        if (PM.geo.dist(u, v) < 1) return { len: PM.geo.dist(a.q, u) + PM.geo.dist(u, b.q), pieces: [], path: [u], directa: true };
+      }
+      est.rutas++;
+      const d = PM.geo.dist(a.q, b.q);
+      return mundo.route(a.q, b.q, d * 2 + 60);
+    }
+    // ¿da media vuelta? (sale hacia atrás o llega dando la vuelta respecto a ir de a a b)
+    function giroU(a, b, r) {
+      if (!r || !r.path || !r.path.length) return false;
+      const ab = dir(a.q, b.q), ini = r.path[Math.min(1, r.path.length - 1)], fin = r.path[Math.max(0, r.path.length - 2)];
+      const d1 = PM.geo.dist(a.q, ini) > 2 ? dir(a.q, ini) : null, d2 = PM.geo.dist(fin, b.q) > 2 ? dir(fin, b.q) : null;
+      return (d1 && d1[0] * ab[0] + d1[1] * ab[1] < -0.3) || (d2 && d2[0] * ab[0] + d2[1] * ab[1] < -0.3);
+    }
+    function transicion(a, b, d, cota) {
       if (a.pc === b.pc) return -Math.abs(PM.geo.dist(a.q, b.q) - d) / EMP.BETA;
+      // (cota: lo que tendría que valer para ganar; el camino nunca es más corto que la recta: si ni así gana, no se busca)
+      const recta = PM.geo.dist(a.q, b.q);
+      if (recta > d && -(recta - d) / EMP.BETA <= cota) return -Infinity;
       const r = ruta(a, b);
       if (!r) return -Infinity;
-      return -Math.abs((r.len || 0) - d) / EMP.BETA;
+      return -Math.abs((r.len || 0) - d) / EMP.BETA - (giroU(a, b, r) ? EMP.GIRO_U : 0);
     }
     // los tramos entre el último elegido y el nuevo (el camino por las calles) y el nuevo
     function unir(a, b) {
       if (!b) return [];
       if (!a || a.pc === b.pc) return [b.pc];
       const r = ruta(a, b), out = [];
-      if (r && r.len <= PM.geo.dist(a.q, b.q) * 2 + 60) for (const id of r.pieces) { const pc = mundo.tramo(id); if (pc) out.push(pc); }
+      if (r && !r.directa && r.len <= PM.geo.dist(a.q, b.q) * 2 + 60) for (const id of r.pieces) { const pc = mundo.tramo(id); if (pc) out.push(pc); }
       out.push(b.pc);
       return out;
     }
     const mejorDe = (cs) => cs.reduce((x, y) => (y.s > x.s ? y : x), cs[0]);
+    // decide las lecturas más antiguas del historial siguiendo hacia atrás el mejor camino hasta la última; deja MARGEN sin decidir
+    function decidir(dejar) {
+      const ult = hist[hist.length - 1], vivos = ult.cs.filter((c) => isFinite(c.s));
+      if (!vivos.length) return [];
+      const camino = new Array(hist.length);
+      for (let c = mejorDe(vivos), i = hist.length - 1; c && i >= 0; c = c.from, i--) camino[i] = c;
+      const out = [];
+      while (hist.length > dejar) {
+        const elegido = camino.shift();
+        hist.shift();
+        if (elegido) { for (const pc of unir(fijo, elegido)) out.push(pc); fijo = elegido; }
+      }
+      return out;
+    }
+    let suelta = null;   // (una lectura sin camino desde la cadena, esperando a ver si es un rebote)
+    // puntúa los candidatos de una lectura nueva desde la última de la cadena; ¿hay algún camino posible?
+    function enlazar(ant, cs, p) {
+      const d = PM.geo.dist(ant.p, p);
+      const previos = ant.cs.filter((a) => isFinite(a.s)).sort((x, y) => y.s - x.s);
+      for (const b of cs) {
+        let best = -Infinity, from = null;
+        for (const a of previos) {
+          if (a.s + 0 <= best) break;   // (ordenados: ninguno de los que quedan puede ganar)
+          const v = a.s + transicion(a, b, d, best - a.s);
+          if (v > best) { best = v; from = a; }
+        }
+        b.s = best + b.e; b.from = from;
+      }
+      return cs.some((b) => isFinite(b.s));
+    }
+    // la lectura entra en la cadena; se deciden las que ya tienen MARGEN lecturas detrás
+    function empujar(p, cs) {
+      const tope = mejorDe(cs.filter((b) => isFinite(b.s))).s;
+      for (const c of cs) c.s = isFinite(c.s) ? c.s - tope : -Infinity;   // (sin que los números crezcan sin fin)
+      hist.push({ p, cs });
+      return hist.length > EMP.MARGEN + 1 ? decidir(EMP.MARGEN + 1) : [];
+    }
     return {
-      // una lectura (p, rumbo): devuelve los tramos a pintar ya decididos (los de la lectura anterior y el camino hasta ella)
+      est,
+      // una lectura (p, rumbo): devuelve los tramos a pintar ya decididos
       leer(p, heading) {
-        const cs = candidatos(p, heading);
-        if (!cs.length) { const out = this.vaciar(); return out; }   // (sin calles: se cierra lo que había)
-        if (!prev) { for (const c of cs) c.s = c.e; prev = { p, cs }; return []; }
-        const d = PM.geo.dist(prev.p, p);
-        for (const b of cs) {
-          let best = -Infinity, from = null;
-          for (const a of prev.cs) { const v = a.s + transicion(a, b, d); if (v > best) { best = v; from = a; } }
-          b.s = best + b.e; b.from = from;
-        }
-        let out = [];
-        if (!cs.some((b) => isFinite(b.s))) {   // (ningún camino posible desde lo anterior: se cierra y se empieza de nuevo aquí)
-          out = this.vaciar();
-          for (const c of cs) { c.s = c.e; c.from = null; }
-          prev = { p, cs };
+        const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        try {
+          est.lecturas++;
+          // (parado —un semáforo—, el GPS tiembla y cada lectura «apunta» a un sitio distinto: hasta moverte QUIETO m de la última usada,
+          // no se le hace caso; antes el temblor podía llevar el emparejado a la calle lateral del cruce)
+          if (hist.length && PM.geo.dist(hist[hist.length - 1].p, p) < EMP.QUIETO) return [];
+          // (rebote: la lectura anterior se fue REBOTE m o más y esta vuelve cerca de la de antes —aunque el móvil la diera por precisa—:
+          // la anterior se descarta y se sigue desde la de antes. Se puede porque aún no estaba decidida)
+          if (hist.length >= 2) {
+            const a = hist[hist.length - 2].p, b = hist[hist.length - 1].p, ab = PM.geo.dist(a, b), bp = PM.geo.dist(b, p);
+            if (ab >= EMP.REBOTE && bp >= EMP.REBOTE && PM.geo.dist(a, p) < Math.min(ab, bp) * 0.5) { hist.pop(); est.rebotes = (est.rebotes || 0) + 1; }
+          }
+          const cs = candidatos(p, heading);
+          if (!cs.length) { est.sinCalle++; suelta = null; return this.vaciar(); }   // (sin calles: se cierra lo que había)
+          if (!hist.length) { for (const c of cs) c.s = c.e; hist.push({ p, cs }); return []; }
+          if (enlazar(hist[hist.length - 1], cs, p)) { suelta = null; return empujar(p, cs); }
+          // ningún camino posible desde lo anterior. Puede ser un rebote del GPS (una lectura suelta en la calle de al lado, que no
+          // conecta): se espera a la siguiente. Si la siguiente vuelve a la cadena, ésta se descarta; si tampoco conecta, el corte es de
+          // verdad: se cierra lo de antes y se sigue desde la lectura suelta
+          if (!suelta) { for (const c of cs) { c.s = c.e; c.from = null; } suelta = { p, cs }; est.rebotes = (est.rebotes || 0) + 1; return []; }
+          const s0 = suelta, out = this.vaciar();   // (vaciar también la borra: se guarda antes)
+          for (const c of s0.cs) { c.s = c.e; c.from = null; }
+          hist.push(s0);
+          if (enlazar(s0, cs, p)) return out.concat(empujar(p, cs));
+          hist = []; for (const c of cs) { c.s = c.e; c.from = null; } hist.push({ p, cs });
           return out;
+        } finally {
+          const ms = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+          est.ms += ms; if (ms > est.msMax) est.msMax = ms;
         }
-        const mejor = mejorDe(cs.filter((b) => isFinite(b.s)));
-        out = unir(fijo, mejor.from);
-        fijo = mejor.from;
-        const tope = mejor.s;
-        for (const c of cs) c.s = isFinite(c.s) ? c.s - tope : -1e9;   // (sin que los números crezcan sin fin)
-        prev = { p, cs };
-        return out;
       },
-      // al terminar (o al cortarse el recorrido): la última lectura se decide con lo que hay
+      // al terminar (o al cortarse el recorrido): lo que quedaba se decide con lo que hay
       vaciar() {
-        if (!prev) { fijo = null; return []; }
-        const vivos = prev.cs.filter((c) => isFinite(c.s));
-        const out = vivos.length ? unir(fijo, mejorDe(vivos)) : [];
-        prev = null; fijo = null;
+        const out = hist.length ? decidir(0) : [];
+        hist = []; fijo = null; suelta = null;   // (una lectura suelta sin confirmar al final no se pinta: no se sabe si era un rebote)
         return out;
       },
-      cortar() { prev = null; fijo = null; },
+      cortar() { hist = []; fijo = null; suelta = null; },
     };
   }
 
@@ -382,7 +454,7 @@ const motor = (function () {
   }
 
   return { R, SEG, cercano, dir, aceraDe, esquinaDe, trozosDeCamino, esAceraTramo, gemelas, tramosEn,
-    paso, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, demasiadoRapido, simular, emparejador, EMP, VERSION: 3 };
+    paso, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, demasiadoRapido, simular, emparejador, EMP, VERSION: 4 };
 })();
 PM.pintado = motor;
 if (typeof module !== 'undefined' && module.exports) module.exports = motor;
