@@ -1204,7 +1204,10 @@
         const de = PM.pintado.esAceraTramo({ pts: g.p }, W.callesCerca);
         if (!de) continue;
         for (const c of de) if (!S().painted[c.id] && G.pintarGemela(c)) m += c.len;
-        delete S().painted[id]; geoQuitar(id); quitados++;
+        // (¿era una copia vieja de la calle —pegada a ella— y no una acera? Entonces contaba en el progreso de su zona: se descuenta)
+        let dm = 0; for (const q of g.p) dm += Math.min(...de.map((c) => PM.geo.distToPolyline(q, c.pts)));
+        if (dm / g.p.length < 4) { let L = 0; for (let i = 1; i < g.p.length; i++) L += PM.geo.dist(g.p[i - 1], g.p[i]); const pt = S().paintedByTile; if (pt && pt[g.k]) pt[g.k] = Math.max(0, pt[g.k] - L); }
+        delete S().painted[id]; if (S().pendingGeo) delete S().pendingGeo[id]; geoQuitar(id); quitados++;
       }
     }
     if (m || quitados) { PM.state.save(); paintedDirty = true; streetsDirty = true; wakeLoop(); }
@@ -1241,9 +1244,19 @@
   // qué calles has andado y las une por la red de calles. PM.debug.sinEmparejar vuelve al pintado de antes (la calle más cercana en
   // cada paso, en línea recta)
   var emparejo = null;
-  const usarEmparejador = () => !!(PM.pintado && PM.pintado.emparejador) && !PM.debug.sinEmparejar;
+  let emparejadorRoto = false;
+  const usarEmparejador = () => !!(PM.pintado && PM.pintado.emparejador) && !PM.debug.sinEmparejar && !emparejadorRoto;
+  function fallaEmparejador(e) {
+    emparejadorRoto = true; emparejo = null;
+    console.warn('Emparejador del pintado', e);
+    try { if (PM.errores && PM.errores.add) PM.errores.add('pintado', 'Emparejador: ' + ((e && e.message) || e), (e && e.stack) || ''); } catch (e2) { /* sin registro */ }
+  }
   const nuevoEmparejador = () => PM.pintado.emparejador({ piecesNear: W.piecesNear, route: W.route, tramo: (id) => W.pieces[id] });
-  function empar() { return emparejo || (emparejo = nuevoEmparejador()); }
+  // (cada llamada al emparejador del paseo, protegida: si falla, se apunta y se sigue con el método de antes)
+  function empar() {
+    const e = emparejo || (emparejo = nuevoEmparejador());
+    return { est: e.est, leer: (p, h) => { try { return e.leer(p, h); } catch (err) { fallaEmparejador(err); return []; } }, vaciar: () => { try { return e.vaciar(); } catch (err) { fallaEmparejador(err); return []; } } };
+  }
   function pintarEmparejado(lista) {
     if (!lista || !lista.length) return;
     const now = performance.now();
@@ -1253,7 +1266,7 @@
     for (const piece of lista) if (S().painted[piece.id]) pintarGemelas(piece);   // (y la otra calzada de una avenida o calle con mediana)
   }
   // (cuando el recorrido se corta —salto, autobús, pausa, fin—: lo que quedaba por decidir se pinta ya)
-  function cerrarEmparejado() { if (emparejo) pintarEmparejado(emparejo.vaciar()); }
+  function cerrarEmparejado() { if (emparejo) { let L = []; try { L = emparejo.vaciar(); } catch (e) { fallaEmparejador(e); } pintarEmparejado(L); } }
   // Sin cortes en lo pintado: si la calle que pintas ahora no enlaza con la anterior (cruzando una plaza en diagonal,
   // dos calles que en el mapa no llegan a tocarse…), se pinta también lo que las une POR LAS CALLES, solo si el
   // camino es casi recto y va por donde has andado: nada de rodeos ni de calles que no has pisado.
@@ -2402,19 +2415,20 @@
     // (con el emparejador: el mismo que en directo; cada trozo seguido del recorrido es una cadena)
     const ep = PM.pintado && PM.pintado.emparejador && !PM.debug.sinEmparejar ? PM.pintado.emparejador({ piecesNear: W.piecesNear, route: W.route, tramo: (id) => W.pieces[id] }) : null;
     const epPinta = (L) => { for (const pc of L) if (W.pieces[pc.id]) pinta(pc); };
+    const epSeguro = (f2) => { try { return f2(); } catch (e) { fallaEmparejador(e); return []; } };
     let prev = null; recentP = []; enRepaso = true;
     try {
       for (let i = Math.max(1, i0); i < i1; i++) {
         const a = track[i - 1], b = track[i];
-        if (!a || !b) { prev = null; recentP = []; if (ep) epPinta(ep.vaciar()); continue; }
+        if (!a || !b) { prev = null; recentP = []; if (ep) epPinta(epSeguro(() => ep.vaciar())); continue; }
         const d = PM.geo.dist(a, b);
         if (d < 0.5) continue;
         if (!streetsReady(a) || !streetsReady(b)) { res.falta++; prev = null; recentP = []; continue; }
         const rumbo = [b[0] - a[0], (b[1] - a[1]) * Math.cos(b[0] * Math.PI / 180)];
         const dt = (b[2] || 0) - (a[2] || 0);
-        if (d <= 20 && ep) {
-          if (!prev) ep.leer(a, null);
-          epPinta(ep.leer(b, rumbo));
+        if (d <= 20 && ep && !emparejadorRoto) {
+          if (!prev) epSeguro(() => ep.leer(a, null));
+          epPinta(epSeguro(() => ep.leer(b, rumbo)));
           prev = b;
           continue;
         }
@@ -2428,7 +2442,7 @@
         }
         // hueco entre dos puntos del recorrido: el camino más corto por las calles, si se pudo hacer a pie
         prev = null; recentP = [];
-        if (ep) epPinta(ep.vaciar());
+        if (ep) epPinta(epSeguro(() => ep.vaciar()));
         if (d >= 3000 || (dt > 0 && d / dt > MAX_SPEED)) continue;
         const maxLen = Math.max(d * 2, d + 250), r = W.route(a, b, maxLen);
         if (r && r.len <= maxLen && (!(dt > 0) || r.len / dt <= MAX_SPEED * 1.5)) { for (const id of r.pieces) pinta(W.pieces[id]); }
@@ -2436,7 +2450,7 @@
         // rodeo de 1 km—: lo que haya justo en línea recta, como en marcha. Antes, con un camino imposible, no se pintaba nada)
         else if (d < 400) { const st = Math.ceil(d / 4); for (let k = 0; k <= st; k++) for (const pc of tramosEn(PM.geo.lerp(a, b, k / st), rumbo).lista) toca(pc); }
       }
-      if (ep) epPinta(ep.vaciar());
+      if (ep) epPinta(epSeguro(() => ep.vaciar()));
       for (const [pc, n] of toques) if (n >= MIN || pc.len < 8) pinta(pc);
     } finally { recentP = gR; paintPrev = gP; enRepaso = era; }
     return res;
@@ -3520,7 +3534,7 @@
     if (ev === 'migrated') { paintedDirty = true; return; }
     if (ev === 'reclasificado') {   // (motor de pintado: aceras que habían entrado como caminos; lo pintado en ellas ya pasó a la calle)
       let cambio = false;
-      for (const id of d.quitados || []) { if (S().painted[id]) { delete S().painted[id]; cambio = true; } geoQuitar(id); }
+      for (const id of d.quitados || []) { if (S().painted[id]) { delete S().painted[id]; cambio = true; } if (S().pendingGeo) delete S().pendingGeo[id]; geoQuitar(id); }
       if (cambio) PM.state.save();
       (d.tiles || []).forEach((k) => renderTile(k, true));
       streetsDirty = true; paintedDirty = true; hudB.dirty = true; wakeLoop();
@@ -3877,7 +3891,7 @@
     for (const [, pc] of cerca) { if (suma >= m) break; feats.push(lineF(pc.pts)); suma += pc.len; }
     casi = { id, t: Date.now(), pr, m };
     setSrc('pm-casi', FC(feats));
-    if (feats.length && once('casi:' + id + ':' + goal)) toast(`🎯 ${PM.t('Casi lo tienes: te faltan {m} para {g} {b}', { m: PM.fmtDist(Math.ceil(m / 10) * 10), g: PM.t(goal), b: B.name })}. ${PM.t('Te marco en el mapa las calles más cercanas.')}`, 'gold', 6000);
+    if (feats.length && once('casi:' + id + ':' + goal)) toast(`🎯 ${PM.t('Casi lo tienes: te faltan {m} para {g} {b}', { m: PM.fmtDist(Math.ceil(m / 10) * 10), g: PM.t(goal), b: PM.esc(B.name) })}. ${PM.t('Te marco en el mapa las calles más cercanas.')}`, 'gold', 6000);
   }
   function checkBarrioNear(id, pr, B) {
     if (!session || session.paused || !B || !B.name) { limpiarCasi(); return; }

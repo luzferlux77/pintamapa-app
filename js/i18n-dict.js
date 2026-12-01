@@ -127,6 +127,7 @@
     'Imprescindible · {r} · quédate cerca': ['Imprescindible · {r} · queda’t a prop', 'Must-see · {r} · stay close', 'Incontournable · {r} · reste près'],
     '{n} lugares a la vez': ['{n} llocs alhora', '{n} places at once', '{n} lieux à la fois'],
     '¡Ya!': ['Ja!', 'Got it!', 'Ça y est !'],
+    'Racha:': ['Ratxa:', 'Streak:', 'Série :'],
     '{d} por donde el mapa no tiene calle ni camino: ahí no se pinta.': ['{d} per on el mapa no té carrer ni camí: allà no es pinta.', '{d} where the map has no street or path: nothing is painted there.', '{d} là où la carte n’a ni rue ni chemin : rien n’y est peint.'],
     '¿Algo se pintó mal?': ['Alguna cosa s’ha pintat malament?', 'Something painted wrong?', 'Quelque chose mal peint ?'],
     'Informe del pintado': ['Informe del pintat', 'Painting report', 'Rapport de peinture'],
