@@ -834,13 +834,13 @@
       // (el indicador de velocidad se quitó de la pantalla: al pasar del tope, un aviso, como mucho uno por minuto)
       if (tooFast && !eraRapido && Date.now() - avisoRapidoT > 60000) { avisoRapidoT = Date.now(); toast('🚲 ' + PM.t('Vas a más de 20 km/h: así no se pinta (solo andando o corriendo)'), 'warn', 4500); }
       // (en vehículo no se pinta ni se guarda el recorrido: queda un corte, y el repaso del final no une lo de antes con lo de después)
-      if (tooFast && session.track && session.track.length && session.track[session.track.length - 1] !== null) session.track.push(null);
+      if (tooFast && session.track && session.track.length && session.track[session.track.length - 1] !== null) { session.track.push(null); cerrarEmparejado(); }
       // tu paso andando (para saber qué hueco largo no pudo ser a pie: rapidoParaTi)
       if (mode === 'gps' && !jump && PM.pintado.muestraDePaso(dt, implied)) notaPaso(implied);
       // un hueco de más de 2 min a más velocidad que tu paso (autobús, metro de 1-2 paradas con su espera: 12-20 km/h y bajo
       // tierra sin lecturas) no es andado: corte, sin pintar ni sumar (auditoría v0.9.29, FOR-02)
       const enBus = mode === 'gps' && !jump && !tooFast && rapidoParaTi(d, dt);
-      if (enBus && session.track && session.track.length && session.track[session.track.length - 1] !== null) session.track.push(null);
+      if (enBus && session.track && session.track.length && session.track[session.track.length - 1] !== null) { session.track.push(null); cerrarEmparejado(); }
       // Hueco entre lecturas (GPS en el bolsillo): se pinta el camino más corto POR LAS CALLES
       let routed = false;
       const via = softFixes.filter((f) => f.t > lastT && f.t < now).map((f) => f.p); softFixes = [];
@@ -854,8 +854,10 @@
         if (!vale(r)) r = W.route(lastP, p, maxLen) || r;
         if (vale(r)) {
           routed = true;
+          if (usarEmparejador()) cerrarEmparejado();
           fillGap(r, lastP, p, lastT, now); paintPrev = null; recentP = [];
-          paintAround(p, [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)]);
+          if (usarEmparejador()) empar().leer(p, [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)]);
+          else paintAround(p, [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)]);
           walkAnchor = p.slice();
         } else if (d > 40 && !PM.pintado.demasiadoRapido(d, dt)) {
           // (y si hay camino pero no vale —más largo de la cuenta, o la ruta da un rodeo imposible a pie—, también queda pendiente:
@@ -889,10 +891,15 @@
           const heading = [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)];
           // se pinta con la posición «suavizada» de lado (media de las 3 últimas lecturas): con el ruido del GPS
           // (5-10 m en ciudad) una lectura suelta caía más cerca de la calle paralela y se pintaba la que no era
-          const a = paintPrev || lastP, b = PM.debug.sinSuavizado ? p : lateralSmooth(p);
-          if (steps > 2) candLectura = W.piecesNear(PM.geo.lerp(a, b, 0.5), WIDE_RADIUS + PM.geo.dist(a, b) / 2 + 2);
-          try { for (let i = 1; i <= steps; i++) paintAround(PM.geo.lerp(a, b, i / steps), heading); } finally { candLectura = null; }
-          paintPrev = b;
+          if (usarEmparejador()) {
+            pintarEmparejado(empar().leer(p, heading));   // (la lectura tal cual: el emparejador ya cuenta con el ruido del GPS)
+            if (!walkedPts.length || PM.geo.dist(walkedPts[walkedPts.length - 1], p) > 3) { walkedPts.push(p); if (walkedPts.length > 40) walkedPts.shift(); }
+          } else {
+            const a = paintPrev || lastP, b = PM.debug.sinSuavizado ? p : lateralSmooth(p);
+            if (steps > 2) candLectura = W.piecesNear(PM.geo.lerp(a, b, 0.5), WIDE_RADIUS + PM.geo.dist(a, b) / 2 + 2);
+            try { for (let i = 1; i <= steps; i++) paintAround(PM.geo.lerp(a, b, i / steps), heading); } finally { candLectura = null; }
+            paintPrev = b;
+          }
           // distancia caminada: se cuenta de "ancla" en "ancla" (cada >= 10 m) para no sumar el zigzag del ruido GPS
           if (!walkAnchor) walkAnchor = lastP.slice();
           const wa = PM.geo.dist(walkAnchor, p);
@@ -902,7 +909,7 @@
         }
       }
     } else {
-      paintAround(p);
+      if (usarEmparejador()) { if (painting) { cerrarEmparejado(); empar().leer(p, null); } } else paintAround(p);
       paintPrev = null; recentP = [];   // primera lectura del tramo: el suavizado empieza de cero
     }
     if (lastP && !isTeleport) updateHeading(lastP, p);
@@ -1222,6 +1229,22 @@
     return PM.pintado.tramosEn(p, heading, cerca, { radio: PM.debug.radio, sinAcera: PM.debug.sinAcera, margen: PM.debug.margen });
   }
   var candLectura = null;   // (var: la usa tramosEn, que puede ir antes en el archivo)
+  // Emparejar con las calles (motor de pintado, mejora 5): en directo cada lectura entra en el emparejador, que decide con una de retraso
+  // qué calles has andado y las une por la red de calles. PM.debug.sinEmparejar vuelve al pintado de antes (la calle más cercana en
+  // cada paso, en línea recta)
+  var emparejo = null;
+  const usarEmparejador = () => !!(PM.pintado && PM.pintado.emparejador) && !PM.debug.sinEmparejar;
+  function empar() { return emparejo || (emparejo = PM.pintado.emparejador({ piecesNear: W.piecesNear, route: W.route, tramo: (id) => W.pieces[id] })); }
+  function pintarEmparejado(lista) {
+    if (!lista || !lista.length) return;
+    const now = performance.now();
+    if (now - nearCache.t > 500 && lastP) nearCache = { t: now, v: nearestLandmark(lastP) };
+    const aura = nearCache.v.d <= AURA_RADIUS;
+    for (const piece of lista) { if (!W.pieces[piece.id]) continue; if (S().painted[piece.id]) G.repass(piece); else G.paintPiece(piece, aura); }
+    for (const piece of lista) if (S().painted[piece.id]) pintarGemelas(piece);   // (y la otra calzada de una avenida o calle con mediana)
+  }
+  // (cuando el recorrido se corta —salto, autobús, pausa, fin—: lo que quedaba por decidir se pinta ya)
+  function cerrarEmparejado() { if (emparejo) pintarEmparejado(emparejo.vaciar()); }
   // Sin cortes en lo pintado: si la calle que pintas ahora no enlaza con la anterior (cruzando una plaza en diagonal,
   // dos calles que en el mapa no llegan a tocarse…), se pinta también lo que las une POR LAS CALLES, solo si el
   // camino es casi recto y va por donde has andado: nada de rodeos ni de calles que no has pisado.
@@ -1232,7 +1255,7 @@
   // final del anterior si estaba cerca
   // (y la velocidad media se pone a cero: la del final del paseo anterior, o de antes de la pausa —en el autobús—, hacía
   // creer que ibas demasiado rápido y las primeras lecturas no pintaban)
-  function cortarUnion() { bridgePc = null; bridgeP = null; bridgeT = 0; walkedPts.length = 0; speed = 0; tooFast = false; }
+  function cortarUnion() { if (typeof cerrarEmparejado === 'function' && session) cerrarEmparejado(); bridgePc = null; bridgeP = null; bridgeT = 0; walkedPts.length = 0; speed = 0; tooFast = false; }
   function bridgeTo(pc, p, aura) {
     // (la hora de la lectura, no la del reloj: con la pantalla apagada las lecturas llegan en tanda)
     const prev = bridgePc, pp = bridgeP, now = fixNow || Date.now(), fresh = now - bridgeT < 60000;
@@ -2367,16 +2390,25 @@
     // lectura suelta desviada no pinta la calle de al lado. PM.debug.repasoMin lo cambia en las pruebas)
     const toques = new Map(), toca = (pc) => { if (!painted[pc.id]) toques.set(pc, (toques.get(pc) || 0) + 1); }, MIN = PM.debug.repasoMin || 2;
     const gR = recentP, gP = paintPrev, era = enRepaso;
+    // (con el emparejador: el mismo que en directo; cada trozo seguido del recorrido es una cadena)
+    const ep = PM.pintado && PM.pintado.emparejador && !PM.debug.sinEmparejar ? PM.pintado.emparejador({ piecesNear: W.piecesNear, route: W.route, tramo: (id) => W.pieces[id] }) : null;
+    const epPinta = (L) => { for (const pc of L) if (W.pieces[pc.id]) pinta(pc); };
     let prev = null; recentP = []; enRepaso = true;
     try {
       for (let i = Math.max(1, i0); i < i1; i++) {
         const a = track[i - 1], b = track[i];
-        if (!a || !b) { prev = null; recentP = []; continue; }
+        if (!a || !b) { prev = null; recentP = []; if (ep) epPinta(ep.vaciar()); continue; }
         const d = PM.geo.dist(a, b);
         if (d < 0.5) continue;
         if (!streetsReady(a) || !streetsReady(b)) { res.falta++; prev = null; recentP = []; continue; }
         const rumbo = [b[0] - a[0], (b[1] - a[1]) * Math.cos(b[0] * Math.PI / 180)];
         const dt = (b[2] || 0) - (a[2] || 0);
+        if (d <= 20 && ep) {
+          if (!prev) ep.leer(a, null);
+          epPinta(ep.leer(b, rumbo));
+          prev = b;
+          continue;
+        }
         if (d <= 20) {
           // lecturas seguidas: como en marcha, con la posición suavizada de lado (media de las 3 últimas)
           if (!prev) for (const pc of tramosEn(a, null).lista) toca(pc);
@@ -2387,6 +2419,7 @@
         }
         // hueco entre dos puntos del recorrido: el camino más corto por las calles, si se pudo hacer a pie
         prev = null; recentP = [];
+        if (ep) epPinta(ep.vaciar());
         if (d >= 3000 || (dt > 0 && d / dt > MAX_SPEED)) continue;
         const maxLen = Math.max(d * 2, d + 250), r = W.route(a, b, maxLen);
         if (r && r.len <= maxLen && (!(dt > 0) || r.len / dt <= MAX_SPEED * 1.5)) { for (const id of r.pieces) pinta(W.pieces[id]); }
@@ -2394,6 +2427,7 @@
         // rodeo de 1 km—: lo que haya justo en línea recta, como en marcha. Antes, con un camino imposible, no se pintaba nada)
         else if (d < 400) { const st = Math.ceil(d / 4); for (let k = 0; k <= st; k++) for (const pc of tramosEn(PM.geo.lerp(a, b, k / st), rumbo).lista) toca(pc); }
       }
+      if (ep) epPinta(ep.vaciar());
       for (const [pc, n] of toques) if (n >= MIN || pc.len < 8) pinta(pc);
     } finally { recentP = gR; paintPrev = gP; enRepaso = era; }
     return res;
@@ -2716,6 +2750,7 @@
     return [n, m];
   }
   function endSession() {
+    cerrarEmparejado();   // (la última lectura del paseo, que esperaba a la siguiente)
     limpiarCasi();   // (fuera las calles marcadas de «casi lo tienes»)
     guardarCrudo(true);
     if (!session) return;

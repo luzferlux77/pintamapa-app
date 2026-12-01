@@ -38,16 +38,18 @@ const motor = (function () {
   // el punto más cercano de una polilínea a q: distancia y dirección (unitaria, x este / y norte) del segmento donde cae
   function cercano(q, pts) {
     const c = Math.cos(q[0] * RAD);
-    let best = Infinity, dx = 0, dy = 0;
+    let best = Infinity, dx = 0, dy = 0, qi = 0, qt = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const ax = (pts[i][1] - q[1]) * c * M, ay = (pts[i][0] - q[0]) * M;
       const bx = (pts[i + 1][1] - q[1]) * c * M, by = (pts[i + 1][0] - q[0]) * M;
       const vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy;
       let t = l2 ? -(ax * vx + ay * vy) / l2 : 0; t = Math.max(0, Math.min(1, t));
       const d = Math.hypot(ax + vx * t, ay + vy * t);
-      if (d < best) { best = d; const l = Math.sqrt(l2) || 1; dx = vx / l; dy = vy / l; }
+      if (d < best) { best = d; const l = Math.sqrt(l2) || 1; dx = vx / l; dy = vy / l; qi = i; qt = t; }
     }
-    return { d: best, dx, dy };
+    // (p: el punto de la polilínea más cercano, en [lat, lon])
+    const a = pts[qi], b = pts[Math.min(qi + 1, pts.length - 1)];
+    return { d: best, dx, dy, p: [a[0] + (b[0] - a[0]) * qt, a[1] + (b[1] - a[1]) * qt] };
   }
   // dirección (unitaria) de a hacia b
   function dir(a, b) {
@@ -250,13 +252,98 @@ const motor = (function () {
   const rutaValida = (r, d, dt) => !!r && dt > 0 && r.len <= Math.max(maxRuta(d), r.via ? r.len : 0) && r.len / dt <= SEG.VMAX * SEG.RUTA_HOLGURA;
   const demasiadoRapido = (d, dt) => dt > 0 && d / dt > SEG.VMAX * SEG.RUTA_HOLGURA;
 
+  // ---------------- Emparejar las lecturas con las calles (map matching, 1-dic-2026) ----------------
+  // En vez de pintar, lectura a lectura, la calle más cercana y lo que hay en línea recta hasta la siguiente (que en una esquina corta
+  // en diagonal y pinta el arranque de la otra calle, y con el GPS rebotando en las fachadas se cuela la calle de al lado), se elige la
+  // secuencia de calles más coherente con las lecturas Y con la red de calles (Viterbi, como los navegadores): cada lectura tiene sus
+  // tramos candidatos (cerca y en tu dirección) y pasar de uno a otro cuesta lo que se aparte el camino por las calles de la distancia
+  // entre las dos lecturas. Se decide con una lectura de retraso (la siguiente confirma la anterior; la app ya espera a la siguiente
+  // antes de pintar) y se pinta el camino por las calles entre los tramos elegidos. Lo pintado es para siempre: mejor acertar.
+  // (SIGMA_SENDERO: bajo los árboles el GPS va peor y los caminos de un parque van a pocos metros unos de otros: ahí se fía menos de la
+  // distancia y más de seguir por el mismo camino)
+  const EMP = { RADIO: 25, RADIO_AV: 40, SIGMA: 9, SIGMA_SENDERO: 14, BETA: 8, MAX_CAND: 8, PERP: 0.45 };
+  // mundo: { piecesNear(p, r), route(a, b, maxLen), tramo(id) }
+  function emparejador(mundo) {
+    let prev = null, fijo = null;
+    function candidatos(p, heading) {
+      const hl = heading ? Math.hypot(heading[0], heading[1]) : 0, out = [];
+      for (const pc of mundo.piecesNear(p, EMP.RADIO_AV)) {
+        if (!pc.pts || pc.pts.length < 2) continue;
+        const k = cercano(p, pc.pts);
+        if (k.d > (pc.wide ? EMP.RADIO_AV : EMP.RADIO)) continue;
+        const sg = pc.trail ? EMP.SIGMA_SENDERO : EMP.SIGMA;
+        let e = -(k.d * k.d) / (2 * sg * sg);
+        // (heading: [norte, este]; un tramo atravesado a tu marcha es poco probable, salvo en un cruce —ahí lo decide la red—)
+        if (hl) { const c = Math.abs((k.dx * heading[1] + k.dy * heading[0]) / hl); if (c < EMP.PERP) e -= 2 * (EMP.PERP - c) / EMP.PERP; }
+        out.push({ pc, q: k.p, d: k.d, e, s: 0, from: null });
+      }
+      out.sort((a, b) => b.e - a.e);
+      return out.slice(0, EMP.MAX_CAND);
+    }
+    const ruta = (a, b) => { const d = PM.geo.dist(a.q, b.q); return mundo.route(a.q, b.q, d * 2 + 60); };
+    function transicion(a, b, d) {
+      if (a.pc === b.pc) return -Math.abs(PM.geo.dist(a.q, b.q) - d) / EMP.BETA;
+      const r = ruta(a, b);
+      if (!r) return -Infinity;
+      return -Math.abs((r.len || 0) - d) / EMP.BETA;
+    }
+    // los tramos entre el último elegido y el nuevo (el camino por las calles) y el nuevo
+    function unir(a, b) {
+      if (!b) return [];
+      if (!a || a.pc === b.pc) return [b.pc];
+      const r = ruta(a, b), out = [];
+      if (r && r.len <= PM.geo.dist(a.q, b.q) * 2 + 60) for (const id of r.pieces) { const pc = mundo.tramo(id); if (pc) out.push(pc); }
+      out.push(b.pc);
+      return out;
+    }
+    const mejorDe = (cs) => cs.reduce((x, y) => (y.s > x.s ? y : x), cs[0]);
+    return {
+      // una lectura (p, rumbo): devuelve los tramos a pintar ya decididos (los de la lectura anterior y el camino hasta ella)
+      leer(p, heading) {
+        const cs = candidatos(p, heading);
+        if (!cs.length) { const out = this.vaciar(); return out; }   // (sin calles: se cierra lo que había)
+        if (!prev) { for (const c of cs) c.s = c.e; prev = { p, cs }; return []; }
+        const d = PM.geo.dist(prev.p, p);
+        for (const b of cs) {
+          let best = -Infinity, from = null;
+          for (const a of prev.cs) { const v = a.s + transicion(a, b, d); if (v > best) { best = v; from = a; } }
+          b.s = best + b.e; b.from = from;
+        }
+        let out = [];
+        if (!cs.some((b) => isFinite(b.s))) {   // (ningún camino posible desde lo anterior: se cierra y se empieza de nuevo aquí)
+          out = this.vaciar();
+          for (const c of cs) { c.s = c.e; c.from = null; }
+          prev = { p, cs };
+          return out;
+        }
+        const mejor = mejorDe(cs.filter((b) => isFinite(b.s)));
+        out = unir(fijo, mejor.from);
+        fijo = mejor.from;
+        const tope = mejor.s;
+        for (const c of cs) c.s = isFinite(c.s) ? c.s - tope : -1e9;   // (sin que los números crezcan sin fin)
+        prev = { p, cs };
+        return out;
+      },
+      // al terminar (o al cortarse el recorrido): la última lectura se decide con lo que hay
+      vaciar() {
+        if (!prev) { fijo = null; return []; }
+        const vivos = prev.cs.filter((c) => isFinite(c.s));
+        const out = vivos.length ? unir(fijo, mejorDe(vivos)) : [];
+        prev = null; fijo = null;
+        return out;
+      },
+      cortar() { prev = null; fijo = null; },
+    };
+  }
+
   // ---------------- Simular un paseo entero ----------------
   // Lo mismo que hace main.js en directo con cada lectura (seguidor + tramosEn + caminos por las calles en los huecos + la otra mitad
   // de la calle), sin pantalla: lo usan la colección de referencia (tests/pintado.mjs), el informe de cambios del motor
   // (scripts/pintado/informe-cambios.mjs) y los informes de paseos reales. mundo: { piecesNear(p, r), route(a, b, maxLen), gemelasDe(pc) }.
   // lecturas: [{ p: [lat, lon], t: ms, acc? }]. Devuelve el Set de los tramos pintados
-  function simular(lecturas, mundo) {
-    const pintados = new Set();
+  // op.emparejar: false = el pintado de antes (la calle más cercana en cada paso, en línea recta); por defecto, emparejando
+  function simular(lecturas, mundo, op = {}) {
+    const pintados = new Set(), emp = op.emparejar !== false && mundo.tramo ? emparejador(mundo) : null;
     const marcar = (pc) => {
       if (!pc || pintados.has(pc.id)) return;
       pintados.add(pc.id);
@@ -269,7 +356,7 @@ const motor = (function () {
     let prev = null, vel = 0;
     for (const l of lecturas) {
       if (!l || !l.p || (l.acc != null && l.acc > 35)) continue;   // (flojas: no pintan, como en directo)
-      if (!prev) { pintar(l.p, null); prev = l; continue; }
+      if (!prev) { if (emp) emp.leer(l.p, null).forEach(marcar); else pintar(l.p, null); prev = l; continue; }
       const d = PM.geo.dist(prev.p, l.p), dt = (l.t - prev.t) / 1000, ps = paso(d, dt);
       const a = prev; prev = l;
       if (!(dt > 0) || ps.salto || ps.deriva) continue;
@@ -278,17 +365,24 @@ const motor = (function () {
       const heading = [l.p[0] - a.p[0], (l.p[1] - a.p[1]) * Math.cos(l.p[0] * RAD)];
       if (esHueco(d) && mundo.route) {
         const r = mundo.route(a.p, l.p, maxRuta(d));
-        if (rutaValida(r, d, dt)) { for (const id of r.pieces) marcar(mundo.tramo ? mundo.tramo(id) : { id }); pintar(l.p, heading); continue; }
-        if (d > 40) continue;   // (hueco sin camino posible: en directo queda pendiente; aquí no se pinta)
+        if (rutaValida(r, d, dt)) {
+          if (emp) emp.vaciar().forEach(marcar);   // (lo de antes del hueco se cierra; el hueco va por su camino)
+          for (const id of r.pieces) marcar(mundo.tramo ? mundo.tramo(id) : { id });
+          if (emp) emp.leer(l.p, heading).forEach(marcar); else pintar(l.p, heading);
+          continue;
+        }
+        if (d > 40) { if (emp) emp.vaciar().forEach(marcar); continue; }   // (hueco sin camino posible: en directo queda pendiente; aquí no se pinta)
       }
+      if (emp) { emp.leer(l.p, heading).forEach(marcar); continue; }
       const pasos = Math.ceil(d / 4);
       for (let i = 1; i <= pasos; i++) pintar(PM.geo.lerp(a.p, l.p, i / pasos), heading);
     }
+    if (emp) emp.vaciar().forEach(marcar);
     return pintados;
   }
 
   return { R, SEG, cercano, dir, aceraDe, esquinaDe, trozosDeCamino, esAceraTramo, gemelas, tramosEn,
-    paso, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, demasiadoRapido, simular, VERSION: 2 };
+    paso, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, demasiadoRapido, simular, emparejador, EMP, VERSION: 3 };
 })();
 PM.pintado = motor;
 if (typeof module !== 'undefined' && module.exports) module.exports = motor;
