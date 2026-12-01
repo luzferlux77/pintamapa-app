@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.54 · 1 de diciembre de 2026
+- Motor de pintado (4): decide con más margen, ya no pinta espolones en los cruces ni la calle de al lado por un rebote o al esperar en un semáforo, es tres veces más ligero y el resumen dice por dónde no había calle en el mapa
+
 ## v0.9.53 · 1 de diciembre de 2026
 - Motor de pintado (3): el pintado sigue la red de calles en vez de la línea recta (ya no corta esquinas ni pinta la calle de al lado por un rebote del GPS) y va mejor por senderos y caminos de parque
 

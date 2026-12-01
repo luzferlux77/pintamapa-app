@@ -1,10 +1,10 @@
 {
-  "version": "0.9.53",
-  "notes": "Motor de pintado (3): el pintado sigue la red de calles en vez de la línea recta (ya no corta esquinas ni pinta la calle de al lado por un rebote del GPS) y va mejor por senderos y caminos de parque",
+  "version": "0.9.54",
+  "notes": "Motor de pintado (4): decide con más margen, ya no pinta espolones en los cruces ni la calle de al lado por un rebote o al esperar en un semáforo, es tres veces más ligero y el resumen dice por dónde no había calle en el mapa",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.53/pintamapa-web-0.9.53.zip",
-  "checksum": "0827b41608649fb7bb3e43ea8488f60a6f3b88f01e8b886c9fda64a50e7dea0a",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.53/PintaMapa-v0.9.53.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.54/pintamapa-web-0.9.54.zip",
+  "checksum": "14568feb8488644d0cbe4ce120ef0580d41e6d386bd0dcc5d15480953c889500",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.54/PintaMapa-v0.9.54.apk"
 }
