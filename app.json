@@ -1,10 +1,10 @@
 {
-  "version": "0.9.52",
-  "notes": "Barrio conquistado sin mancha de color: ahora lleva un contorno suave con halo y costura en el color de su rango, y la medalla en su botón",
+  "version": "0.9.53",
+  "notes": "Motor de pintado (3): el pintado sigue la red de calles en vez de la línea recta (ya no corta esquinas ni pinta la calle de al lado por un rebote del GPS) y va mejor por senderos y caminos de parque",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.52/pintamapa-web-0.9.52.zip",
-  "checksum": "37db7f85971875074e57f618c04b853d6550bb1b5c3315f81324f1e6869488f7",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.52/PintaMapa-v0.9.52.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.53/pintamapa-web-0.9.53.zip",
+  "checksum": "0827b41608649fb7bb3e43ea8488f60a6f3b88f01e8b886c9fda64a50e7dea0a",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.53/PintaMapa-v0.9.53.apk"
 }

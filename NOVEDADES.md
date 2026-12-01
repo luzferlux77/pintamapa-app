@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.53 · 1 de diciembre de 2026
+- Motor de pintado (3): el pintado sigue la red de calles en vez de la línea recta (ya no corta esquinas ni pinta la calle de al lado por un rebote del GPS) y va mejor por senderos y caminos de parque
+
 ## v0.9.52 · 1 de diciembre de 2026
 - Barrio conquistado sin mancha de color: ahora lleva un contorno suave con halo y costura en el color de su rango, y la medalla en su botón
 
