@@ -483,7 +483,8 @@ ${segs.map((s) => `<LineString><tessellate>1</tessellate><altitudeMode>clampToGr
       <div class="rp-actions rp-exp">
         <button data-x="gpx">GPX</button><button data-x="tcx">TCX</button><button data-x="kml">KML</button><button data-x="kmz">KMZ</button><button data-x="geojson">GeoJSON</button><button data-x="csv">CSV</button>
       </div>
-      <p class="rp-note">GPX y TCX sirven para Strava, Garmin Connect, Komoot o Wikiloc; KML y KMZ para Google Earth y Google Maps.</p>`;
+      <p class="rp-note">GPX y TCX sirven para Strava, Garmin Connect, Komoot o Wikiloc; KML y KMZ para Google Earth y Google Maps.</p>
+      ${opts.informe ? `<h3>${PM.t('¿Algo se pintó mal?')}</h3><div class="rp-actions rp-exp"><button data-x="informe">🧪 ${PM.t('Informe del pintado')}</button></div><p class="rp-note">${PM.t('Un archivo con las lecturas del GPS de este paseo y lo que se pintó. Mándalo y el fallo se reproduce exacto para corregirlo. Lleva tu recorrido: solo sale si tú lo envías.')}</p>` : ''}`;
     // vídeo
     const sc = scene(walk, opts);
     const cv = body.querySelector('canvas'), ctx = cv.getContext('2d'), msg = body.querySelector('.rp-msg');
@@ -542,6 +543,7 @@ ${segs.map((s) => `<LineString><tessellate>1</tessellate><altitudeMode>clampToGr
       if (x === 'kmz') save(zip('doc.kml', kml(walk, P, A)), base + '.kmz');
       if (x === 'geojson') save(new Blob([geojson(walk, P, A)], { type: 'application/geo+json' }), base + '.geojson');
       if (x === 'csv') save(new Blob([csv(walk, P)], { type: 'text/csv' }), base + '.csv');
+      if (x === 'informe' && opts.informe) Promise.resolve(opts.informe()).then((j) => save(new Blob([j], { type: 'application/json' }), base + '-informe-pintado.json')).catch(() => {});
     }));
   }
   // Codifica el vídeo fotograma a fotograma en MP4 (H.264, 30 fps constantes, "faststart"): el formato más compatible

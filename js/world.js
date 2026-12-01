@@ -1506,7 +1506,8 @@ PM.world = (function () {
       yield;
       const geom = el.geometry.map((g) => [g.lat, g.lon]);
       // (fw: viene de una línea peatonal; si su calle llega después, se puede descubrir que era una acera —reclasificarCaminos—)
-      PM.pintado.trozosDeCamino(geom, callesCerca).forEach((run, n) => { const nuevos = addWay('w' + el.id + 'f' + n, run, accept, false, true); nuevos.forEach((p) => { p.fw = 1; }); newPieces.push(...nuevos); });
+      const nomFw = typeof el.tags.name === 'string' ? el.tags.name.trim().toLowerCase() : '';
+      PM.pintado.trozosDeCamino(geom, callesCerca, nomFw).forEach((run, n) => { const nuevos = addWay('w' + el.id + 'f' + n, run, accept, false, true); nuevos.forEach((p) => { p.fw = 1; if (nomFw) p.nom = nomFw; }); newPieces.push(...nuevos); });
     }
     yield;
     reclasificarCaminos(newPieces.filter((p) => !p.trail));

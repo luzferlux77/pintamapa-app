@@ -139,20 +139,99 @@ PM.vtiles = (function () {
   }
   const SB_KEYS = ['amenity', 'tourism', 'historic', 'leisure', 'man_made', 'sport', 'religion', 'railway', 'building'];
 
+  // Nombres de calle (motor de pintado, 1-dic-2026): en estos mapas la calle no lleva su nombre; va en otra capa (OpenMapTiles:
+  // transportation_name; Shortbread: street_labels), a menudo como una línea que junta varios tramos. A cada tramo se le pone el
+  // nombre de la línea con nombre que va encima (a menos de ~5 m) y en su misma dirección. Sin nombre seguro, sin nombre: el motor
+  // lo usa para las dos mitades de una calle con mediana y para saber de qué calle es cada acera, y un nombre equivocado haría daño
+  function indiceNombres(N) {
+    if (!N) return null;
+    const segs = [], celda = 64, idx = new Map();
+    N.feats.forEach((F) => {
+      if (F.type !== 2) return;
+      const p = props(N, F), nom = p.name;
+      if (!nom || typeof nom !== 'string') return;
+      for (const g of lines(F)) for (let i = 0; i < g.length - 1; i++) {
+        const s = [g[i][0], g[i][1], g[i + 1][0], g[i + 1][1], nom], k = segs.push(s) - 1;
+        const x0 = Math.floor(Math.min(s[0], s[2]) / celda), x1 = Math.floor(Math.max(s[0], s[2]) / celda);
+        const y0 = Math.floor(Math.min(s[1], s[3]) / celda), y1 = Math.floor(Math.max(s[1], s[3]) / celda);
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const c = x + ':' + y; (idx.get(c) || idx.set(c, []).get(c)).push(k); }
+      }
+    });
+    return segs.length ? { segs, idx, celda } : null;
+  }
+  function nombreDe(I, g, ext) {
+    if (!I || g.length < 2) return null;
+    const tol = 8 * ext / 4096;   // (~5 m a zoom 14)
+    const votos = new Map();
+    // se mira en tres puntos del tramo; el nombre tiene que salir en la mayoría
+    for (const f of [0.25, 0.5, 0.75]) {
+      let L = 0; const acum = [0];
+      for (let i = 1; i < g.length; i++) { L += Math.hypot(g[i][0] - g[i - 1][0], g[i][1] - g[i - 1][1]); acum.push(L); }
+      const objetivo = L * f; let i = 1; while (i < g.length - 1 && acum[i] < objetivo) i++;
+      const a = g[i - 1], b = g[i], t = acum[i] - acum[i - 1] ? (objetivo - acum[i - 1]) / (acum[i] - acum[i - 1]) : 0;
+      const q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], dl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / dl, (b[1] - a[1]) / dl];
+      const c = Math.floor(q[0] / I.celda) + ':' + Math.floor(q[1] / I.celda);
+      let mejor = null, dm = tol;
+      for (const k of I.idx.get(c) || []) {
+        const s = I.segs[k], vx = s[2] - s[0], vy = s[3] - s[1], l2 = vx * vx + vy * vy;
+        let u = l2 ? ((q[0] - s[0]) * vx + (q[1] - s[1]) * vy) / l2 : 0; u = Math.max(0, Math.min(1, u));
+        const dd = Math.hypot(q[0] - s[0] - vx * u, q[1] - s[1] - vy * u), sl = Math.sqrt(l2) || 1;
+        if (dd <= dm && Math.abs((vx * d[0] + vy * d[1]) / sl) >= 0.9) { dm = dd; mejor = s[4]; }
+      }
+      if (mejor) votos.set(mejor, (votos.get(mejor) || 0) + 1);
+    }
+    for (const [n, v] of votos) if (v >= 2) return n;
+    return null;
+  }
+  // los dos ejes de una plaza (anillo en coordenadas de la tesela): la recta horizontal y la vertical por su centro, recortadas al
+  // trozo de plaza que contiene el centro. Solo plazas de al menos ~30 m de lado (las más pequeñas ya las cruzan sus calles)
+  function ejesDePlaza(ring, ext) {
+    if (!ring || ring.length < 4) return [];
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, cx = 0, cy = 0;
+    for (const [x, y] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); cx += x; cy += y; }
+    cx /= ring.length; cy /= ring.length;
+    const m30 = 50 * ext / 4096;   // (~30 m a zoom 14)
+    if (x1 - x0 < m30 || y1 - y0 < m30) return [];
+    const corta = (horiz) => {
+      const xs = [];
+      for (let i = 0; i < ring.length - 1; i++) {
+        const [ax, ay] = ring[i], [bx, by] = ring[i + 1];
+        if (horiz) { if ((ay > cy) !== (by > cy)) xs.push(ax + (cy - ay) * (bx - ax) / (by - ay)); }
+        else if ((ax > cx) !== (bx > cx)) xs.push(ay + (cx - ax) * (by - ay) / (bx - ax));
+      }
+      xs.sort((u, v) => u - v);
+      const c = horiz ? cx : cy;
+      for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i] <= c && c <= xs[i + 1] && xs[i + 1] - xs[i] >= m30) return horiz ? [[xs[i], cy], [xs[i + 1], cy]] : [[cx, xs[i]], [cx, xs[i + 1]]];
+      return null;
+    };
+    return [corta(true), corta(false)].filter(Boolean);
+  }
   function convert(layers, X, Y, schema, key) {
     const els = [];
     const ll = (pts, ext) => pts.map(([x, y]) => toLL(x, y, X, Y, ext));
     // calles
     const T = layers[schema === 'omt' ? 'transportation' : 'streets'];
+    const NOMBRES = indiceNombres(layers[schema === 'omt' ? 'transportation_name' : 'street_labels']);
     if (T) T.feats.forEach((F, i) => {
-      if (F.type !== 2) return;   // solo líneas (las plazas peatonales como polígono no se pintan)
+      // plazas peatonales dibujadas como superficie (motor de pintado, 1-dic-2026): antes no se pintaban nunca. Sus dos ejes (este-oeste y
+      // norte-sur, por el centro, recortados a la plaza) entran como caminos: se pintan al cruzarla y no cuentan para el % del barrio
+      if (F.type === 3 && schema === 'omt') {
+        const pp = props(T, F);
+        if (pp.class === 'path' && pp.subclass === 'pedestrian' && pp.brunnel !== 'tunnel') ejesDePlaza(lines(F)[0], T.extent).forEach((g, j) => els.push({ type: 'way', id: `v${key}.${i}.p${j}`, tags: { highway: 'path', plaza: 'yes' }, geometry: ll(g, T.extent), src: 'vt' }));
+        return;
+      }
+      if (F.type !== 2) return;   // solo líneas
       const p = props(T, F);
       if (p.brunnel === 'tunnel' || p.tunnel === true) return;
       const hw = schema === 'omt' ? omtHighway(p) : sbHighway(p);
       if (!hw) return;
       const tags = { highway: hw };
       if (p.oneway == 1 || p.oneway === true) tags.oneway = 'yes';
-      lines(F).forEach((g, j) => { if (g.length > 1) els.push({ type: 'way', id: `v${key}.${i}.${j}`, tags, geometry: ll(g, T.extent), src: 'vt' }); });
+      lines(F).forEach((g, j) => {
+        if (g.length < 2) return;
+        const nom = NOMBRES && nombreDe(NOMBRES, g, T.extent);
+        els.push({ type: 'way', id: `v${key}.${i}.${j}`, tags: nom ? Object.assign({ name: nom }, tags) : tags, geometry: ll(g, T.extent), src: 'vt' });
+      });
     });
     // lugares
     const P = layers[schema === 'omt' ? 'poi' : 'pois'];

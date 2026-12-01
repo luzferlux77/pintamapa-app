@@ -25,7 +25,9 @@ PM.pintado = (function () {
     ACERA_PEGADA_AV: 20,
     ACERA_PARALELA: 25, // …y a menos de esto, si va paralela a la calle (aceras anchas, bulevares, aparcamiento en batería)
     ACERA_PARALELA_AV: 32,
+    ACERA_NOMBRE: 35,   // …y si la línea peatonal lleva el MISMO nombre que la calle (Barcelona: «Carrer de l'Acer» en las dos), hasta aquí
     PARALELO: 0.9,      // coseno mínimo para «paralela» (~25°)
+    ESQUINA: 20,        // a menos de esto de un cruce, la acera dobla la esquina (no hace falta que vaya paralela)
     CAMINO_MIN: 15,     // un trozo de camino peatonal fuera de las calles cuenta si mide al menos esto
   };
   const M = 111320, RAD = Math.PI / 180;
@@ -55,20 +57,41 @@ PM.pintado = (function () {
   // ¿El punto q de una línea peatonal (que va en la dirección d) es la acera de alguna calle? Devuelve esa calle o null.
   // calles: los tramos de calle de alrededor (no senderos)
   // (primera: basta la primera que encaje —al cargar una zona se pregunta por cada 5 m de cada camino peatonal—)
-  function aceraDe(q, d, calles, primera) {
+  // nom: el nombre de la línea peatonal (en minúsculas), si lo trae
+  function aceraDe(q, d, calles, primera, nom) {
     let mejor = null, dm = Infinity;
+    const lista = [];
     for (const pc of calles) {
       if (!pc || pc.trail || !pc.pts || pc.pts.length < 2) continue;
+      lista.push(pc);
       const k = cercano(q, pc.pts);
       const pegada = k.d <= (pc.wide ? R.ACERA_PEGADA_AV : R.ACERA_PEGADA);
       const paralela = d && k.d <= (pc.wide ? R.ACERA_PARALELA_AV : R.ACERA_PARALELA) && Math.abs(d[0] * k.dx + d[1] * k.dy) >= R.PARALELO;
-      if ((pegada || paralela) && k.d < dm) { dm = k.d; mejor = pc; if (primera) return pc; }
+      const mismoNombre = !!nom && pc.nom === nom && k.d <= R.ACERA_NOMBRE;
+      if ((pegada || paralela || mismoNombre) && k.d < dm) { dm = k.d; mejor = pc; if (primera) return pc; }
+    }
+    return mejor || esquinaDe(q, lista);
+  }
+  // Esquinas: donde la acera dobla de una calle a la otra deja de ir paralela a ninguna (Carrer de l'Acer: el 83 % de su tercera
+  // acera). Un punto a menos de R.ESQUINA de un cruce —dos calles que se tocan y no van paralelas— es esa acera: la de la calle más cercana
+  function esquinaDe(q, calles) {
+    let mejor = null, dm = Infinity;
+    for (const A of calles) {
+      for (const E of [A.pts[0], A.pts[A.pts.length - 1]]) {
+        if (PM.geo.dist(q, E) > R.ESQUINA) continue;
+        const da = A.pts[0] === E ? dir(A.pts[0], A.pts[1]) : dir(A.pts[A.pts.length - 2], A.pts[A.pts.length - 1]);
+        const cruce = calles.some((B) => B !== A && [B.pts[0], B.pts[B.pts.length - 1]].some((F) => PM.geo.dist(E, F) < 3) &&
+          Math.abs(da[0] * dir(B.pts[0], B.pts[B.pts.length - 1])[0] + da[1] * dir(B.pts[0], B.pts[B.pts.length - 1])[1]) < 0.7);
+        if (!cruce) continue;
+        const d = cercano(q, A.pts).d;
+        if (d < dm) { dm = d; mejor = A; }
+      }
     }
     return mejor;
   }
   // Una línea peatonal, cada 5 m: ¿acera o camino? Devuelve los trozos que son CAMINO de verdad (fuera de las calles, de 15 m o más).
   // callesEn(q): los tramos de calle de alrededor de q
-  function trozosDeCamino(geom, callesEn) {
+  function trozosDeCamino(geom, callesEn, nom) {
     const puntos = [];
     for (let i = 0; i < geom.length - 1; i++) {
       const d = dir(geom[i], geom[i + 1]);
@@ -85,7 +108,7 @@ PM.pintado = (function () {
       cur = [];
     };
     for (const [q, d] of puntos) {
-      if (aceraDe(q, d, callesEn(q), true)) { if (cur.length) cerrar(); } else cur.push(q);
+      if (aceraDe(q, d, callesEn(q), true, nom)) { if (cur.length) cerrar(); } else cur.push(q);
     }
     if (cur.length) cerrar();
     return trozos;
@@ -104,7 +127,7 @@ PM.pintado = (function () {
       for (let k = 0; k < pasos; k++) {
         const q = PM.geo.lerp(pc.pts[i], pc.pts[i + 1], (k + 0.5) / pasos);
         n++;
-        const cs = callesEn(q), calle = aceraDe(q, d, cs);
+        const cs = callesEn(q), calle = aceraDe(q, d, cs, false, pc.nom);
         if (calle) { si++; de.add(calle); }
         // (la más cercana a menos de 25 m, para los trocitos de esquina)
         let mc = null, md = Infinity;

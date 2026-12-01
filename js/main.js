@@ -183,6 +183,58 @@
     if (Object.keys(bgeo).length) geoDb().then((db) => db.transaction('meta', 'readwrite').objectStore('meta').put(bgeo, 'barrios')).catch(() => {});
     paintedDirty = true; renderBarrios();
   })();
+  // ---------------- Informe del pintado (motor de pintado, 1-dic-2026) ----------------
+  // Las lecturas en bruto del GPS de tus últimos 15 paseos (también las flojas) y los tramos que se pintaron en cada uno, guardados en
+  // el móvil (IndexedDB aparte: no van a la nube ni a la copia). Con «Informe del pintado» (detalle del paseo) se mandan en un
+  // archivo: con él se reproduce el paseo exacto con el motor y cualquier fallo se convierte en un caso de su colección de referencia
+  let crudoP = null, crudo = null, crudoT = 0;
+  const crudoDb = () => crudoP || (crudoP = new Promise((ok, ko) => {
+    try { const r = indexedDB.open('pintamapa_crudo', 1); r.onupgradeneeded = () => r.result.createObjectStore('paseos'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); } catch (e) { ko(e); }
+  }));
+  const crudoKey = (start) => (PM.player ? PM.player.slug : 'partida') + ':' + start;
+  function crudoActual() {
+    if (!session) return null;
+    if (!crudo || crudo.start !== session.start) crudo = { start: session.start, v: PM.VERSION && PM.VERSION.app, motor: PM.pintado.VERSION, lecturas: [], pintados: [] };
+    return crudo;
+  }
+  function anotarCrudo(c, t, acc, rec) {
+    const k = crudoActual(); if (!k || k.lecturas.length > 40000 || !isFinite(c.latitude) || !isFinite(c.longitude)) return;
+    const brg = c.bearing != null ? c.bearing : c.heading;
+    k.lecturas.push([+c.latitude.toFixed(6), +c.longitude.toFixed(6), Math.round(acc), t, c.speed != null && isFinite(c.speed) ? +c.speed.toFixed(1) : null, brg != null && isFinite(brg) ? Math.round(brg) : null, rec ? 1 : 0]);
+    if (Date.now() - crudoT > 30000) guardarCrudo();
+  }
+  function anotarPintado(pc, gemela) {
+    const k = crudoActual(); if (!k || k.pintados.length > 20000) return;
+    k.pintados.push([pc.id, Date.now(), gemela ? 1 : 0, pc.trail ? 1 : 0]);
+  }
+  async function guardarCrudo(fin) {
+    crudoT = Date.now();
+    const k = crudo; if (!k || !k.lecturas.length) return;
+    try {
+      const db = await crudoDb(), tx = db.transaction('paseos', 'readwrite'), st = tx.objectStore('paseos');
+      st.put(k, crudoKey(k.start));
+      if (fin) {   // (solo los 15 últimos paseos de este pintor)
+        const r = st.getAllKeys();
+        r.onsuccess = () => { const mias = (r.result || []).filter((x) => String(x).startsWith(crudoKey(''))).sort((a, b) => +String(a).split(':').pop() - +String(b).split(':').pop()); mias.slice(0, Math.max(0, mias.length - 15)).forEach((x) => st.delete(x)); };
+      }
+      await idbDone(tx);
+    } catch (e) { /* sin almacén: el informe saldrá solo con el recorrido */ }
+    if (fin) crudo = null;
+  }
+  async function leerCrudo(start) {
+    if (crudo && crudo.start === start) return crudo;
+    try { const db = await crudoDb(), tx = db.transaction('paseos'), r = tx.objectStore('paseos').get(crudoKey(start)); return await new Promise((ok) => { r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); } catch (e) { return null; }
+  }
+  // el informe: el paseo, sus lecturas en bruto, lo que se pintó (con su forma) y las versiones de la app y del motor
+  async function informePaseo(w) {
+    const k = await leerCrudo(w.start);
+    const forma = (id) => { const pc = W.pieces[id]; if (pc) return pc.pts.map((q) => [+q[0].toFixed(6), +q[1].toFixed(6)]); const g = pgeo.get(id); return g ? g.p : null; };
+    const pintados = (k ? k.pintados : []).map(([id, t, gem, tr]) => ({ id, t, gemela: !!gem, camino: !!tr, pts: forma(id) }));
+    return JSON.stringify({ tipo: 'informe-pintado', version: 1, app: PM.VERSION && PM.VERSION.app, motor: PM.pintado.VERSION, generado: new Date().toISOString(),
+      paseo: { start: w.start, elapsed: w.elapsed, pausas: w.pausas || [], st: w.st, track: w.track, gps: (w.st && w.st.gps) || null },
+      lecturas: k ? k.lecturas : [], formatoLecturas: ['lat', 'lon', 'precision_m', 'hora_ms', 'velocidad_ms', 'rumbo', 'recuperada_del_diario'], pintados,
+      nota: k ? '' : 'Sin lecturas en bruto (paseo anterior al informe, o de otro móvil): solo va el recorrido.' });
+  }
   function geoQuitar(id) {
     const g = pgeo.get(id); if (!g) return;
     pgeo.delete(id);
@@ -815,7 +867,8 @@
           // se pinta con la posición «suavizada» de lado (media de las 3 últimas lecturas): con el ruido del GPS
           // (5-10 m en ciudad) una lectura suelta caía más cerca de la calle paralela y se pintaba la que no era
           const a = paintPrev || lastP, b = PM.debug.sinSuavizado ? p : lateralSmooth(p);
-          for (let i = 1; i <= steps; i++) paintAround(PM.geo.lerp(a, b, i / steps), heading);
+          if (steps > 2) candLectura = W.piecesNear(PM.geo.lerp(a, b, 0.5), WIDE_RADIUS + PM.geo.dist(a, b) / 2 + 2);
+          try { for (let i = 1; i <= steps; i++) paintAround(PM.geo.lerp(a, b, i / steps), heading); } finally { candLectura = null; }
           paintPrev = b;
           // distancia caminada: se cuenta de "ancla" en "ancla" (cada >= 10 m) para no sumar el zigzag del ruido GPS
           if (!walkAnchor) walkAnchor = lastP.slice();
@@ -1141,10 +1194,15 @@
   }
   // Los tramos de calle que corresponden a una posición y un rumbo (lo usan el pintado en marcha y el repaso del final): lo decide el
   // motor de pintado (www/js/pintado.js), con sus reglas y su colección de referencia (tests/pintado.mjs)
+  // (rendimiento: dentro de una misma lectura se pinta cada 4 m; los tramos candidatos se buscan UNA vez para todo el trozo —candLectura—
+  // y en cada paso solo se mide la distancia, una vez por tramo. Antes cada paso recorría el índice y medía dos veces)
   function tramosEn(p, heading) {
-    const cerca = W.piecesNear(p, WIDE_RADIUS).map((pc) => [pc, PM.geo.distToPolyline(p, pc.pts)]);
+    const cerca = candLectura
+      ? candLectura.map((pc) => [pc, PM.geo.distToPolyline(p, pc.pts)]).filter((x) => x[1] <= WIDE_RADIUS)
+      : W.piecesNear(p, WIDE_RADIUS).map((pc) => [pc, PM.geo.distToPolyline(p, pc.pts)]);
     return PM.pintado.tramosEn(p, heading, cerca, { radio: PM.debug.radio, sinAcera: PM.debug.sinAcera, margen: PM.debug.margen });
   }
+  var candLectura = null;   // (var: la usa tramosEn, que puede ir antes en el archivo)
   // Sin cortes en lo pintado: si la calle que pintas ahora no enlaza con la anterior (cruzando una plaza en diagonal,
   // dos calles que en el mapa no llegan a tocarse…), se pinta también lo que las une POR LAS CALLES, solo si el
   // camino es casi recto y va por donde has andado: nada de rodeos ni de calles que no has pisado.
@@ -1778,6 +1836,7 @@
     // (diferencia entre el reloj del móvil y el del GPS, de las lecturas en directo: para medir la captura con un solo reloj)
     if (!rec && !deCola && t && Math.abs(Date.now() - t) < 86400000) relojDesfase = Date.now() - t;
     const acc = c.accuracy || 0;
+    if (session && !session.paused) anotarCrudo(c, t || c.time || Date.now(), acc, rec);
     gpsIcon(acc > 35 ? 'weak' : 'ok', acc);
     lastFixT = rec ? Math.max(lastFixT || 0, t) : Date.now();
     if (acc <= 35) lastBuenaT = rec ? Math.max(lastBuenaT || 0, t) : lastFixT;
@@ -2639,6 +2698,7 @@
   }
   function endSession() {
     limpiarCasi();   // (fuera las calles marcadas de «casi lo tienes»)
+    guardarCrudo(true);
     if (!session) return;
     flushHeldFix();
     nuevoTramo();
@@ -2869,7 +2929,7 @@
     const fin = w.start + (w.track || []).reduce((m, q) => (q ? Math.max(m, (q[2] || 0) * 1000) : m), w.elapsed || 0) + 60000;   // (sin «...»: con muchísimos puntos rebosaba la pila)
     const caps = Object.values(S().landmarks).filter((r) => r && r.pos && ((r.t >= w.start && r.t <= fin) || (r.last >= w.start && r.last <= fin)))
       .map((r) => ({ pos: r.pos, name: r.name, emoji: r.emoji || '📍', nuevo: r.t >= w.start, must: !!r.must }));
-    PM.replay.open(w, { geo, color: paintColor(), player: PM.player && PM.player.name, caps });
+    PM.replay.open(w, { geo, color: paintColor(), player: PM.player && PM.player.name, caps, informe: () => informePaseo(w) });
   }
   // Tus mejores marcas (arriba de «Mis paseos»): cinco, las que más dicen; cada una abre su paseo
   function marcasHTML() {
@@ -3262,6 +3322,7 @@
         paintedF.push(lineF(d.piece.pts, { h: 0 })); paintedAdd = true;   // solo el tramo nuevo (y sus uniones con lo ya pintado)
         for (const j of W.joinsOf(d.piece, (id) => !!S().painted[id])) paintedF.push(lineF(j, { h: 0 }));
         geoAdd(d.piece);
+        if (session) anotarPintado(d.piece, d.gemela);
         if (session && session.bPint && d.piece.barrio && !d.piece.trail) session.bPint[d.piece.barrio] = (session.bPint[d.piece.barrio] || 0) + d.piece.len;
         if (session) { session.st.painted += d.piece.len; session.st.pieces++; session.st.bestCombo = Math.max(session.st.bestCombo, d.combo); }
         const now = performance.now();
