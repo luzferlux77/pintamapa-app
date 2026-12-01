@@ -1,10 +1,10 @@
 {
-  "version": "0.9.54",
-  "notes": "Motor de pintado (4): decide con más margen, ya no pinta espolones en los cruces ni la calle de al lado por un rebote o al esperar en un semáforo, es tres veces más ligero y el resumen dice por dónde no había calle en el mapa",
+  "version": "0.9.55",
+  "notes": "Revisión de preproducción: si el pintado nuevo fallara por un dato raro del mapa, el paseo sigue pintando con el método anterior; arreglos de seguridad, nube y traducción",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.54/pintamapa-web-0.9.54.zip",
-  "checksum": "14568feb8488644d0cbe4ce120ef0580d41e6d386bd0dcc5d15480953c889500",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.54/PintaMapa-v0.9.54.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.55/pintamapa-web-0.9.55.zip",
+  "checksum": "f377203710b612dfe7e9378d4cbf572472979930a87bc29fe4dffcb87d5f3ab7",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.55/PintaMapa-v0.9.55.apk"
 }
