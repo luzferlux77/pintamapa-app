@@ -93,15 +93,21 @@
     // objetivos: en tu color se confundían con lo ya pintado)
     add({ id: 'pm-casi', type: 'line', source: 'pm-casi', layout: { 'line-join': 'round' }, paint: { 'line-color': '#f59e0b', 'line-opacity': 0.95, 'line-width': zw(1.6, 4.5, 10), 'line-dasharray': [1.4, 1.1] } });
     add({ id: 'pm-trails', type: 'line', source: 'pm-streets', filter: ['==', ['get', 't'], 1], paint: { 'line-color': '#9a8a66', 'line-opacity': 0.85, 'line-width': zw(0.8, 2.2, 4), 'line-dasharray': [1.5, 2] } });
-    // barrios conquistados: su zona teñida del color de su rango (debajo de lo pintado). La medalla ya no va en el mapa, donde
-    // se perdía entre los lugares: va en su botón redondo (#btn-medalla)
-    add({ id: 'pm-terr', type: 'fill', source: 'pm-terr', paint: { 'fill-color': ['match', ['get', 'rk'], 1, PM.RANKS[1].color, 2, PM.RANKS[2].color, 3, PM.RANKS[3].color, PM.RANKS[0].color], 'fill-opacity': 0.24 } });
+    // barrios conquistados: sin mancha de color (1-dic-2026, el usuario: «no me gusta esa mancha… el contorno con una línea más
+    // gruesa pero que no sea poligonal, que sea algo artístico»). Su contorno, suavizado, en el color de su rango: un halo difuminado
+    // como de acuarela, la línea y una costura blanca, como el pespunte de la cinta de una medalla. La medalla, en su botón redondo
+    const rkCol = ['match', ['get', 'rk'], 1, PM.RANKS[1].color, 2, PM.RANKS[2].color, 3, PM.RANKS[3].color, PM.RANKS[0].color];
+    // (la línea, en el tono oscuro de cada metal: la plata clara se perdía sobre el gris del mapa; el halo, en el claro)
+    const rkTinta = ['match', ['get', 'rk'], 1, '#5f6b7a', 2, '#a87a00', 3, '#7e22ce', '#9a5520'];
     // límites de barrio (actual y conquistados): siempre debajo de lo pintado, de nombres de calle y de iconos
     add({ id: 'pm-barrio-cur', type: 'line', source: 'pm-barrios', filter: ['==', ['get', 'c'], 0], layout: { 'line-join': 'round' },
       paint: { 'line-color': curBarrioCol(), 'line-opacity': 0.42, 'line-width': zw(1, 1.5, 2.2), 'line-dasharray': [2.5, 2.5] } });
+    add({ id: 'pm-barrio-conq-halo', type: 'line', source: 'pm-barrios', filter: ['==', ['get', 'c'], 1], layout: round,
+      paint: { 'line-color': rkCol, 'line-opacity': 0.45, 'line-width': zw(6, 14, 24), 'line-blur': zw(3, 7, 12) } });
     add({ id: 'pm-barrio-conq', type: 'line', source: 'pm-barrios', filter: ['==', ['get', 'c'], 1], layout: round,
-      paint: { 'line-color': ['match', ['get', 'rk'], 1, PM.RANKS[1].color, 2, PM.RANKS[2].color, 3, PM.RANKS[3].color, PM.RANKS[0].color], 'line-opacity': 0.72,
-        'line-width': ['+', ['case', ['==', ['get', 'cur'], 1], 2.6, 1.8], ['*', 0.5, ['get', 'rk']]] } });
+      paint: { 'line-color': rkTinta, 'line-opacity': 0.95, 'line-width': zw(2.4, 4.8, 8, ['+', ['case', ['==', ['get', 'cur'], 1], 1.15, 1], ['*', 0.12, ['get', 'rk']]]) } });
+    add({ id: 'pm-barrio-conq-costura', type: 'line', source: 'pm-barrios', filter: ['==', ['get', 'c'], 1], layout: round,
+      paint: { 'line-color': '#ffffff', 'line-opacity': 0.85, 'line-width': zw(0.6, 1.3, 2), 'line-dasharray': [1.6, 2.4] } });
     // (lo pintado resalta siempre: en claro con un filo blanco debajo —al sol, sobre el beige—; en oscuro, halo más fuerte y línea
     // 1 px más gruesa. UI-02)
     add({ id: 'pm-glow', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': paintColor(), 'line-opacity': oscuro ? 0.35 : 0.22, 'line-width': zw(4, 14, 30), 'line-blur': zw(2, 6, 12) } });
@@ -489,6 +495,23 @@
     })();
   }
 
+  // contorno sin esquinas de polígono: Chaikin (cada esquina se corta por el 25 % y el 75 % de sus lados), 3 vueltas. Los extremos se
+  // quedan donde están (los tramos del contorno se tocan entre sí); un anillo cerrado se suaviza entero
+  function suave(pts, vueltas = 3) {
+    if (!pts || pts.length < 3) return pts;
+    let L = pts;
+    const cerrado = PM.geo.dist(pts[0], pts[pts.length - 1]) < 0.5;
+    for (let v = 0; v < vueltas; v++) {
+      const o = cerrado ? [] : [L[0]];
+      for (let i = 0; i < L.length - 1; i++) {
+        const a = L[i], b = L[i + 1];
+        o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+      }
+      if (cerrado) o.push(o[0]); else o.push(L[L.length - 1]);
+      L = o;
+    }
+    return L;
+  }
   function renderBarrios() {
     flagMarkers.forEach((m) => m.remove()); flagMarkers = [];
     const f = [], z = [];
@@ -499,19 +522,19 @@
       const conq = !!S().conqueredB[B.id], cur = B.id === curBarrio;
       if (conq) bgeoSave(B);
       const rk = conq ? rankOf(B.id) : 0;
-      if (B.segs && (cur || conq)) B.segs.forEach((sg) => f.push(lineF(sg, { c: conq ? 1 : 0, cur: cur ? 1 : 0, rk })));
+      if (B.segs && (cur || conq)) B.segs.forEach((sg) => f.push(lineF(conq ? suave(sg) : sg, { c: conq ? 1 : 0, cur: cur ? 1 : 0, rk })));
       if (conq) {
         const rings = zonaDe(B); zonaF(rings, rk);
-        if (!(B.segs && B.segs.length)) rings.forEach((r) => f.push(lineF(r.map((q) => [q[1], q[0]]), { c: 1, cur: cur ? 1 : 0, rk })));   // (barrio que es solo un punto: el contorno es el de su zona)
+        if (!(B.segs && B.segs.length)) rings.forEach((r) => f.push(lineF(suave(r.map((q) => [q[1], q[0]])), { c: 1, cur: cur ? 1 : 0, rk })));   // (barrio que es solo un punto: el contorno es el de su zona)
       }
     }
     // los conquistados que no están cargados ahora (lejos, en otra ciudad, en otro país): con su contorno y su zona guardados
     for (const [id, g] of Object.entries(bgeo)) {
       if (W.barrios[id] || !S().conqueredB[id]) continue;
       const rk = rankOf(id);
-      g.segs.forEach((sg) => f.push(lineF(sg, { c: 1, cur: 0, rk })));
+      g.segs.forEach((sg) => f.push(lineF(suave(sg), { c: 1, cur: 0, rk })));
       zonaF(g.zona || [], rk);
-      if (!g.segs.length) (g.zona || []).forEach((r) => f.push(lineF(r.map((q) => [q[1], q[0]]), { c: 1, cur: 0, rk })));
+      if (!g.segs.length) (g.zona || []).forEach((r) => f.push(lineF(suave(r.map((q) => [q[1], q[0]])), { c: 1, cur: 0, rk })));
     }
     setSrc('pm-barrios', FC(f));
     setSrc('pm-terr', FC(z));
