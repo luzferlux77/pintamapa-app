@@ -15,7 +15,7 @@
   const CAPTURE_SECONDS = 10;   // …durante este tiempo para capturarlo (no vale pasar de largo)
   const CAPTURE_EXIT = 40;      // m: margen para que un salto del GPS no cancele la captura
   const AURA_RADIUS = 80;       // m de "aura" de monumento (puntos x2)
-  const MAX_SPEED = 5.6;        // m/s (~20 km/h, lo más rápido que corre una persona): más rápido no pinta (bici, patinete, coche)
+  const MAX_SPEED = PM.pintado.SEG.VMAX;        // m/s (~20 km/h, lo más rápido que corre una persona): más rápido no pinta (bici, patinete, coche)
 
   // Punto de inicio de la simulación (sin GPS): Carrer de Bellaterra, Cornellà de Llobregat
   const HOME = [41.35763, 2.07386];
@@ -795,12 +795,12 @@
       const dt = (now - lastT) / 1000;
       // Velocidad: distancia / tiempo entre lecturas (hora real del GPS). Algunos móviles (y el emulador)
       // dicen siempre "velocidad 0", así que ese dato solo se usa si no hay otra forma de calcularla.
-      const implied = dt > 0.3 ? d / dt : null;
+      const pso = PM.pintado.paso(d, dt), implied = pso.v;   // (salto, deriva y paso: el seguidor del motor de pintado, el mismo que al reintentar huecos y al revisar el paseo)
       // Salto del GPS (túnel, edificio, primera lectura mala): imposible a pie → se ignora sin pintar
-      const jump = mode === 'gps' && d > 40 && implied != null && implied > MAX_SPEED * 2;
+      const jump = mode === 'gps' && pso.salto;
       // Quieto (en casa, en un bar), el GPS «se pasea» unos metros cada pocos minutos: eso no es andar. Una lectura cercana que
       // llega a menos de 0,2 m/s no pinta, no suma metros ni entra en el recorrido (un paseo del 3-nov sumó 240 m así, sentado)
-      const deriva = mode === 'gps' && !jump && implied != null && implied < 0.2 && d < 40;
+      const deriva = mode === 'gps' && pso.deriva;
       if (mode === 'gps' && dt > 0 && dt < 3600) { const g = gpsSt(); g.t += dt; if (dt > 60 && d > 40) { g.cortes++; g.corte += dt; } if (jump) g.saltos++; }
       if (jump) {
         if (visible) toast('📡 Salto del GPS ignorado (no se pinta)', 'warn', 2500);
@@ -813,7 +813,7 @@
       // (en vehículo no se pinta ni se guarda el recorrido: queda un corte, y el repaso del final no une lo de antes con lo de después)
       if (tooFast && session.track && session.track.length && session.track[session.track.length - 1] !== null) session.track.push(null);
       // tu paso andando (para saber qué hueco largo no pudo ser a pie: rapidoParaTi)
-      if (mode === 'gps' && !jump && dt >= 3 && dt <= 30 && implied >= 0.5 && implied <= MAX_SPEED) notaPaso(implied);
+      if (mode === 'gps' && !jump && PM.pintado.muestraDePaso(dt, implied)) notaPaso(implied);
       // un hueco de más de 2 min a más velocidad que tu paso (autobús, metro de 1-2 paradas con su espera: 12-20 km/h y bajo
       // tierra sin lecturas) no es andado: corte, sin pintar ni sumar (auditoría v0.9.29, FOR-02)
       const enBus = mode === 'gps' && !jump && !tooFast && rapidoParaTi(d, dt);
@@ -822,8 +822,8 @@
       let routed = false;
       const via = softFixes.filter((f) => f.t > lastT && f.t < now).map((f) => f.p); softFixes = [];
       if (!jump && !deriva && !tooFast && !enBus && mode === 'gps' && d > (PM.debug.umbralHueco || 20) && d < 3000) {
-        const maxLen = Math.max(d * 2, d + 250);
-        const vale = (x) => x && dt > 0 && x.len <= Math.max(maxLen, x.via ? x.len : 0) && x.len / dt <= MAX_SPEED * 1.5;
+        const maxLen = PM.pintado.maxRuta(d);
+        const vale = (x) => PM.pintado.rutaValida(x, d, dt);
         // (por las lecturas flojas, si se puede; si ese camino sale imposible a pie —con 100 m de error cada una zigzaguea—, el
         // directo. Antes, si fallaba el de las flojas, el hueco se daba por perdido sin probar el directo ni dejarlo pendiente: el
         // 22-nov se perdieron así 1,4 km tras 14 min sin satélites)
@@ -834,7 +834,7 @@
           fillGap(r, lastP, p, lastT, now); paintPrev = null; recentP = [];
           paintAround(p, [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)]);
           walkAnchor = p.slice();
-        } else if (d > 40 && !(dt > 0 && d / dt > MAX_SPEED * 1.5)) {
+        } else if (d > 40 && !PM.pintado.demasiadoRapido(d, dt)) {
           // (y si hay camino pero no vale —más largo de la cuenta, o la ruta da un rodeo imposible a pie—, también queda pendiente:
           // con más calles cargadas puede salir otro, y al final retryGaps decide. Solo un salto a velocidad de vehículo se descarta)
           // sin camino ahora: casi siempre porque aún no están cargadas las calles de la zona (p. ej. al reabrir la app
@@ -945,21 +945,17 @@
     if (pasoDe !== id) { pasoDe = id; pasoVels = []; }
     pasoVels.push(v); if (pasoVels.length > 300) pasoVels.shift();
   }
-  function vPersonaPaseo() {
-    if (!session || pasoDe !== session.start || pasoVels.length < 10) return MAX_SPEED;
-    const s = pasoVels.slice().sort((x, y) => x - y);
-    return Math.max(2.5, Math.min(MAX_SPEED, 1.6 * s[s.length >> 1]));
-  }
-  function rapidoParaTi(d, dt) { return dt > 120 && d >= 100 && d / dt > vPersonaPaseo(); }
+  function vPersonaPaseo() { return session && pasoDe === session.start ? PM.pintado.velocidadPersona(pasoVels) : MAX_SPEED; }
+  function rapidoParaTi(d, dt) { return PM.pintado.esVehiculo(d, dt, vPersonaPaseo()); }
   // final: al terminar el paseo, lo que siga sin camino ya no espera más
   function retryGaps(final) {
     if (!pendingGaps.length) return;
     if (!session) { pendingGaps = []; return; }
     const keep = [];
     for (const g of pendingGaps) {
-      const maxLen = Math.max(g.d * 2, g.d + 250), dt = (g.tb - g.ta) / 1000;
+      const maxLen = PM.pintado.maxRuta(g.d), dt = (g.tb - g.ta) / 1000;
       if (!(dt > 0)) continue;   // (hueco sin un tiempo válido —guardado por una versión anterior—: no se rellena)
-      const vale = (x) => x && x.len <= Math.max(maxLen, x.via ? x.len : 0) && x.len / dt <= MAX_SPEED * 1.5;
+      const vale = (x) => PM.pintado.rutaValida(x, g.d, dt);
       // (por las lecturas flojas si sale un camino posible a pie; si no, el directo: el de las flojas zigzaguea con su error)
       const bus = rapidoParaTi(g.d, dt);   // (más rápido que tu paso durante más de 2 min: FOR-02)
       let r = bus ? null : (g.via.length && routeVia(g.a, g.b, g.via)) || null;
@@ -973,7 +969,7 @@
       // viaje en vehículo —22-nov-2026—)
       const wayV = [g.a, ...g.via, g.b];
       let lenV = 0; for (let i = 1; i < wayV.length; i++) lenV += PM.geo.dist(wayV[i - 1], wayV[i]);
-      if (bus || g.d / dt > MAX_SPEED * 1.5) {
+      if (bus || PM.pintado.demasiadoRapido(g.d, dt)) {
         const tr = session.track;
         if (tr && tr.length) {
           const taS = Number.isFinite(session.start) ? Math.round((g.ta - session.start) / 1000) : g.ta;

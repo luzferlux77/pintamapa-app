@@ -13,7 +13,9 @@
 //  · «Si voy por una acera, la calle se debería pintar toda, incluso la acera de enfrente» (17-nov-2026): la otra mitad de una
 //    avenida o de una calle con mediana (gemelas).
 //  · No pintar calles que no pisas: solo la más cercana (y las casi igual de cercanas), en tu dirección.
-PM.pintado = (function () {
+(function (raiz) {
+const PM = raiz.PM = raiz.PM || {};
+const motor = (function () {
   // ---------------- Radios (m) ----------------
   const R = {
     CALLE: 12,          // margen del GPS en la calle por la que vas
@@ -207,5 +209,87 @@ PM.pintado = (function () {
     return { lista, nearest };
   }
 
-  return { R, cercano, dir, aceraDe, trozosDeCamino, esAceraTramo, gemelas, tramosEn, VERSION: 1 };
+  // ---------------- El seguidor: cada paso entre dos lecturas ----------------
+  // Las mismas decisiones en directo (main.js onMove), al reintentar un hueco (retryGaps) y al revisar el paseo al terminar
+  // (forense.js). Antes cada uno tenía su copia y, si se cambiaba una, en directo se decidía una cosa y al terminar otra
+  const SEG = {
+    VMAX: 5.6,          // m/s (~20 km/h, lo más rápido que corre una persona): más rápido no pinta
+    SALTO_D: 40,        // un salto de más de 40 m a más del doble de VMAX es un rebote del GPS
+    DERIVA_V: 0.2,      // parado, el GPS «deriva» unos metros: menos de 0,2 m/s y menos de 40 m no es andar
+    DERIVA_D: 40,
+    HUECO_MIN: 20,      // a partir de 20 m sin lecturas entre medias se busca el camino por las calles
+    HUECO_MAX: 3000,
+    RUTA_HOLGURA: 1.5,  // el camino por las calles puede pedir hasta 1,5 veces VMAX (es más largo que la recta)
+    VEHICULO_DT: 120,   // más de 2 min…
+    VEHICULO_D: 100,    // …y 100 m o más, más rápido que tu paso: autobús o metro
+    PERSONA_MIN: 2.5,   // tu paso: 1,6 veces tu mediana andando, entre 2,5 m/s y VMAX
+    PERSONA_F: 1.6,
+    MUESTRAS: 10,       // con menos de 10 muestras no se sabe tu paso (se usa VMAX)
+  };
+  // un paso de d metros en dt segundos: ¿rebote del GPS (salto), deriva en parado, o paso normal?
+  function paso(d, dt) {
+    const v = dt > 0.3 ? d / dt : null;
+    const salto = d > SEG.SALTO_D && v != null && v > SEG.VMAX * 2;
+    const deriva = !salto && v != null && v < SEG.DERIVA_V && d < SEG.DERIVA_D;
+    return { v, salto, deriva };
+  }
+  // ¿este paso sirve para medir tu paso andando? (tramos de 3-30 s a velocidad de persona)
+  const muestraDePaso = (dt, v) => dt >= 3 && dt <= 30 && v >= 0.5 && v <= SEG.VMAX;
+  // tu paso: con tus muestras del paseo (velocidades), el tope a partir del cual un hueco largo no fue a pie
+  function velocidadPersona(vels) {
+    if (!vels || vels.length < SEG.MUESTRAS) return SEG.VMAX;
+    const s = vels.slice().sort((x, y) => x - y);
+    return Math.max(SEG.PERSONA_MIN, Math.min(SEG.VMAX, SEG.PERSONA_F * s[s.length >> 1]));
+  }
+  // más de 2 min, 100 m o más y más rápido que tu paso: vehículo (el metro, el autobús)
+  const esVehiculo = (d, dt, vPersona) => dt > SEG.VEHICULO_DT && d >= SEG.VEHICULO_D && d / dt > (vPersona || SEG.VMAX);
+  // ¿hay que buscar el camino por las calles entre dos lecturas a d metros?
+  const esHueco = (d) => d > SEG.HUECO_MIN && d < SEG.HUECO_MAX;
+  // lo más largo que puede ser ese camino, y si un camino encontrado vale (no es un rodeo ni pide ir más rápido que a pie)
+  const maxRuta = (d) => Math.max(d * 2, d + 250);
+  const rutaValida = (r, d, dt) => !!r && dt > 0 && r.len <= Math.max(maxRuta(d), r.via ? r.len : 0) && r.len / dt <= SEG.VMAX * SEG.RUTA_HOLGURA;
+  const demasiadoRapido = (d, dt) => dt > 0 && d / dt > SEG.VMAX * SEG.RUTA_HOLGURA;
+
+  // ---------------- Simular un paseo entero ----------------
+  // Lo mismo que hace main.js en directo con cada lectura (seguidor + tramosEn + caminos por las calles en los huecos + la otra mitad
+  // de la calle), sin pantalla: lo usan la colección de referencia (tests/pintado.mjs), el informe de cambios del motor
+  // (scripts/pintado/informe-cambios.mjs) y los informes de paseos reales. mundo: { piecesNear(p, r), route(a, b, maxLen), gemelasDe(pc) }.
+  // lecturas: [{ p: [lat, lon], t: ms, acc? }]. Devuelve el Set de los tramos pintados
+  function simular(lecturas, mundo) {
+    const pintados = new Set();
+    const marcar = (pc) => {
+      if (!pc || pintados.has(pc.id)) return;
+      pintados.add(pc.id);
+      if (mundo.gemelasDe && !pc.trail) for (const g of mundo.gemelasDe(pc)) pintados.add(g.id);
+    };
+    const pintar = (q, heading) => {
+      const cerca = mundo.piecesNear(q, R.AVENIDA).map((pc) => [pc, PM.geo.distToPolyline(q, pc.pts)]);
+      for (const pc of tramosEn(q, heading, cerca).lista) marcar(pc);
+    };
+    let prev = null, vel = 0;
+    for (const l of lecturas) {
+      if (!l || !l.p || (l.acc != null && l.acc > 35)) continue;   // (flojas: no pintan, como en directo)
+      if (!prev) { pintar(l.p, null); prev = l; continue; }
+      const d = PM.geo.dist(prev.p, l.p), dt = (l.t - prev.t) / 1000, ps = paso(d, dt);
+      const a = prev; prev = l;
+      if (!(dt > 0) || ps.salto || ps.deriva) continue;
+      vel = vel * 0.6 + ps.v * 0.4;
+      if (vel > SEG.VMAX) continue;   // (más rápido que a pie)
+      const heading = [l.p[0] - a.p[0], (l.p[1] - a.p[1]) * Math.cos(l.p[0] * RAD)];
+      if (esHueco(d) && mundo.route) {
+        const r = mundo.route(a.p, l.p, maxRuta(d));
+        if (rutaValida(r, d, dt)) { for (const id of r.pieces) marcar(mundo.tramo ? mundo.tramo(id) : { id }); pintar(l.p, heading); continue; }
+        if (d > 40) continue;   // (hueco sin camino posible: en directo queda pendiente; aquí no se pinta)
+      }
+      const pasos = Math.ceil(d / 4);
+      for (let i = 1; i <= pasos; i++) pintar(PM.geo.lerp(a.p, l.p, i / pasos), heading);
+    }
+    return pintados;
+  }
+
+  return { R, SEG, cercano, dir, aceraDe, esquinaDe, trozosDeCamino, esAceraTramo, gemelas, tramosEn,
+    paso, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, demasiadoRapido, simular, VERSION: 2 };
 })();
+PM.pintado = motor;
+if (typeof module !== 'undefined' && module.exports) module.exports = motor;
+})(typeof window !== 'undefined' ? window : globalThis);

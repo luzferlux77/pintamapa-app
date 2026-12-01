@@ -14,6 +14,8 @@
 (function () {
   const raiz = typeof window !== 'undefined' ? window : globalThis;
   const PM = raiz.PM = raiz.PM || {};
+  // (el paso de la persona y el vehículo: los del seguidor del motor de pintado, los mismos que en directo)
+  const MP = PM.pintado || (typeof require === 'function' ? require('./pintado.js') : null);
 
   // filas: las del diario (PM.filasDiarioGps: { t, la, lo, a, s }) · track: el del paseo ([lat, lon, segundos desde start, alt?] o
   // null de corte) · start: hora de inicio (ms) · pausas: [[desde, hasta]] (ms; las de paseos de antes no las traen)
@@ -84,12 +86,10 @@
     const vels = [];
     for (let i = 1; i < orig.length; i++) {
       const dt = (orig[i].t - orig[i - 1].t) / 1000;
-      if (dt < 3 || dt > 30) continue;
       const v = dist(orig[i - 1].p, orig[i].p) / dt;
-      if (v >= 0.5 && v <= maxSpeed) vels.push(v);
+      if (MP.muestraDePaso(dt, v) && v <= maxSpeed) vels.push(v);
     }
-    vels.sort((x, y) => x - y);
-    const vPersona = vels.length >= 10 ? Math.max(2.5, Math.min(maxSpeed, 1.6 * vels[vels.length >> 1])) : maxSpeed;
+    const vPersona = Math.min(maxSpeed, MP.velocidadPersona(vels));
 
     // 3) cada paso entre dos posiciones seguidas: ¿se sigue, o es un corte de verdad?
     const informe = { recuperadas: 0, rebotes, huecos: [], pausas: 0, vehiculo: 0, parado: 0, sinDatos: 0, metros: 0, vPersona: +vPersona.toFixed(2) };
@@ -104,7 +104,7 @@
         let corte = false;
         if (conPausas && dt > 30 && pausado(a.t, b.t)) { corte = true; informe.pausas++; }
         else if ((dt >= 10 || d > 60) && dt > 0 && d / dt > maxSpeed) { corte = true; informe.vehiculo++; }
-        else if (dt > 120 && d >= 100 && d / dt > vPersona) { corte = true; informe.vehiculo++; }   // (más rápido que tu paso: FOR-02)
+        else if (MP.esVehiculo(d, dt, vPersona)) { corte = true; informe.vehiculo++; }   // (más rápido que tu paso: FOR-02)
         else if ((dt > 60 && d > 40) || dt > 300) {
           // hueco: ¿hubo lecturas del GPS entre medias? (flojas: el GPS seguía, sin satélites; ninguna: apagado o sin datos)
           const entre = flojas.filter((f) => f.t > a.t && f.t < b.t);
