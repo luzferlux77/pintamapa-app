@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.51 · 1 de diciembre de 2026
+- Motor de pintado (2): un solo seguidor del GPS para el pintado en directo y la revisión al terminar, y una colección de 27 paseos por calles reales que ninguna versión puede empeorar
+
 ## v0.9.50 · 1 de diciembre de 2026
 - Motor de pintado (1): informe del pintado para mandar cualquier fallo, nombres de calle en el mapa (calles con mediana y aceras con nombre), esquinas, plazas peatonales que ya se pintan y pintado más rápido
 

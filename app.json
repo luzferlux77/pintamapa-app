@@ -1,10 +1,10 @@
 {
-  "version": "0.9.50",
-  "notes": "Motor de pintado (1): informe del pintado para mandar cualquier fallo, nombres de calle en el mapa (calles con mediana y aceras con nombre), esquinas, plazas peatonales que ya se pintan y pintado más rápido",
+  "version": "0.9.51",
+  "notes": "Motor de pintado (2): un solo seguidor del GPS para el pintado en directo y la revisión al terminar, y una colección de 27 paseos por calles reales que ninguna versión puede empeorar",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.50/pintamapa-web-0.9.50.zip",
-  "checksum": "fd8943440d9a2c2eee96f1f2ef56eef85b70c106ae14a84494d09647d290bf3c",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.50/PintaMapa-v0.9.50.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.51/pintamapa-web-0.9.51.zip",
+  "checksum": "3449f09c7bcfa1dcb3926e09594dfa0c242f385ffb2edfe58dc07b829aa3331a",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.51/PintaMapa-v0.9.51.apk"
 }
