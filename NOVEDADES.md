@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.52 · 1 de diciembre de 2026
+- Barrio conquistado sin mancha de color: ahora lleva un contorno suave con halo y costura en el color de su rango, y la medalla en su botón
+
 ## v0.9.51 · 1 de diciembre de 2026
 - Motor de pintado (2): un solo seguidor del GPS para el pintado en directo y la revisión al terminar, y una colección de 27 paseos por calles reales que ninguna versión puede empeorar
 

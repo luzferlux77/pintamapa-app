@@ -1,10 +1,10 @@
 {
-  "version": "0.9.51",
-  "notes": "Motor de pintado (2): un solo seguidor del GPS para el pintado en directo y la revisión al terminar, y una colección de 27 paseos por calles reales que ninguna versión puede empeorar",
+  "version": "0.9.52",
+  "notes": "Barrio conquistado sin mancha de color: ahora lleva un contorno suave con halo y costura en el color de su rango, y la medalla en su botón",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.51/pintamapa-web-0.9.51.zip",
-  "checksum": "3449f09c7bcfa1dcb3926e09594dfa0c242f385ffb2edfe58dc07b829aa3331a",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.51/PintaMapa-v0.9.51.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.52/pintamapa-web-0.9.52.zip",
+  "checksum": "37db7f85971875074e57f618c04b853d6550bb1b5c3315f81324f1e6869488f7",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.52/PintaMapa-v0.9.52.apk"
 }
