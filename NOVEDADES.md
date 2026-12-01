@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.50 · 1 de diciembre de 2026
+- Motor de pintado (1): informe del pintado para mandar cualquier fallo, nombres de calle en el mapa (calles con mediana y aceras con nombre), esquinas, plazas peatonales que ya se pintan y pintado más rápido
+
 ## v0.9.49 · 1 de diciembre de 2026
 - Motor de pintado nuevo: andar por la acera pinta la calle aunque la acera esté dibujada aparte y lejos del centro (como en Carrer de l'Acer), también si la acera se cargó antes que la calle, y se arregla solo lo pintado antes en aceras
 

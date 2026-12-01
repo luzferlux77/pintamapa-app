@@ -1,10 +1,10 @@
 {
-  "version": "0.9.49",
-  "notes": "Motor de pintado nuevo: andar por la acera pinta la calle aunque la acera esté dibujada aparte y lejos del centro (como en Carrer de l'Acer), también si la acera se cargó antes que la calle, y se arregla solo lo pintado antes en aceras",
+  "version": "0.9.50",
+  "notes": "Motor de pintado (1): informe del pintado para mandar cualquier fallo, nombres de calle en el mapa (calles con mediana y aceras con nombre), esquinas, plazas peatonales que ya se pintan y pintado más rápido",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.49/pintamapa-web-0.9.49.zip",
-  "checksum": "943bff025a1380bb573c27426dfbc6730cddbba0e34abec513e406488857f1e1",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.49/PintaMapa-v0.9.49.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.50/pintamapa-web-0.9.50.zip",
+  "checksum": "fd8943440d9a2c2eee96f1f2ef56eef85b70c106ae14a84494d09647d290bf3c",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.50/PintaMapa-v0.9.50.apk"
 }
