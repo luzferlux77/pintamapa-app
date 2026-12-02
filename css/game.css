@@ -721,6 +721,11 @@ body.dark .col-card .col-tier.tr-oro { color: #facc15; }
 /* 1) Backdrop y tirador táctil de hojas (#sheet) */
 #sheet-backdrop { position: fixed; inset: 0; z-index: 690; background: rgba(10, 14, 26, .42); opacity: 0; visibility: hidden; transition: opacity .24s ease, visibility .24s ease; }
 #sheet-backdrop.show { opacity: 1; visibility: visible; }
+/* Navegación que no se atasca (2-dic-2026): la barra de abajo queda por ENCIMA de la hoja y de su fondo oscuro, y la hoja empieza
+   encima de la barra. Antes la tapaba: para pasar de Misiones al Álbum había que cerrar primero, y no se veía la pestaña abierta */
+#nav { z-index: 720; }
+#sheet { bottom: calc(58px + var(--safe-bottom)); max-height: calc(78vh - 58px); }
+#sheet-backdrop { bottom: calc(58px + var(--safe-bottom)); }
 #sheet { box-shadow: 0 -10px 36px rgba(10, 18, 40, .24); }
 #sheet.dragging { transition: none !important; }
 .sheet-grip { display: flex; justify-content: center; padding: 8px 0 2px; cursor: grab; touch-action: none; }

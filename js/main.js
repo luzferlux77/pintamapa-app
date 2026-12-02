@@ -3491,7 +3491,7 @@
         break;
       case 'marco': {   // la carta mejora al volver (fase 3)
         const M = PM.MARCOS[d.marco - 1];
-        toast(`${M.ic} ${PM.t('¡{l}: marco de {m}!', { l: PM.esc(d.lm.name), m: PM.t(M.name).toLowerCase() })} ${PM.t('Visita nº {n}', { n: d.visits })} · +${d.extra}`, 'gold', 5000);
+        toast(`${M.ic} ${PM.t('¡{l}: {m} de visitas!', { l: PM.esc(d.lm.name), m: PM.t(M.name) })} ${PM.t('Visita nº {n}', { n: d.visits })} · +${d.extra}`, 'gold', 5000);
         if (!document.hidden) { confetti({ n: 60 + d.marco * 40 }); PM.sound.capture(); }
         PM.vibrate([40, 30, 80]);
         break;
@@ -3500,7 +3500,7 @@
         toast(`🌙 ${PM.t('{l} de noche: tu carta gana el sello nocturno', { l: PM.esc(d.lm.name) })}`, 'gold', 4000);
         break;
       case 'set':
-        toast(`${d.set.icon} ¡Colección «${d.set.name}» ${['', '🥉 Bronce', '🥈 Plata', '🥇 Oro'][d.tier]}!`, 'gold', 4500);
+        toast(`${d.set.icon} ¡Colección «${d.set.name}» ${['', '★', '★★', '★★★'][d.tier]}!`, 'gold', 4500);
         PM.sound.capture();
         break;
       case 'photo':
@@ -4614,10 +4614,12 @@
     });
   }
 
-  $('#nav-album').addEventListener('click', panelAlbum);
-  $('#nav-missions').addEventListener('click', panelMissions);
-  $('#nav-walks').addEventListener('click', panelWalks);   // (v0.9: Paseos en la barra; Logros, en el Resumen del perfil)
-  $('#nav-profile').addEventListener('click', panelProfile);
+  // (la barra queda por encima de la hoja —2-dic-2026—: se cambia de pestaña de un toque, y tocar la que está abierta la cierra)
+  const pestana = (id, abrir) => $(id).addEventListener('click', () => { if ($('#sheet').classList.contains('show') && $(id).classList.contains('active')) closeSheet(); else abrir(); });
+  pestana('#nav-album', panelAlbum);
+  pestana('#nav-missions', panelMissions);
+  pestana('#nav-walks', panelWalks);   // (v0.9: Paseos en la barra; Logros, en el Resumen del perfil)
+  pestana('#nav-profile', panelProfile);
   $('#modebtn').addEventListener('click', panelSim);
   $('#btn-center').addEventListener('click', () => { if (map.getZoom() < 16) map.setZoom(16); recenter(); });
 

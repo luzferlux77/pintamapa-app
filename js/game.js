@@ -205,7 +205,7 @@ PM.game = (function () {
   const emit = (ev, d) => listeners.forEach((fn) => fn(ev, d));
 
   // ---------------- Niveles ----------------
-  // del 1 al 99 y luego 100 Bronce, Plata, Oro, Platino, Diamante y Master (ver PM.levelInfo en util.js)
+  // del 1 al 99 y luego 100 de cada estrato: Aprendiz, Oficial, Experto, Maestro, Gran maestro y Virtuoso (ver PM.levelInfo en util.js)
   function level() { return PM.levelInfo(S().xp).level; }
   function levelProgress() { return PM.levelInfo(S().xp); }
 

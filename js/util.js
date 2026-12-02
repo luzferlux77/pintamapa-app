@@ -275,13 +275,16 @@ PM.vibrate = function (pattern) {
   try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* sin vibración */ }
 };
 
-// Niveles: del 1 al 99 y luego rangos de 100 niveles cada uno: Bronce 1…100 → Plata 1…100 → Oro → Platino → Diamante → Master
+// Niveles: del 1 al 99 y luego rangos de 100 niveles cada uno, ESTRATOS DE OFICIO (2-dic-2026, el usuario: «que sean estratos de
+// aprendiz, oficial, maestro, experto…»): Aprendiz 1…100 → Oficial → Experto → Maestro → Gran maestro → Virtuoso. Antes eran Bronce,
+// Plata, Oro…, las mismas palabras que los rangos de los barrios, los marcos de las cartas y las colecciones: ahora las medallas son
+// solo de los barrios y las ciudades. Colores de pintura, no metálicos
 PM.LEVEL_TIERS = [
-  { name: 'Bronce', icon: '🥉', color: '#cd7f32' }, { name: 'Plata', icon: '🥈', color: '#a8b0bb' },
-  { name: 'Oro', icon: '🥇', color: '#e0a800' }, { name: 'Platino', icon: '💠', color: '#3fb8a8' },
-  { name: 'Diamante', icon: '💎', color: '#3b9cff' }, { name: 'Master', icon: '👑', color: '#ff2e88' },
+  { name: 'Aprendiz', icon: '✏️', color: '#3b82f6' }, { name: 'Oficial', icon: '🖌️', color: '#10b981' },
+  { name: 'Experto', icon: '🎨', color: '#f97316' }, { name: 'Maestro', icon: '🖼️', color: '#ef4444' },
+  { name: 'Gran maestro', icon: '🏛️', color: '#8b5cf6' }, { name: 'Virtuoso', icon: '👑', color: '#ff2e88' },
 ];
-PM.LEVEL_MAX = 99 + PM.LEVEL_TIERS.length * 100;   // nivel interno 699 = Master 100
+PM.LEVEL_MAX = 99 + PM.LEVEL_TIERS.length * 100;   // nivel interno 699 = Virtuoso 100
 // xp acumulada para llegar al nivel interno lvl (curva suave: cada rango cuesta algo más que el anterior)
 PM.xpForLevel = (lvl) => lvl <= 99 ? Math.round(400 * Math.pow(lvl - 1, 1.6))
   : Math.round(400 * Math.pow(98, 1.6) + (lvl - 99) * 6000 * Math.pow(1.25, Math.floor((lvl - 100) / 100)));
@@ -429,8 +432,9 @@ PM.RANKS = [
 ];
 PM.RANK_MIN = { barrio: [0.6, 0.8, 0.9], city: [0.7, 0.8, 0.9] };
 // Cartas que mejoran al volver (mejoras de enganche, fase 3, 30-nov-2026): con 3, 5 y 10 visitas (en días distintos: REVISIT_MS) la
-// carta gana un aro de bronce, plata u oro por fuera de su marco (el marco sigue diciendo la rareza)
-PM.MARCOS = [{ n: 3, ic: '🥉', name: 'Bronce', color: '#cd7f32' }, { n: 5, ic: '🥈', name: 'Plata', color: '#a8b0bd' }, { n: 10, ic: '🥇', name: 'Oro', color: '#eab308' }];
+// carta gana un sello de 1, 2 o 3 estrellas y un aro de su color por fuera del marco (el marco sigue diciendo la rareza). Estrellas y no
+// metales (2-dic-2026): bronce, plata y oro son solo las medallas de los barrios y las ciudades
+PM.MARCOS = [{ n: 3, ic: '⭐', name: '1 estrella', color: '#38bdf8' }, { n: 5, ic: '⭐⭐', name: '2 estrellas', color: '#818cf8' }, { n: 10, ic: '⭐⭐⭐', name: '3 estrellas', color: '#e879f9' }];
 PM.marcoDe = (visitas) => PM.MARCOS.filter((m) => (visitas || 0) >= m.n).length;
 // de noche: entre las 21:00 y las 6:00 (la carta guarda un sello 🌙 si la visitaste alguna vez a esas horas)
 PM.esDeNoche = (t) => { const h = new Date(t || Date.now()).getHours(); return h >= 21 || h < 6; };

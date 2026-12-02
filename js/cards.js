@@ -435,7 +435,7 @@ PM.cards = (function () {
     { id: 'ciudad', name: 'Vida de ciudad', icon: '🏙️', kinds: ['Plaza', 'Fuente', 'Mercado', 'Estación', 'Arte urbano', 'Faro', 'Atracción', 'Parque temático', 'Rascacielos', 'Puente', 'Calle emblemática', 'Comercio emblemático', 'Aeropuerto', 'Estudio de televisión'], goals: [5, 15, 40] },
     { id: 'fotos', name: 'Fotógrafo', icon: '📸', photos: true, goals: [1, 10, 30] },
   ];
-  const TIER = ['🥉 Bronce', '🥈 Plata', '🥇 Oro'];
+  const TIER = ['★', '★★', '★★★'];   // (estrellas: bronce, plata y oro son las medallas de los barrios —2-dic-2026—)
   function setCount(set) {
     if (set.photos) return Object.keys(S().cardPhotos || {}).length;
     return Object.values(S().landmarks).filter((r) => set.kinds.includes(r.kind)).length;

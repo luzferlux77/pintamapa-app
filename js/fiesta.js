@@ -1,7 +1,7 @@
 // PintaMapa — fiestas al subir de nivel (petición del usuario, 12-nov-2026: «muy viral, generador de dopamina para seguir»).
 //   · HITO: cada 10 niveles (10, 20… 90, y dentro de cada rango Bronce 10, 20… 100). Pantalla de fiesta: el número sube con un
 //     golpe, rayos de luz, fuegos artificiales, confeti, el camino de hitos y «Presumir» (imagen para compartir).
-//   · RANGO: al pasar a Bronce (99 → Bronce 1), a Plata, Oro, Platino, Diamante y Master. Lo mismo pero épico: fogonazo,
+//   · RANGO: al pasar a Aprendiz (99 → Aprendiz 1), a Oficial, Experto, Maestro, Gran maestro y Virtuoso. Lo mismo pero épico: fogonazo,
 //     medalla metálica del color del rango que cae y rebota con brillo, ondas, temblor, fuegos en sus colores, fanfarria
 //     larga y la escalera de rangos con el tuyo encendido.
 // Se carga solo cuando hace falta (PM.need('js/fiesta.js')). Todas sus animaciones viven mientras la fiesta está en pantalla:
@@ -11,8 +11,8 @@ PM.fiesta = (function () {
   const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
   // colores de cada rango: [principal, claro, oscuro]
   const PALETA = {
-    Bronce: ['#cd7f32', '#f3c08e', '#7a4316'], Plata: ['#b9c1cc', '#ffffff', '#6b7480'], Oro: ['#f5c400', '#fff1a6', '#a77700'],
-    Platino: ['#3fb8a8', '#c8fff4', '#17695f'], Diamante: ['#3b9cff', '#d6ecff', '#1747a6'], Master: ['#ff2e88', '#ffd1e6', '#7c1fd6'],
+    Aprendiz: ['#3b82f6', '#dbeafe', '#1e40af'], Oficial: ['#10b981', '#d1fae5', '#065f46'], Experto: ['#f97316', '#ffedd5', '#9a3412'],
+    Maestro: ['#ef4444', '#fee2e2', '#991b1b'], 'Gran maestro': ['#8b5cf6', '#ede9fe', '#5b21b6'], Virtuoso: ['#ff2e88', '#ffd1e6', '#7c1fd6'],
   };
   // niveles normales: cada decena con su color (10 turquesa, 20 violeta, 30 azul…), para que cada hito sea distinto
   const DECENAS = [['#14b8a6', '#99f6e4', '#115e59'], ['#8b5cf6', '#ddd6fe', '#4c1d95'], ['#2563eb', '#93c5fd', '#1e3a8a'], ['#f97316', '#fed7aa', '#9a3412'],

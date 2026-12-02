@@ -475,7 +475,7 @@ PM.tcg = (function () {
   .tcg.r-epico { --b1: #f0e0ff; --b2: #b97cf1; --b3: #8a3fd1; --b4: #e8d6ff; --bl: rgba(185,124,241,.75); --bl2: rgba(185,124,241,.35); }
   /* aro por visitas (fase 3): por fuera del marco de rareza, del metal ganado */
   .tcg.marco .tcg-face { box-shadow: 0 1.4em 3em rgba(0,0,0,.35), 0 0 0 .32em var(--marco), 0 0 0 .5em rgba(255,255,255,.55); }
-  .tcg.marco-3 .tcg-face { box-shadow: 0 1.4em 3em rgba(0,0,0,.35), 0 0 0 .32em var(--marco), 0 0 0 .5em rgba(255,255,255,.6), 0 0 1.6em rgba(234,179,8,.55); }
+  .tcg.marco-3 .tcg-face { box-shadow: 0 1.4em 3em rgba(0,0,0,.35), 0 0 0 .32em var(--marco), 0 0 0 .5em rgba(255,255,255,.6), 0 0 1.6em rgba(232,121,249,.55); }
   .tcg-shinytag.marcotag { background: var(--marco); color: #fff; }
   .tcg-shinytag.nochetag { background: #1e1b4b; color: #e0e7ff; }
   .tcg.r-legendario { --b1: #fff1a8; --b2: #f6d44c; --b3: #d4a52c; --b4: #fff3b0; --bl: rgba(212,175,106,.75); --bl2: rgba(212,175,106,.35); }
