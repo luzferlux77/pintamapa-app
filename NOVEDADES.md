@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.57 · 2 de diciembre de 2026
+- La pestaña Misiones pasa a ser «Hoy»: las tres misiones con su botón Ir, el cofre con sus marcas, los tesoros y la temporada en una línea con su página. Cabecera nueva: nivel con anillo, la ciudad en corto con su %, medallas bajo la barra del barrio en los primeros paseos y el % del barrio sin conquistar en tu color
+
 ## v0.9.56 · 2 de diciembre de 2026
 - Rangos de nivel como estratos de oficio (Aprendiz, Oficial, Experto, Maestro, Gran maestro, Virtuoso), sellos de estrellas en las cartas y las colecciones, y la barra de abajo siempre a mano: se cambia de pestaña de un toque
 

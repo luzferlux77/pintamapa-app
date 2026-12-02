@@ -1,10 +1,10 @@
 {
-  "version": "0.9.56",
-  "notes": "Rangos de nivel como estratos de oficio (Aprendiz, Oficial, Experto, Maestro, Gran maestro, Virtuoso), sellos de estrellas en las cartas y las colecciones, y la barra de abajo siempre a mano: se cambia de pestaña de un toque",
+  "version": "0.9.57",
+  "notes": "La pestaña Misiones pasa a ser «Hoy»: las tres misiones con su botón Ir, el cofre con sus marcas, los tesoros y la temporada en una línea con su página. Cabecera nueva: nivel con anillo, la ciudad en corto con su %, medallas bajo la barra del barrio en los primeros paseos y el % del barrio sin conquistar en tu color",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.56/pintamapa-web-0.9.56.zip",
-  "checksum": "bf2ce537653e22f71711986e01eaf7366635c480a01ee5ceb4267b1a2a7af755",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.56/PintaMapa-v0.9.56.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.57/pintamapa-web-0.9.57.zip",
+  "checksum": "333d7c4108c80a424f3ff215f8be4e8f41f4da4da85e6aa6c50d6dd15a1c0e7e",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.57/PintaMapa-v0.9.57.apk"
 }
