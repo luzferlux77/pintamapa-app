@@ -358,9 +358,12 @@ PM.album = (function () {
         return !!e.id || (!e.extra && !e.suelta);
       };
       const todos = [];
+      // (mejora de interfaz 8, 2-dic-2026: las que tienes llevan el color de su tipo, como su carta grande; la cámara, dibujada)
+      const CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.6A2.4 2.4 0 0 1 6.4 6.2h1.7l1.2-1.7a1.5 1.5 0 0 1 1.2-.6h3a1.5 1.5 0 0 1 1.2.6l1.2 1.7h1.7A2.4 2.4 0 0 1 20 8.6v7.8a2.4 2.4 0 0 1-2.4 2.4H6.4A2.4 2.4 0 0 1 4 16.4z"/><circle cx="12" cy="12.4" r="3.3"/></svg>';
+      const tipo = (kind) => { try { return PM.tcg && PM.tcg.typeOf ? PM.tcg.typeOf(kind)[1] : null; } catch (er) { return null; } };
       const cromoTengo = (e) => {
-        const i = info(e), R = PM.lugares.RARITY[i.rarity] || {}, k = todos.push(e) - 1;
-        return `<button class="ab-c tengo ${e.suelta || e.extra ? 'demas' : ''} ${i.must ? 'must' : ''}" data-k="${k}" data-lm="${esc(e.id)}" style="--rz:${R.color || '#9aa4b2'}" title="${esc(PM.t(R.label || ''))}"><span class="ab-ph">${esc(i.emoji)}<i class="ab-cam" aria-hidden="true">📷</i></span><b translate="no">${esc(i.name)}</b>${e.n ? `<small>Nº ${e.n}</small>` : ''}</button>`;
+        const i = info(e), R = PM.lugares.RARITY[i.rarity] || {}, k = todos.push(e) - 1, T = tipo(i.kind);
+        return `<button class="ab-c tengo ${T ? 'tipo' : ''} ${e.suelta || e.extra ? 'demas' : ''} ${i.must ? 'must' : ''}" data-k="${k}" data-lm="${esc(e.id)}" style="--rz:${R.color || '#9aa4b2'}${T ? `;--t1:${T.t1};--t2:${T.t2}` : ''}" title="${esc(PM.t(R.label || ''))}${T ? ' · ' + esc(PM.t(T.name)) : ''}"><span class="ab-ph">${esc(i.emoji)}<i class="ab-cam" aria-hidden="true">${CAM}</i></span><b translate="no">${esc(i.name)}</b>${e.n ? `<small>Nº ${e.n}</small>` : ''}</button>`;
       };
       const cromoFalta = (e) => {
         const i = info(e), R = PM.lugares.RARITY[i.rarity] || {}, k = todos.push(e) - 1;
@@ -512,7 +515,7 @@ PM.album = (function () {
     .ab-fila { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; grid-template-rows: auto auto auto; column-gap: 12px; row-gap: 4px; align-items: center;
       width: 100%; margin: 0 0 8px; padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
     .ab-fila.aqui { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-    .ab-aqui { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: var(--accent); color: #fff; font-style: normal; font-size: 11px; font-weight: 700; vertical-align: middle; }
+    .ab-aqui { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: var(--accent); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; vertical-align: middle; }
     .ab-mini { grid-row: 1 / 4; width: 58px; height: 58px; border-radius: 10px; background: var(--btn, #e6eaf2) center / cover no-repeat; }
     .ab-fn { font-size: 15.5px; font-weight: 800; overflow-wrap: break-word; }
     .ab-fc { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; } .ab-fc small { font-weight: 700; color: var(--muted); }
@@ -554,6 +557,7 @@ PM.album = (function () {
     .ab-chips { display: flex; gap: 8px; margin: 10px var(--ab-lado, -16px) 0; padding: 0 var(--ab-lado-p, 16px) 2px; overflow-x: auto; scrollbar-width: none; }
     .ab-chips[hidden] { display: none; }
     .ab-chips::-webkit-scrollbar { display: none; }
+    .ab-chips { padding-right: 34px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); }
     .ab-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
     .ab-chip small { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
     .ab-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; } .ab-chip.on small { color: rgba(255,255,255,.85); }
@@ -591,9 +595,13 @@ PM.album = (function () {
     .ab-c.tengo .ab-ph { position: relative; display: grid; place-items: center; aspect-ratio: 1; font-size: 30px; background: linear-gradient(135deg, color-mix(in srgb, var(--rz) 18%, var(--card)), var(--btn, #e6eaf2)) center / cover no-repeat; }
     .ab-c.tengo .ab-ph.con { font-size: 0; background-size: cover; background-position: center; }
     .ab-c.tengo .ab-ph.con .ab-cam { display: none; }
-    .ab-cam { position: absolute; right: 6px; bottom: 5px; font-style: normal; font-size: 12px; opacity: .55; }
+    .ab-cam { position: absolute; right: 5px; bottom: 5px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(15,23,42,.38); color: #fff; font-style: normal; }
+    .ab-cam svg { width: 12px; height: 12px; display: block; }
+    /* (mejora de interfaz 8) las que tienes, con el degradado de su tipo; el emoji con relieve */
+    .ab-c.tengo.tipo .ab-ph { background-image: linear-gradient(140deg, var(--t1), var(--t2)); }
+    .ab-c.tengo.tipo .ab-ph:not(.con) { text-shadow: 0 2px 6px rgba(0,0,0,.22); }
     .ab-c.tengo b { margin: 6px 7px 0; font-size: 12px; line-height: 1.25; font-weight: 700; overflow-wrap: break-word; }
-    .ab-c.tengo small { margin: 2px 7px 0; font-size: 10.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .ab-c.tengo small { margin: 2px 7px 0; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
     .ab-c.brilla .ab-ph { box-shadow: inset 0 0 0 2.5px #ffd54a; }
     .ab-c.tengo.must::before { content: '★'; position: absolute; top: 5px; left: 5px; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(15,23,42,.68); color: #ffd54a; font-size: 11px; }
     .ab-c.demas::after { content: '✦'; position: absolute; top: 5px; right: 5px; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(15,23,42,.68); color: #fff; font-size: 11px; }
@@ -601,12 +609,12 @@ PM.album = (function () {
     /* lugares que faltan: fichas horizontales compactas (mitad de scroll, mucho más legibles) */
     .ab-faltan { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 7px; margin-top: 8px; }
     .ab-grid + .ab-faltan { margin-top: 10px; }
-    .ab-c.falta { flex-direction: row; align-items: center; gap: 8px; padding: 7px 9px 7px 8px; background: var(--card); border: 1px dashed var(--line); border-left: 3.5px solid var(--rz); border-radius: 11px; }
-    .ab-c.falta.must { border-color: #d4a106; border-left-color: #d4a106; }
-    .ab-fph { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--btn, #e6eaf2); font-size: 17px; filter: grayscale(.65); opacity: .8; }
+    .ab-c.falta { flex-direction: row; align-items: center; gap: 8px; padding: 7px 9px 7px 8px; background: var(--card); border: 0; border-radius: 11px; }
+    .ab-c.falta.must { box-shadow: inset 3px 0 0 #d4a106; }
+    .ab-fph { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--btn, #e6eaf2); font-size: 17px; filter: grayscale(1); opacity: .5; }
     .ab-ftxt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
     .ab-ftxt b { font-size: 12px; line-height: 1.22; font-weight: 700; color: var(--text); opacity: .82; overflow-wrap: break-word; }
-    .ab-ftxt small { font-size: 10.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .ab-ftxt small { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
     @media (hover: hover) { .ab-c:hover { outline: 2px solid var(--accent); outline-offset: 1px; } }
     .ab-c:focus-visible, .ab-chip:focus-visible, .ab-atras:focus-visible, .ab-cerrar:focus-visible, .ab-fila:focus-visible, .ab-cf:focus-visible, .ab-fbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .ab-top { position: sticky; bottom: 12px; left: 100%; display: grid; place-items: center; width: 42px; height: 42px; margin-left: auto; border: 1px solid var(--line); border-radius: 50%; background: var(--card); color: var(--text); font: inherit; font-size: 18px; font-weight: 900; box-shadow: 0 3px 10px rgba(15,23,42,.22); cursor: pointer; z-index: 5; }
