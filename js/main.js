@@ -4429,7 +4429,7 @@
       movAll: sum(walks, (w) => PM.movingMs(w)), movWk: sum(wk, (w) => PM.movingMs(w)) };
   }
   function panelProfile() {
-    if (!['res', 'cit', 'aj'].includes(profTab)) profTab = 'res';   // («Récords» pasó a Paseos)
+    if (!['res', 'est', 'cit', 'aj'].includes(profTab)) profTab = 'res';   // («Récords» pasó a Paseos)
     const D = profileData(), s = D.s, st = D.st, lp = G.levelProgress();
     const pace = (ms, m) => { if (!m || m < 50) return '—'; const sec = Math.round(ms / 1000 / (m / 1000)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + ' /km'; };
     const dur = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; };
@@ -4444,7 +4444,7 @@
         <div class="pf-xp"><i style="width:${(lp.pct * 100).toFixed(1)}%"></i></div>
         <small>${PM.fmtNum(s.xp)} pts · ${lp.max ? '¡nivel máximo!' : `faltan ${PM.fmtNum(lp.need - lp.cur)} para el ${lp.nextLabel}`}</small>
         ${D.first ? `<small class="pf-since">Pintando desde ${new Date(D.first).toLocaleDateString(PM.LOCALE, { month: 'long', year: 'numeric' })} · 🔥 ${PM.rachaViva(st)} día${PM.rachaViva(st) === 1 ? '' : 's'} de racha${st.shields ? ` · 🛡️ ${st.shields}` : ''}</small>` : ''}</div></div>
-      <div class="pf-tabs">${[['res', 'Resumen'], ['cit', 'Ciudades'], ['aj', 'Ajustes']].map(([k, l]) => `<button data-tab="${k}" class="${profTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+      <div class="pf-tabs">${[['res', 'Tú'], ['est', 'Tu estilo'], ['cit', 'Ciudades'], ['aj', 'Ajustes']].map(([k, l]) => `<button data-tab="${k}" class="${profTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 
     // (v0.9: tres pestañas y sin accesos rápidos. Paseos, Álbum y Misiones están en la barra de abajo; Logros y el vídeo de la
     // semana, en el Resumen; el póster, en Ciudades —uno por ciudad—; los récords, en Paseos)
@@ -4456,17 +4456,28 @@
         ${tile('⏱️', dur(D.movAll), 'en movimiento')}${tile('🏛️', D.lms.length, 'lugares', 'album')}${tile('🚩', Object.keys(s.conqueredB || {}).length, 'barrios', 'cit')}</div>`);
       html += `<button class="pf-week sobrio" id="pf-ach"><span>🏆</span><div><b>Logros</b><small>${D.nAch} de ${Object.keys(G.ACHIEVEMENTS).length} conseguidos</small></div><em>›</em></button>`;
       html += `<button class="pf-week" id="pf-week"><span>📽️</span><div><b>Tu semana en vídeo</b><small>La semana pasada, de lunes a domingo, animada para compartir</small></div><em>▶</em></button>`;
-      html += card('🎨 Color de tu pintura', `<div class="colors">` + G.COLORS.map((c) => {
-        const locked = lp.level < c.lvl;
-        return `<button class="color ${s.color === c.c ? 'sel' : ''}" ${locked ? 'disabled' : ''} data-c="${c.c}" style="background:${c.c}" title="${c.name}" aria-label="${c.name}${locked ? ' (nivel ' + c.lvl + ')' : ''}">${locked ? '🔒' + c.lvl : ''}</button>`;
-      }).join('') + (s.coloresTemporada || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c.c)).map((c) => `<button class="color temp ${s.color === c.c ? 'sel' : ''}" data-c="${c.c}" style="background:${c.c}" title="${esc(c.name)}" aria-label="${esc(c.name)}">🎟️</button>`).join('') + '</div>', 'hasta nivel 100');
-      const curPtr = G.currentPointer();
-      html += card('🧭 Icono en el mapa', `<div class="pointers">` + G.POINTERS.map((p) => {
-        const locked = lp.level < p.lvl;
-        return `<button class="ptr-btn ${curPtr === p.ic ? 'sel' : ''}" ${locked ? 'disabled' : ''} data-p="${p.ic}" title="${p.name}" aria-label="${p.name}${locked ? ' (nivel ' + p.lvl + ')' : ''}">${locked ? '🔒' + p.lvl : p.ic}</button>`;
-      }).join('') + (s.punterosTemporada || []).map((p) => `<button class="ptr-btn temp ${curPtr === p ? 'sel' : ''}" data-p="${esc(p)}" title="${esc(PM.t('Icono de temporada'))}">${esc(p)}</button>`).join('') + '</div>', 'se desbloquean subiendo de nivel');
       // (la temporada ya no se repite aquí: está en Hoy → Temporada —2-dic-2026—)
       if ((s.insignias || []).length) html += card('🏅 ' + PM.t('Insignias'), `<div class="insignias">${s.insignias.map((x) => `<span class="insignia">${esc(x.ic)} ${esc(PM.t(x.txt))}</span>`).join('')}</div>`, '');
+    }
+    // «Tu estilo» (mejora de interfaz 5, 2-dic-2026): colores e iconos como una taquilla. Arriba, cómo te ves en el mapa; debajo lo
+    // que tienes, y lo bloqueado plegado («🔒 +12 por desbloquear»). Antes, en el Resumen, los candados ocupaban media pantalla
+    if (profTab === 'est') {
+      const curPtr = G.currentPointer();
+      html += `<div class="est-prev" aria-hidden="true"><svg viewBox="0 0 300 70" preserveAspectRatio="none"><path d="M10 52 C 70 52, 90 18, 150 22 S 230 50, 262 30" fill="none" stroke="${esc(s.color)}" stroke-width="12" stroke-linecap="round"/></svg><span class="est-ptr">${esc(curPtr)}</span></div>`;
+      const taquilla = (items, locked, boton, quien) => {
+        const L = items.filter((x) => lp.level < x.lvl);
+        const sig = L.slice().sort((x, y) => x.lvl - y.lvl)[0];
+        return boton(items.filter((x) => lp.level >= x.lvl), false) + (L.length ? `<details class="est-lock"><summary>🔒 ${PM.t('+{n} por desbloquear', { n: L.length })}<small>${PM.t('el siguiente, en el nivel {l}', { l: sig.lvl })}</small></summary><div class="${quien}">${boton(L, true)}</div></details>` : '');
+      };
+      const bColor = (L, locked) => L.map((c) => `<button class="color ${s.color === c.c ? 'sel' : ''}" ${locked ? 'disabled' : ''} data-c="${c.c}" style="background:${c.c}" title="${c.name}" aria-label="${c.name}${locked ? ' (nivel ' + c.lvl + ')' : ''}">${locked ? '🔒' + c.lvl : ''}</button>`).join('');
+      const bPtr = (L, locked) => L.map((p) => `<button class="ptr-btn ${curPtr === p.ic ? 'sel' : ''}" ${locked ? 'disabled' : ''} data-p="${p.ic}" title="${p.name}" aria-label="${p.name}${locked ? ' (nivel ' + p.lvl + ')' : ''}">${locked ? '🔒' + p.lvl : p.ic}</button>`).join('');
+      const temp = (s.coloresTemporada || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c.c)).map((c) => `<button class="color temp ${s.color === c.c ? 'sel' : ''}" data-c="${c.c}" style="background:${c.c}" title="${esc(c.name)}" aria-label="${esc(c.name)}">🎟️</button>`).join('');
+      const tempP = (s.punterosTemporada || []).map((p) => `<button class="ptr-btn temp ${curPtr === p ? 'sel' : ''}" data-p="${esc(p)}" title="${esc(PM.t('Icono de temporada'))}">${esc(p)}</button>`).join('');
+      const abiertos = (L) => L.filter((x) => lp.level >= x.lvl).length;
+      const tuyos = (n) => (n === 1 ? PM.t('1 tuyo') : PM.t('{n} tuyos', { n }));
+      html += card('🎨 Color de tu pintura', `<div class="colors">${bColor(G.COLORS.filter((c) => lp.level >= c.lvl), false)}${temp}</div>` + taquilla(G.COLORS, true, (L, lk) => (lk ? bColor(L, true) : ''), 'colors'), tuyos(abiertos(G.COLORS) + (s.coloresTemporada || []).length));
+      html += card('🧭 Icono en el mapa', `<div class="pointers">${bPtr(G.POINTERS.filter((p) => lp.level >= p.lvl), false)}${tempP}</div>` + taquilla(G.POINTERS, true, (L, lk) => (lk ? bPtr(L, true) : ''), 'pointers'), tuyos(abiertos(G.POINTERS) + (s.punterosTemporada || []).length));
+      html += `<p class="muted est-nota">${PM.t('Se desbloquean subiendo de nivel. Los de temporada 🎟️ se ganan en la temporada de cada mes.')}</p>`;
     }
     if (profTab === 'cit') {
       const cities = {};

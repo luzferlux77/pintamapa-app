@@ -895,3 +895,17 @@ details.pf-diag .pf-card { margin-top: 10px; margin-bottom: 0; background: var(-
 /* la medalla del barrio sin conquistar: el % en tu color (antes, una medalla gris que parecía un botón apagado) */
 #btn-medalla.rk-1 { --rk: var(--paint); background: var(--sheet, #fff); background: color-mix(in srgb, var(--paint) 12%, var(--sheet, #fff)); }
 #btn-medalla.rk-1 .md-ic { filter: none; opacity: 1; font-size: 12px; font-weight: 800; color: var(--text); letter-spacing: -.02em; }
+
+/* ===== Perfil → «Tu estilo» (mejora de interfaz 5, 2-dic-2026): cómo te ves en el mapa y lo bloqueado, plegado ===== */
+.est-prev { position: relative; height: 84px; margin: 2px 0 12px; border-radius: 16px; overflow: hidden; background: var(--mapbg, #eef1f7);
+  background-image: linear-gradient(90deg, rgba(120,130,150,.12) 1px, transparent 1px), linear-gradient(rgba(120,130,150,.12) 1px, transparent 1px); background-size: 28px 28px; }
+.est-prev svg { position: absolute; inset: 7px 0; width: 100%; height: 70px; }
+.est-ptr { position: absolute; right: 9%; top: 18px; font-size: 30px; line-height: 1; filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); }
+details.est-lock { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+details.est-lock summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; font-weight: 700; font-size: 13.5px; color: var(--muted); }
+details.est-lock summary::-webkit-details-marker { display: none; }
+details.est-lock summary small { font-weight: 500; font-size: 12.5px; }
+details.est-lock summary::after { content: '›'; margin-left: auto; font-size: 18px; transition: transform .2s; }
+details.est-lock[open] summary::after { transform: rotate(90deg); }
+details.est-lock > div { margin-top: 10px; }
+.est-nota { font-size: 12.5px; margin: 4px 2px 8px; }
