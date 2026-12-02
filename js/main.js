@@ -3191,14 +3191,29 @@
     el.dataset.k = key;
     el.classList.toggle('show', !!id);
     el.className = el.className.replace(/\brk-?\d\b/g, '').trim() + ' rk' + (conq ? rk : '-1');
-    el.querySelector('.md-ic').textContent = conq ? RANKS[rk].ic : '🥉';
+    // (sin conquistar —2-dic-2026—: el % del barrio en tu color, no una medalla gris que parecía un botón apagado)
+    const pct = pr == null ? '' : Math.floor(pr * 100) + '%';
+    el.querySelector('.md-ic').textContent = conq ? RANKS[rk].ic : pct || '…';
     el.querySelector('.md-pr').style.strokeDashoffset = String(122.5 * (1 - (conq && rk === 3 ? 1 : k)));
-    el.setAttribute('aria-label', conq ? PM.t('Tu medalla en este barrio') + ': ' + RANKS[rk].name : PM.t('Barrio sin conquistar'));
+    el.setAttribute('aria-label', conq ? PM.t('Tu medalla en este barrio') + ': ' + RANKS[rk].name : PM.t('Barrio sin conquistar') + (pct ? ': ' + pct : ''));
+  }
+  // el nombre de la ciudad en corto para la cabecera: «Cornellà de Llobregat» → «Cornellà», «L'Hospitalet de Llobregat» →
+  // «L'Hospitalet» (el nombre entero, en el título). Solo se corta un nombre largo y por un «de / del / d'»
+  function ciudadCorta(c) {
+    c = String(c || '');
+    if (c.length <= 14) return c;
+    const m = /^(.{3,}?)\s+(?:(?:de|del|de la|de los|de las)\s|d['’])\S/i.exec(c);   // (no corta «Sant Joan Despí»)
+    return m ? m[1] : c;
   }
   function updateHUD() {
     if (document.hidden) return;   // pantalla apagada: nada que pintar (antes, 4 veces por segundo en el bolsillo)
     const lp = G.levelProgress();
     setT('#lvl', lp.short); hudSet('lvlc', '#lvl', (e, x) => { e.title = 'Nivel ' + lp.label; e.style.color = x; }, lp.tier ? lp.tier.color : '');
+    // (el nivel con su anillo de avance —2-dic-2026—, del color de su estrato; y las medallas bajo la barra del barrio, solo en
+    // los 5 primeros paseos, para que se entienda qué son las tres rayitas)
+    hudSet('lvlr', '#hud .lvl', (e, x) => { const [p, c] = x.split('|'); e.style.setProperty('--lp', p); if (c) e.style.setProperty('--lc', c); else e.style.removeProperty('--lc'); },
+      (lp.max ? 100 : Math.round(lp.pct * 100)) + '|' + (lp.tier ? lp.tier.color : ''));
+    hudSet('novato', '#hud', (e, x) => e.classList.toggle('novato', x), (S().walks || []).length < 5);
     setW('#xpbar i', (lp.pct * 100).toFixed(1) + '%');
     setT('#xptext', `${PM.fmtNum(S().xp)} pts · v${PM.VERSION.app}`);
     const t = W.tiles[curTile];
@@ -3221,8 +3236,10 @@
       setW('#barrio-bar i', (pr * 100).toFixed(1) + '%');
       if (t.city) {
         if (begun) albumPisado(t);
-        setT('#city', `${S().citiesWon[t.city] ? '👑 ' : '🏙️ '}${t.city} · ${PM.dec(cp.pct * 100, cp.pct < 0.01 ? 2 : 1)} %` +
-          (cp.real ? ` de ${PM.fmtDist(cp.total)} de calles` : ' (midiendo ciudad…)'));
+        // (en corto, con el dato a la vista: «🏙️ Cornellà · 0,4 %»; antes «Cornellà de Llobregat · 0,…» se cortaba justo en el
+        // número. El nombre entero y los km de calles, en el título)
+        setT('#city', `${S().citiesWon[t.city] ? '👑 ' : '🏙️ '}${ciudadCorta(t.city)} · ` + (cp.real ? `${PM.dec(cp.pct * 100, cp.pct < 0.01 ? 2 : 1)} %` : PM.t('midiendo…')));
+        hudSet('cityT', '#city', (e, x) => { e.title = x; }, `${t.city}${cp.real ? ` · ${PM.dec(cp.pct * 100, 2)} % de ${PM.fmtDist(cp.total)} de calles` : ''}`);
       } else setT('#city', '🏙️ Localizando ciudad…');
     } else {
       setT('#barrio-name', 'Cargando calles…');
@@ -4223,6 +4240,19 @@
     }
   }
 
+  // «Hoy» (mejora de interfaz 3, 2-dic-2026; antes «Misiones»): SOLO lo del día. Las tres misiones con su icono y un «Ir» cuando
+  // hay adónde ir, el cofre como premio de las tres, los tesoros, y la temporada en una sola línea que abre su página. La semana
+  // (L M X…) ya no sale aquí ni en el inicio: solo en Perfil → Esta semana, junto a sus cifras
+  const MIS_IC = { paint: '🖌️', landmark: '📸', combo: '⚡', walk: '🚶', repass: '🔁', photo: '📷' };
+  function lugarMasCercano() {
+    let lm = null, lmD = Infinity;
+    for (const id in W.landmarks) {
+      if (S().landmarks[id]) continue;
+      const d = PM.geo.dist(pos, W.landmarks[id].pos);
+      if (d < lmD) { lmD = d; lm = W.landmarks[id]; }
+    }
+    return lm;
+  }
   function panelMissions() {
     seenMissionsDay = PM.today();
     const d = G.ensureDaily(), st = S().stats || {};
@@ -4230,32 +4260,61 @@
     const ahora = new Date(), med = new Date(ahora); med.setHours(24, 0, 0, 0);
     const minLeft = Math.max(1, Math.floor((med - ahora) / 60000));
     const hLeft = Math.floor(minLeft / 60), mLeft = minLeft % 60;
-    let html = `<div class="mis-head"><span>🔥 Racha: <b>${PM.rachaViva(st)} día${PM.rachaViva(st) === 1 ? '' : 's'}</b>${st.shields ? `<span class="hm-shields" title="Escudos de racha (salvan 1 día sin salir)">🛡️ ${st.shields}</span>` : ''}</span>
-      <span class="mis-timer">⏳ ${hLeft}h ${String(mLeft).padStart(2, '0')}m</span></div>`;
-    html += weekStripHTML();
-    html += d.missions.map((m) => `<div class="mission ${m.done ? 'done' : ''}">
-        <div class="mt">${m.done ? '✅' : '🎯'} ${esc(m.text)}<span>+${m.reward}</span></div>
-        <div class="bar"><i style="width:${Math.min(100, m.progress / Math.max(1, m.goal) * 100).toFixed(0)}%"></i></div>
-        <small>${fmt(m, m.progress)} / ${fmt(m, m.goal)}</small></div>`).join('');
+    const racha = PM.rachaViva(st);
+    let html = `<div class="mis-head"><span>🔥 ${PM.t('Racha:')} <b>${racha} día${racha === 1 ? '' : 's'}</b>${st.shields ? `<span class="hm-shields" title="Escudos de racha (salvan 1 día sin salir)">🛡️ ${st.shields}</span>` : ''}</span>
+      <span class="mis-timer">⏳ ${PM.t('{h} h {m} min para mañana', { h: hLeft, m: String(mLeft).padStart(2, '0') })}</span></div>`;
+    // cada misión: su icono, el texto, la barra y, si hay adónde ir, un botón. Las de pintar/andar/combo/repasar, sin paseo en
+    // marcha, llevan «Pintar» (empieza el paseo); el de capturar fija el lugar más cercano en el radar; el de la foto abre el álbum
+    const irDe = (m) => {
+      if (m.done) return '';
+      if (m.type === 'landmark') return lugarMasCercano() ? `<button class="mis-ir" data-ir="lugar">🎯 Ir</button>` : '';
+      if (m.type === 'photo') return `<button class="mis-ir" data-ir="album">📖 Álbum</button>`;
+      return session ? '' : `<button class="mis-ir" data-ir="pintar">▶ Pintar</button>`;
+    };
+    html += d.missions.map((m) => `<div class="mission hoy-m ${m.done ? 'done' : ''}">
+        <span class="hm-ic" aria-hidden="true">${m.done ? '✅' : MIS_IC[m.type] || '🎯'}</span>
+        <div class="hm-body"><div class="mt">${esc(m.text)}<span>+${m.reward}</span></div>
+          <div class="bar"><i style="width:${Math.min(100, m.progress / Math.max(1, m.goal) * 100).toFixed(0)}%"></i></div>
+          <small>${fmt(m, m.progress)} / ${fmt(m, m.goal)}</small></div>${irDe(m)}</div>`).join('');
+    // el cofre: el premio de las tres (con tres marcas que se van llenando)
+    const hechas = d.missions.filter((m) => m.done).length;
+    const pips = `<span class="cofre-pips" aria-label="${hechas} de ${d.missions.length}">${d.missions.map((m) => `<i class="${m.done ? 'ok' : ''}"></i>`).join('')}</span>`;
     if (d.chest) {
-      html += `<div class="mission chest done"><div class="mt">🎁 Cofre diario abierto<span>✅ +1.000</span></div></div>`;
+      html += `<div class="mission chest done"><div class="mt">🎁 Cofre del día abierto<span>✅ +1.000</span></div></div>`;
     } else if (d.chestReady) {
-      html += `<div class="mission chest ready"><div class="mt">🎁 ¡Cofre diario listo!<span>+1.000 + 🛡️</span></div>
-        <button class="chest-btn" id="open-chest">🎁 Abrir cofre diario</button></div>`;
+      html += `<div class="mission chest ready"><div class="mt">🎁 ¡Cofre del día listo!<span>+1.000 + 🛡️</span></div>
+        <button class="chest-btn" id="open-chest">🎁 Abrir el cofre</button></div>`;
     } else {
-      html += `<div class="mission chest"><div class="mt">🎁 Cofre diario: completa las 3<span>+1.000 + 🛡️</span></div>
-        <small>Incluye un escudo de racha si no estás al máximo (máx. 2)</small></div>`;
+      html += `<div class="mission chest"><div class="mt">🎁 Cofre del día ${pips}<span>+1.000 + 🛡️</span></div>
+        <small>Se abre al completar las 3 misiones. Trae un escudo de racha si tienes menos de 2.</small></div>`;
     }
-    html += temporadaHTML();
     // tesoros del día: cuántos llevas y un botón que fija el más cercano en el radar
     const TH = tesorosHoy();
     if (TH && TH.items.length) {
       const cog = TH.items.filter((x) => x && x.ok).length, quedan = TH.items.filter((x) => x && !x.ok && PM.puntoOk(x.pos));
-      html += `<div class="mission ${quedan.length ? '' : 'done'}"><div class="mt">🎁 ${PM.t('Tesoros de hoy')}: ${cog}/${TH.items.length}<span>${quedan.length ? '?' : '✅'}</span></div>
-        ${quedan.length ? `<small>${PM.t('Lo que hay dentro no se sabe hasta llegar.')}</small><button class="chest-btn" id="ir-tesoro">🧭 ${PM.t('Ir al más cercano')}</button>` : ''}</div>`;
+      html += `<div class="mission hoy-m ${quedan.length ? '' : 'done'}"><span class="hm-ic" aria-hidden="true">${quedan.length ? '💎' : '✅'}</span>
+        <div class="hm-body"><div class="mt">${PM.t('Tesoros de hoy')}: ${cog}/${TH.items.length}</div>
+        ${quedan.length ? `<small>${PM.t('Lo que hay dentro no se sabe hasta llegar.')}</small>` : ''}</div>
+        ${quedan.length ? `<button class="mis-ir" id="ir-tesoro">🧭 Ir</button>` : ''}</div>`;
     }
-    openSheet('🎯 Misiones de hoy', html, 'nav-missions');
+    // la temporada, en una línea fina que abre su página
+    if (PM.temporada) {
+      const E = PM.temporada.estado(S());
+      html += `<button class="hoy-temp" id="hoy-temp"><span>🎟️</span><div><b>${PM.t('Temporada de {m}', { m: PM.t(E.mes) })}</b>
+        <i class="hoy-temp-bar"><em style="width:${(Math.min(E.esc, E.total) / E.total * 100).toFixed(1)}%"></em></i></div><small>${E.esc}/${E.total}</small><em>›</em></button>`;
+    }
+    openSheet('☀️ Hoy', html, 'nav-missions');
     updateNavBadges();
+    document.querySelectorAll('#sheet .mis-ir[data-ir]').forEach((b) => b.addEventListener('click', () => {
+      const ir = b.dataset.ir;
+      if (ir === 'album') { panelAlbum(); return; }
+      if (ir === 'pintar') { closeSheet(); if (!session) startSession(); return; }
+      const lm = lugarMasCercano(); if (!lm) return;
+      huntTarget = { id: lm.id, name: lm.name, emoji: lm.emoji, pos: lm.pos, rarity: lm.rarity };
+      closeSheet(); updateRadar(); map.easeTo({ center: ll(lm.pos), duration: 700 });
+      toast('🎯 Objetivo fijado: sigue la flecha del radar', 'gold', 3500);
+    }));
+    if ($('#hoy-temp')) $('#hoy-temp').addEventListener('click', panelTemporada);
     if ($('#ir-tesoro')) $('#ir-tesoro').addEventListener('click', () => {
       const q = tesorosHoy().items.filter((x) => x && !x.ok && PM.puntoOk(x.pos)).sort((a, b) => PM.geo.dist(pos, a.pos) - PM.geo.dist(pos, b.pos))[0];
       if (!q) return;
@@ -4265,6 +4324,14 @@
     if ($('#open-chest')) $('#open-chest').addEventListener('click', () => {
       if (G.openChest()) { updateHUD(); updateNavBadges(); panelMissions(); }
     });
+  }
+  // la temporada en su propia página (se abre desde «Hoy»): la pista de escalones, el próximo premio y cómo se sube
+  function panelTemporada() {
+    if (!PM.temporada) return;
+    const E = PM.temporada.estado(S());
+    openSheet('🎟️ ' + PM.t('Temporada de {m}', { m: PM.t(E.mes) }), `<button class="sheet-back" id="temp-atras">‹ Hoy</button>${temporadaHTML()}
+      <p class="muted">${PM.t('Cada temporada dura un mes: 30 escalones que se suben con los puntos que ganas ese mes. Por el camino hay escudos de racha, un color de pintura, un icono para el mapa y la insignia de campeón. Los colores, los iconos y las insignias se quedan para siempre.')}</p>`, 'nav-missions');
+    $('#temp-atras').addEventListener('click', panelMissions);
   }
 
   // Tocar el nivel: por qué tienes ese nivel, cuánto falta, de dónde vienen tus puntos y la escalera de rangos
@@ -4398,7 +4465,7 @@
         const locked = lp.level < p.lvl;
         return `<button class="ptr-btn ${curPtr === p.ic ? 'sel' : ''}" ${locked ? 'disabled' : ''} data-p="${p.ic}" title="${p.name}" aria-label="${p.name}${locked ? ' (nivel ' + p.lvl + ')' : ''}">${locked ? '🔒' + p.lvl : p.ic}</button>`;
       }).join('') + (s.punterosTemporada || []).map((p) => `<button class="ptr-btn temp ${curPtr === p ? 'sel' : ''}" data-p="${esc(p)}" title="${esc(PM.t('Icono de temporada'))}">${esc(p)}</button>`).join('') + '</div>', 'se desbloquean subiendo de nivel');
-      html += temporadaHTML();
+      // (la temporada ya no se repite aquí: está en Hoy → Temporada —2-dic-2026—)
       if ((s.insignias || []).length) html += card('🏅 ' + PM.t('Insignias'), `<div class="insignias">${s.insignias.map((x) => `<span class="insignia">${esc(x.ic)} ${esc(PM.t(x.txt))}</span>`).join('')}</div>`, '');
     }
     if (profTab === 'cit') {
@@ -4689,7 +4756,6 @@
       <div class="hm-me">${FUN ? FUN.avatarHTML('hm-av') : ''}<div class="hm-who"><b>${esc(PM.player.name)}</b><span class="hm-lvl">${lp.tier ? lp.tier.icon + ' ' : '⭐ '}Nivel ${lp.label}${st.shields ? `<span class="hm-shields">🛡️ ${st.shields}</span>` : ''}</span>
         <div class="pf-xp"><i style="width:${(lp.pct * 100).toFixed(1)}%"></i></div></div></div>
       <div class="hm-stats"><div><b>🔥 ${streak}</b><small>racha</small></div><div><b>${PM.fmtDist(st.paintedM || 0)}</b><small>pintados</small></div><div><b>${nL}</b><small>${nL === 1 ? 'lugar' : 'lugares'}</small></div><div><b>${nB}</b><small>${nB === 1 ? 'barrio' : 'barrios'}</small></div></div>
-      ${weekStripHTML()}
       <div class="hm-nudge">${nudge}</div>
       <button class="btn primary hm-go" id="hm-go">${s.session ? '▶ Seguir con tu paseo' : '▶ Empezar a pintar'}</button>
       ${s.session ? '' : '<button class="hm-sec" id="hm-map">🗺️ Solo ver el mapa</button>'}</div>`;
