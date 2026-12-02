@@ -931,3 +931,24 @@ body:has(#gps.show):has(#btn-medalla.show) #badges { right: 12px; max-width: non
 #badges #radar.hunt { background: linear-gradient(90deg, rgba(146, 84, 0, .96), rgba(15, 23, 42, .92)); border-color: var(--gold); color: #fff; }
 #badges #radar.hunt.hot { background: linear-gradient(90deg, rgba(21, 128, 61, .96), rgba(15, 23, 42, .92)); border-color: #4ade80; }
 #badges #radar .rad-x { color: rgba(255,255,255,.8); font-size: 15px; padding: 0 2px 0 6px; }
+
+/* ===== Una sola voz para los avisos (mejora de interfaz 7, 2-dic-2026): varios juntos en uno, y lo que llegó andando, en el resumen ===== */
+.toast.varios .t-lista { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; font-size: 12.5px; font-weight: 500; text-align: left; }
+.toast.varios .t-lista span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+details.sum-avisos { margin: 10px 0 4px; padding: 9px 12px; border-radius: 12px; background: var(--card); }
+details.sum-avisos summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+details.sum-avisos summary::-webkit-details-marker { display: none; }
+details.sum-avisos summary em { font-style: normal; font-size: 12px; font-weight: 800; color: #fff; background: var(--accent); border-radius: 99px; padding: 1px 8px; }
+details.sum-avisos summary::after { content: '›'; margin-left: auto; font-size: 18px; color: var(--muted); transition: transform .2s; }
+details.sum-avisos[open] summary::after { transform: rotate(90deg); }
+details.sum-avisos ul { margin: 8px 0 2px; padding-left: 18px; font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+
+/* Botón de la foto del perfil (2-dic-2026): un icono de línea a juego con la barra de abajo, en un círculo claro, en vez del emoji
+   de cámara antigua sobre azul; y «Quitar foto» como un texto discreto, sin subrayado */
+.pf-head .av-edit { right: -2px; top: auto; bottom: 0; width: 30px; height: 30px; display: grid; place-items: center; padding: 0;
+  background: var(--sheet, #fff); color: var(--text); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(15, 23, 42, .18); }
+.pf-head .av-wrap:has(.av-del) .av-edit { bottom: 26px; }
+.pf-head .av-edit svg { width: 17px; height: 17px; display: block; }
+.pf-head .av-edit:active { transform: scale(.92); }
+.pf-head .av-del { text-decoration: none; font-size: 12px; font-weight: 600; color: var(--muted); padding: 3px 8px; border-radius: 99px; }
+.pf-head .av-del:active { background: var(--card); }

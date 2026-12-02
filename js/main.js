@@ -2323,6 +2323,7 @@
     nuevoTramo();
     // (xp0 y bPint: el «antes» del resumen —nivel al empezar y metros pintados en cada barrio—, revisión de interfaz, mejora 10)
     session = { start: Date.now(), resumedAt: Date.now(), elapsed: 0, paused: false, st: newSessionStats(), track: [], xp0: S().xp || 0, bPint: {} };
+    avisosPaseo = [];   // (lo menor que llegue andando, para el resumen)
     lastP = null; walkAnchor = null; cortarUnion();
     // (el diario GPS se vacía solo si el paseo anterior ya está revisado: si empiezas otro justo al terminar, antes se borraba lo
     // que la revisión aún no había leído y el paseo quedaba «revisado» sin datos —auditoría v0.9.29, FOR-03—. Sin vaciar no se
@@ -2895,6 +2896,7 @@
     // (empezar y terminar sin moverse: antes salía «¡Paseo completado!» a pantalla completa, con confeti, para 0 m)
     if ((st.walked || 0) < 20 && !(st.painted > 0) && !st.captures) { toast('🏁 Paseo terminado: no te has movido, así que no se guarda', 'info', 3500); return; }
     const fin = Date.now() + 60000;
+    const avisos = avisosPaseo.splice(0);   // (lo que llegó mientras andabas y no interrumpió)
     const caps = Object.entries(S().landmarks || {}).filter(([, r]) => r && r.t >= s.start && r.t <= fin);
     const lp = G.levelProgress();
     const B = curBarrio && W.barrios[curBarrio], bPct = B && B.total && W.barrioComplete(curBarrio) ? G.barrioProgress(curBarrio) * 100 : null;
@@ -2926,6 +2928,7 @@
         <div class="bar"><i class="sube" data-a="${Math.min(100, lp.pct * 100).toFixed(1)}" style="width:${pctNivel0.toFixed(1)}%"></i></div>
         ${bPct != null ? `<div class="mt" style="margin-top:8px"><span>📍 ${esc(B.name || 'Tu barrio')}</span><span>${PM.dec(bPct, 1)} %${bPct - bPct0 >= 0.05 ? ` <em class="sum-mas">+${PM.dec(bPct - bPct0, 1)}</em>` : ''}</span></div><div class="bar"><i class="sube" data-a="${Math.min(100, bPct).toFixed(1)}" style="width:${Math.min(100, bPct0).toFixed(1)}%"></i></div>` : ''}
       </div>
+      ${avisos.length ? `<details class="sum-avisos"><summary>🔔 ${PM.t('Mientras paseabas')} <em>${avisos.length}</em></summary><ul>${avisos.map((h) => `<li>${h}</li>`).join('')}</ul></details>` : ''}
       ${informeGPS(st)}
       ${(st.sinCalle || 0) >= 50 ? `<p class="muted">🗺️ ${PM.t('{d} por donde el mapa no tiene calle ni camino: ahí no se pinta.', { d: PM.fmtDist(st.sinCalle) })}</p>` : ''}
       ${st.repaso ? `<p class="muted">🧩 Repaso: he pintado ${PM.fmtDist(st.repaso)} que se habían quedado sin pintar en tu recorrido.</p>` : ''}
@@ -3268,21 +3271,49 @@
   // ---------------- Notificaciones y efectos ----------------
   // Un aviso a la vez (v0.9): antes se apilaban hasta tres y tapaban medio mapa. Los demás esperan su turno (como mucho 3 en
   // cola: sobra el más antiguo que no sea importante) y, si hay cola, el que se ve dura menos
-  const colaToasts = [];
+  // UNA SOLA VOZ para los avisos (mejora de interfaz 7, 2-dic-2026):
+  //  · una cola con prioridades: problemas (4) > tesoros (3) > logros, colecciones y estado del paseo (2) > lo demás (1) > combos (0).
+  //    Las celebraciones grandes (capturas, conquistas) ya van aparte y por delante: mientras se ven, la cola espera
+  //  · nunca dos a la vez; los de prioridad 2 que se juntan en la cola salen en uno solo («✨ 3 novedades»)
+  //  · andando con la pantalla encendida, lo menor (prioridad 0 y 1) no interrumpe: lo de prioridad 1 se guarda para el resumen del
+  //    paseo («Mientras paseabas») y los combos ya se ven en su marcador. Lo que responde a un toque tuyo sale siempre
+  const colaToasts = [];   // { el, ms, prio, items }
   let toastVivo = null;
+  var avisosPaseo = [], ultimoToque = 0;
+  document.addEventListener('pointerdown', () => { ultimoToque = Date.now(); }, true);
+  const prioAviso = (kind, html) => (kind === 'warn' || kind === 'bad' ? 4 : /^🎁/.test(html) ? 3 : kind === 'gold' || /^(⏳|📡|🔎|🧩|🛡️)/.test(html) ? 2 : kind === 'combo' ? 0 : 1);
   function toast(html, kind = 'ok', ms = 2600) {
     const el = document.createElement('div');
     el.className = 'toast ' + kind;
     el.innerHTML = html;
-    colaToasts.push([el, ms]);
-    if (colaToasts.length > 3) { const i = colaToasts.findIndex(([e]) => !/\b(warn|gold)\b/.test(e.className)); colaToasts.splice(i >= 0 ? i : 0, 1); }
+    const prio = prioAviso(kind, String(html));
+    if (session && !session.paused && prio <= 1 && !document.hidden && Date.now() - ultimoToque > 2500) {
+      if (prio === 1) { avisosPaseo.push(String(html)); if (avisosPaseo.length > 30) avisosPaseo.shift(); }
+      return el;
+    }
+    // (logros, colecciones, marcos… que coinciden en la cola: uno solo con la lista)
+    const junto = prio === 2 && colaToasts.find((x) => x.prio === 2);
+    if (junto) {
+      junto.items.push(String(html));
+      junto.el.className = 'toast gold varios';
+      junto.el.innerHTML = `✨ <b>${PM.t('{n} novedades', { n: junto.items.length })}</b><span class="t-lista">${junto.items.map((h) => `<span>${h}</span>`).join('')}</span>`;
+      junto.ms = Math.min(8000, 2600 + junto.items.length * 1300);
+      return junto.el;
+    }
+    const item = { el, ms, prio, items: [String(html)] };
+    let i = colaToasts.length; while (i > 0 && colaToasts[i - 1].prio < prio) i--;
+    colaToasts.splice(i, 0, item);
+    if (colaToasts.length > 3) colaToasts.pop();   // (sobra el de menos prioridad)
     if (!toastVivo) siguienteToast();
     return el;
   }
   function siguienteToast() {
+    // (mientras se ve una celebración, una carta o el sobre, la cola espera: nunca dos cosas a la vez)
+    const ocupado = $('#celebrate').classList.contains('show') || document.getElementById('sobre') || ($('#tcg-view') && $('#tcg-view').classList.contains('show'));
+    if (ocupado && colaToasts.length) { toastVivo = 'espera'; setTimeout(siguienteToast, 700); return; }
     const nx = colaToasts.shift();
     if (!nx) { toastVivo = null; return; }
-    const [el, ms] = nx, t = colaToasts.length ? Math.min(ms, 1800) : ms;
+    const { el, ms } = nx, t = colaToasts.length ? Math.min(ms, 1800) : ms;
     toastVivo = el; $('#toasts').appendChild(el);
     setTimeout(() => el.classList.add('out'), t);
     setTimeout(() => { el.remove(); siguienteToast(); }, t + 400);
@@ -4438,7 +4469,7 @@
     const RC = { comun: '#9aa4b2', raro: '#3fa9ff', epico: '#b65cff', legendario: '#ffb700' };
     // cabecera
     let html = `<div class="pf-head">
-      <div class="av-wrap">${FUN ? FUN.avatarHTML('avatar') : `<div class="avatar" style="background:${s.color}">🖌️</div>`}<button id="av-edit" class="av-edit" aria-label="Cambiar foto de perfil">📷</button></div>
+      <div class="av-wrap">${FUN ? FUN.avatarHTML('avatar') : `<div class="avatar" style="background:${s.color}">🖌️</div>`}<button id="av-edit" class="av-edit" aria-label="Cambiar foto de perfil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.6A2.4 2.4 0 0 1 6.4 6.2h1.7l1.2-1.7a1.5 1.5 0 0 1 1.2-.6h3a1.5 1.5 0 0 1 1.2.6l1.2 1.7h1.7A2.4 2.4 0 0 1 20 8.6v7.8a2.4 2.4 0 0 1-2.4 2.4H6.4A2.4 2.4 0 0 1 4 16.4z"/><circle cx="12" cy="12.4" r="3.3"/></svg></button></div>
       <div class="pf-who"><h2>${PM.player ? esc(PM.player.name) : 'Pintor'}</h2>
         <button class="pf-lvl" id="pf-lvl">${lp.tier ? lp.tier.icon + ' ' : '⭐ '}Nivel ${lp.label} ›</button>
         <div class="pf-xp"><i style="width:${(lp.pct * 100).toFixed(1)}%"></i></div>

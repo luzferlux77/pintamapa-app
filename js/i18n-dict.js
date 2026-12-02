@@ -127,6 +127,8 @@
     'Imprescindible · {r} · quédate cerca': ['Imprescindible · {r} · queda’t a prop', 'Must-see · {r} · stay close', 'Incontournable · {r} · reste près'],
     '{n} lugares a la vez': ['{n} llocs alhora', '{n} places at once', '{n} lieux à la fois'],
     '¡Ya!': ['Ja!', 'Got it!', 'Ça y est !'],
+    '{n} novedades': ['{n} novetats', '{n} new things', '{n} nouveautés'],
+    'Mientras paseabas': ['Mentre passejaves', 'While you were walking', 'Pendant ta balade'],
     'Tú': ['Tu', 'You', 'Toi'],
     'Tu estilo': ['El teu estil', 'Your style', 'Ton style'],
     '+{n} por desbloquear': ['+{n} per desbloquejar', '+{n} to unlock', '+{n} à débloquer'],
