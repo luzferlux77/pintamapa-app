@@ -1072,6 +1072,51 @@ PM.world = (function () {
     if (!mayores.length) return nodos;
     return nodos.filter((n) => n.lvl !== 3 || !mayores.some((q) => PM.geo.dist(n.pos, q.pos) < 350));
   }
+  // nombre de barrio comparable: sin mayúsculas, acentos, artículo delante ni guiones/espacios («la Gavarra» = «Gavarra»)
+  const nomBarrio = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^(l['’]|el |la |els |les |los |las )/, '').replace(/[^a-z0-9]+/g, '');
+  // el contorno oficial (nivel 10) con ese nombre, a menos de 3 km de p (para no mezclar barrios homónimos de otras ciudades)
+  function contornoDeNombre(name, p, cache) {
+    const k = 'nm:' + nomBarrio(name);
+    let L = cache && cache.get(k);
+    if (!L) { L = Object.values(barrioRels).filter((r) => r.lvl === 10 && r.segs && r.bounds && nomBarrio(r.name) === k.slice(3)); if (cache) cache.set(k, L); }
+    let mejor = null, md = 3000;
+    for (const r of L) { const d = PM.geo.dist(p, [(r.bounds[0] + r.bounds[2]) / 2, (r.bounds[1] + r.bounds[3]) / 2]); if (d < md) { md = d; mejor = r; } }
+    return mejor;
+  }
+  // Barrios conquistados dos veces con distinto identificador (el de antes, por punto de barrio, y el del contorno oficial): uno
+  // solo. Se queda el vigente (el que está en el mapa o el del contorno), con la fecha de la PRIMERA conquista, el mejor rango y su
+  // cromo. Antes salían dos cromos de «la Gavarra» y contaba como dos barrios (2-dic-2026)
+  function fusionarBarriosRepetidos(s) {
+    const cards = s.barrioCards || {}, conq = s.conqueredB || {};
+    const grupos = {};
+    for (const id of new Set([...Object.keys(conq), ...Object.keys(cards)])) {
+      const c = cards[id], name = (c && c.name) || (s.barrioNames || {})[id];
+      if (!name) continue;
+      const k = nomBarrio(name) + '|' + ((c && c.city) || '');
+      (grupos[k] = grupos[k] || []).push(id);
+    }
+    let n = 0;
+    for (const ids of Object.values(grupos)) {
+      if (ids.length < 2) continue;
+      const peso = (id) => (barrios[id] ? 4 : 0) + (id[0] === 'r' ? 2 : 0) + ((cards[id] || {}).t || conq[id] || 0) / 1e14;
+      const keep = ids.slice().sort((a, b) => peso(b) - peso(a))[0];
+      const min = (obj) => { const v = ids.map((id) => obj && obj[id]).filter((x) => typeof x === 'number'); return v.length ? Math.min(...v) : undefined; };
+      const t0 = min(conq), p0 = min(s.perfectB);
+      const rk = ids.map((id) => (s.barrioRank || {})[id]).filter((x) => x != null);
+      const carta = cards[keep] || ids.map((id) => cards[id]).find(Boolean);
+      const tCarta = Math.min(...ids.map((id) => (cards[id] || {}).t).filter((x) => typeof x === 'number'));
+      for (const id of ids) if (id !== keep) {
+        for (const k of ['conqueredB', 'perfectB', 'barrioRank', 'barrioCards', 'barrioNames']) if (s[k]) delete s[k][id];
+        n++;
+      }
+      if (t0 != null) conq[keep] = t0;
+      if (p0 != null) (s.perfectB = s.perfectB || {})[keep] = p0;
+      if (rk.length) (s.barrioRank = s.barrioRank || {})[keep] = Math.max(...rk);
+      if (carta) { cards[keep] = carta; if (Number.isFinite(tCarta)) carta.t = tCarta; }
+      if (carta && carta.name) (s.barrioNames = s.barrioNames || {})[keep] = (s.barrioNames || {})[keep] || carta.name;
+    }
+    return n;
+  }
   function barrioOf(p, cacheNodos) {
     let poly10 = null, poly10A = Infinity, poly9 = null, poly9A = Infinity;
     for (const r of Object.values(barrioRels)) {
@@ -1108,7 +1153,11 @@ PM.world = (function () {
     }
     if (!best && bestSub) best = bestSub;
     const k = tileKeyOf(p[0], p[1]);
-    if (best) return { id: 'n' + best.id, name: best.name, kind: 'node', node: best, fiable: zonaBarrioFiable(p) };
+    if (best) {
+      const mismo = contornoDeNombre(best.name, p, cacheNodos);
+      if (mismo) return { id: 'r' + mismo.id, name: mismo.name, kind: 'poly', rel: mismo, fiable: true };
+      return { id: 'n' + best.id, name: best.name, kind: 'node', node: best, fiable: zonaBarrioFiable(p) };
+    }
     if (poly9) return { id: 'r' + poly9.id, name: poly9.name, kind: 'poly', rel: poly9, fiable: true };
     return { id: 't' + k, name: (tiles[k] && tiles[k].name) || 'Zona ' + k.replace('_', '·'), kind: 'tile', tile: k, fiable: false };
   }
@@ -2210,6 +2259,8 @@ PM.world = (function () {
         const c = shapeCity(centroZona(tk));
         if (c && c !== v.city && baseDe(c) === baseDe(v.city)) { v.city = c; if (tiles[tk]) tiles[tk].city = c; n++; }
       }
+      // (al final, con las ciudades de los cromos ya corregidas: un mismo barrio conquistado con dos identificadores queda en uno)
+      n += fusionarBarriosRepetidos(s);
       return n;
     },
     // Al arrancar (una vez): las ciudades guardadas de antes quedan ligadas a su Q, y lo que se guardó con su nombre pero cae
