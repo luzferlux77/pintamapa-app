@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.63 · 2 de diciembre de 2026
+- Diseño más uniforme (una sola escala de letra, radios y animaciones) y pulido final: el paseo se termina manteniendo ⏹, el inicio sin idiomas repetidos, «Tu próxima carta» en el álbum y «Mi progreso» con tema oscuro
+
 ## v0.9.62 · 2 de diciembre de 2026
 - Álbum más vivo: las cartas que tienes con el color de su tipo, los huecos en gris liso, la fila de filtros que se desliza y letra más legible
 

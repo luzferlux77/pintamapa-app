@@ -1,10 +1,10 @@
 {
-  "version": "0.9.62",
-  "notes": "Álbum más vivo: las cartas que tienes con el color de su tipo, los huecos en gris liso, la fila de filtros que se desliza y letra más legible",
+  "version": "0.9.63",
+  "notes": "Diseño más uniforme (una sola escala de letra, radios y animaciones) y pulido final: el paseo se termina manteniendo ⏹, el inicio sin idiomas repetidos, «Tu próxima carta» en el álbum y «Mi progreso» con tema oscuro",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.62/pintamapa-web-0.9.62.zip",
-  "checksum": "6535afbada0ec0a26d8b1102880e831c57bea55cafeee537344446b4d7e253fe",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.62/PintaMapa-v0.9.62.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.63/pintamapa-web-0.9.63.zip",
+  "checksum": "4fb0b04e46a72a05369f85e0efeaaf1e21ac63c306c366d98977f57e96a46e06",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.63/PintaMapa-v0.9.63.apk"
 }
