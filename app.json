@@ -1,10 +1,10 @@
 {
-  "version": "0.9.59",
-  "notes": "Controles al alcance del pulgar: los botones redondos del mapa, en columna abajo a la derecha; arriba solo la información, y el radar más grande y oscuro para leerlo al sol",
+  "version": "0.9.60",
+  "notes": "Una sola voz para los avisos: salen de uno en uno y por importancia, los logros que coinciden se juntan, y andando lo menor no interrumpe (te espera en el resumen, en «Mientras paseabas»). Además, el botón de la foto del perfil, rediseñado",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.59/pintamapa-web-0.9.59.zip",
-  "checksum": "29038c8343f3bc0b068b758b874d117397e57fc40d85889adf2081003780b4ec",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.59/PintaMapa-v0.9.59.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.60/pintamapa-web-0.9.60.zip",
+  "checksum": "5f44df49440b755d8eb2cbb238d626e1890ef3c9669fbf2512d4641775fde65c",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.60/PintaMapa-v0.9.60.apk"
 }

@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.60 · 2 de diciembre de 2026
+- Una sola voz para los avisos: salen de uno en uno y por importancia, los logros que coinciden se juntan, y andando lo menor no interrumpe (te espera en el resumen, en «Mientras paseabas»). Además, el botón de la foto del perfil, rediseñado
+
 ## v0.9.59 · 2 de diciembre de 2026
 - Controles al alcance del pulgar: los botones redondos del mapa, en columna abajo a la derecha; arriba solo la información, y el radar más grande y oscuro para leerlo al sol
 
