@@ -1,10 +1,10 @@
 {
-  "version": "0.9.58",
-  "notes": "Perfil ordenado: Tú, Tu estilo, Ciudades y Ajustes. Tus colores e iconos, en su propia pestaña con una vista previa de cómo te ves en el mapa y lo bloqueado plegado",
+  "version": "0.9.59",
+  "notes": "Controles al alcance del pulgar: los botones redondos del mapa, en columna abajo a la derecha; arriba solo la información, y el radar más grande y oscuro para leerlo al sol",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.58/pintamapa-web-0.9.58.zip",
-  "checksum": "7636be8f51cb1ab40c401aafb55cd9bd310c48456afc89729c7cd8ddb94f8fb2",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.58/PintaMapa-v0.9.58.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.59/pintamapa-web-0.9.59.zip",
+  "checksum": "29038c8343f3bc0b068b758b874d117397e57fc40d85889adf2081003780b4ec",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.59/PintaMapa-v0.9.59.apk"
 }

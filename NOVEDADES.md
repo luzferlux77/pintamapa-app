@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.59 · 2 de diciembre de 2026
+- Controles al alcance del pulgar: los botones redondos del mapa, en columna abajo a la derecha; arriba solo la información, y el radar más grande y oscuro para leerlo al sol
+
 ## v0.9.58 · 2 de diciembre de 2026
 - Perfil ordenado: Tú, Tu estilo, Ciudades y Ajustes. Tus colores e iconos, en su propia pestaña con una vista previa de cómo te ves en el mapa y lo bloqueado plegado
 
