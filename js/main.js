@@ -2379,9 +2379,9 @@
   // (si ⏸ o ⏹ tienen que esperar al diario —hasta 2 min con el móvil ocupado—, se dice; antes ⏹ no hacía nada visible y se volvía
   // a tocar —auditoría v0.9.29, UX-01—)
   function avisoEsperaDiario() { if (recuperando || recPromesa) toast('⏳ ' + PM.t('Recuperando las posiciones del bolsillo…'), 'info', 4000); }
-  function terminarConDiario() {
+  function terminarConDiario(ya) {
     if (terminando || !session) return;
-    if (!confirm('¿Finalizar el paseo? Se apagará el GPS.')) return;
+    if (ya !== true && !confirm(PM.t('¿Finalizar el paseo? Se apagará el GPS.'))) return;
     terminando = true;
     const b = $('#s-end'); if (b) b.disabled = true;
     avisoEsperaDiario();
@@ -2832,10 +2832,20 @@
     el.className = session.paused ? 'paused' : 'active';
     el.innerHTML = `<div class="sinfo"><b id="s-time"></b><small id="s-stats"></small></div>
       ${session.paused ? '<button class="btn sbtn go" id="s-resume" title="Reanudar">▶</button>' : '<button class="btn sbtn" id="s-pause" title="Pausar">⏸</button>'}
-      <button class="btn sbtn stop" id="s-end" title="Finalizar">⏹</button>`;
+      <button class="btn sbtn stop" id="s-end" title="Mantén pulsado para terminar" aria-label="Mantén pulsado para terminar el paseo"><svg class="s-anillo" viewBox="0 0 57 57" aria-hidden="true"><rect x="1.75" y="1.75" width="53.5" height="53.5" rx="15" pathLength="100"/></svg><span>⏹</span></button>`;
     if (session.paused) $('#s-resume').addEventListener('click', resumeSession);
     else $('#s-pause').addEventListener('click', pausarConDiario);
-    $('#s-end').addEventListener('click', terminarConDiario);
+    // (pulido, mejora de interfaz 10: se termina MANTENIENDO ⏹ 0,8 s —el anillo se llena—; un toque suelto solo lo explica. Con
+    // teclado, Intro pregunta como antes)
+    const bEnd = $('#s-end'); let tEnd = null;
+    const soltarEnd = (aviso) => { if (!tEnd) return; clearTimeout(tEnd); tEnd = null; bEnd.classList.remove('cargando'); if (aviso) toast('⏹ ' + PM.t('Mantén pulsado para terminar el paseo'), 'info', 2200); };
+    bEnd.addEventListener('pointerdown', (e) => { e.preventDefault(); bEnd.classList.add('cargando'); PM.vibrate && PM.vibrate(15);
+      tEnd = setTimeout(() => { tEnd = null; bEnd.classList.remove('cargando'); PM.vibrate && PM.vibrate([30, 40, 60]); terminarConDiario(true); }, 800); });
+    bEnd.addEventListener('pointerup', () => soltarEnd(true));
+    bEnd.addEventListener('pointerleave', () => soltarEnd(false));
+    bEnd.addEventListener('pointercancel', () => soltarEnd(false));
+    bEnd.addEventListener('contextmenu', (e) => e.preventDefault());
+    bEnd.addEventListener('click', (e) => { if (e.detail === 0) terminarConDiario(); });
     updateSessionInfo();
   }
   function updateSessionInfo() {
@@ -4940,10 +4950,13 @@
     el.addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (!b) return; PM.i18n.set(b.dataset.l); el.remove(); });
     document.body.appendChild(el);
   }
-  $('#intro-ver').textContent = 'datos © OpenStreetMap · mapa OpenFreeMap © OpenMapTiles';   // (la versión ya va en la etiqueta de arriba)
+  $('#intro-ver').textContent = 'datos © OpenStreetMap · mapa OpenFreeMap © OpenMapTiles';
   // versión bien visible (inicio y esquina del juego) para saber qué versión tienes instalada
   $('#intro-badge').innerHTML = `Versión <b>${PM.VERSION.app}</b> · ${new Date(PM.VERSION.date).toLocaleDateString(PM.LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })}` +
     (PM.isNative ? '' : ' · <i>web</i>');
+  // (pulido, mejora de interfaz 10: con el idioma ya elegido, las cuatro píldoras no se repiten en el inicio —se cambia en Perfil → Ajustes—
+  // y la versión baja al pie, discreta, en vez de estar en lugar destacado)
+  if (PM.i18n.chosen()) { $('#lang-pick').style.display = 'none'; $('#intro-ver').before($('#intro-badge')); $('#intro-badge').classList.add('al-pie'); }
   document.documentElement.style.setProperty('--paint', paintColor());
   $('#start').textContent = 'Crear y jugar';
   // recién elegido el nombre: se entra directamente sin volver a pulsar

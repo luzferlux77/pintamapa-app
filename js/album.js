@@ -418,15 +418,16 @@ PM.album = (function () {
           accBtn.dataset.est = allOpen ? 'abierto' : 'cerrado';
           accBtn.textContent = allOpen ? PM.t('Plegar todo') : PM.t('Desplegar todo');
         }
-        out.innerHTML = hay ? html : `<p class="ab-vacio">${st.q ? PM.t('Ningún lugar del álbum se llama así.') : st.modo === 'faltan' ? PM.t('¡No te falta ninguno! 🏅') : st.modo === 'tengo' ? PM.t('Aún no tienes cartas de aquí: pasea cerca de sus lugares.') : PM.t('Nada con este filtro.')}</p>`;
+        out.innerHTML = hay ? html : `<p class="ab-vacio">${st.q ? PM.t('Ningún lugar del álbum se llama así.') : st.modo === 'faltan' ? PM.t('¡No te falta ninguno! 🏅') : st.modo === 'tengo' ? PM.t('Aún no tienes cartas de aquí: pasea cerca de sus lugares.') : PM.t('Nada con este filtro.')}</p>` +
+          (!hay && !st.q && st.modo === 'tengo' && posFn && posFn() ? `<p class="ab-prox">${PM.t('Tu próxima carta')}</p>` + cerca(1) : '');
         enchufar(out);
       }
-      function cerca() {
+      function cerca(lim = 40) {
         const p = posFn && posFn();
         if (!p) return `<p class="ab-vacio">${PM.t('Para ver lo que tienes cerca, activa el GPS.')}</p>`;
         const dist = (q) => (PM.geo && PM.geo.dist ? PM.geo.dist(p, q) : Math.sqrt(((p[0] - q[0]) * 111000) ** 2 + ((p[1] - q[1]) * 111000 * Math.cos(p[0] * Math.PI / 180)) ** 2));
         const L = E.principal.filter((e) => !e.id && e.pos && (!st.rar || e.rarity === st.rar) && (!st.q || norm(e.name).includes(st.q)))
-          .map((e) => [e, dist(e.pos)]).sort((x, y) => x[1] - y[1]).slice(0, 40);
+          .map((e) => [e, dist(e.pos)]).sort((x, y) => x[1] - y[1]).slice(0, lim);
         if (!L.length) return `<p class="ab-vacio">${PM.t('Nada con este filtro.')}</p>`;
         return `<div class="ab-cerca">${L.map(([e, m]) => {
           const R = PM.lugares.RARITY[e.rarity] || {}, k = todos.push(e) - 1, b = A.b && e.bi != null ? A.b[e.bi] : '';
@@ -556,6 +557,7 @@ PM.album = (function () {
     .ab-fbtn.activo .ab-fdot { display: inline-block; }
     .ab-chips { display: flex; gap: 8px; margin: 10px var(--ab-lado, -16px) 0; padding: 0 var(--ab-lado-p, 16px) 2px; overflow-x: auto; scrollbar-width: none; }
     .ab-chips[hidden] { display: none; }
+    .ab-prox { margin: 14px 2px 8px; font-size: 12px; font-weight: 800; color: var(--muted); }
     .ab-chips::-webkit-scrollbar { display: none; }
     .ab-chips { padding-right: 34px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); }
     .ab-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
