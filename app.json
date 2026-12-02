@@ -1,10 +1,10 @@
 {
-  "version": "0.9.57",
-  "notes": "La pestaña Misiones pasa a ser «Hoy»: las tres misiones con su botón Ir, el cofre con sus marcas, los tesoros y la temporada en una línea con su página. Cabecera nueva: nivel con anillo, la ciudad en corto con su %, medallas bajo la barra del barrio en los primeros paseos y el % del barrio sin conquistar en tu color",
+  "version": "0.9.58",
+  "notes": "Perfil ordenado: Tú, Tu estilo, Ciudades y Ajustes. Tus colores e iconos, en su propia pestaña con una vista previa de cómo te ves en el mapa y lo bloqueado plegado",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.57/pintamapa-web-0.9.57.zip",
-  "checksum": "333d7c4108c80a424f3ff215f8be4e8f41f4da4da85e6aa6c50d6dd15a1c0e7e",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.57/PintaMapa-v0.9.57.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.58/pintamapa-web-0.9.58.zip",
+  "checksum": "7636be8f51cb1ab40c401aafb55cd9bd310c48456afc89729c7cd8ddb94f8fb2",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.58/PintaMapa-v0.9.58.apk"
 }

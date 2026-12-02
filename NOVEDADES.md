@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.58 · 2 de diciembre de 2026
+- Perfil ordenado: Tú, Tu estilo, Ciudades y Ajustes. Tus colores e iconos, en su propia pestaña con una vista previa de cómo te ves en el mapa y lo bloqueado plegado
+
 ## v0.9.57 · 2 de diciembre de 2026
 - La pestaña Misiones pasa a ser «Hoy»: las tres misiones con su botón Ir, el cofre con sus marcas, los tesoros y la temporada en una línea con su página. Cabecera nueva: nivel con anillo, la ciudad en corto con su %, medallas bajo la barra del barrio en los primeros paseos y el % del barrio sin conquistar en tu color
 
