@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.62 · 2 de diciembre de 2026
+- Álbum más vivo: las cartas que tienes con el color de su tipo, los huecos en gris liso, la fila de filtros que se desliza y letra más legible
+
 ## v0.9.61 · 2 de diciembre de 2026
 - Arreglado: barrios repetidos en el álbum. Un barrio conquistado dos veces con distinto identificador queda en un solo cromo (con la fecha de la primera conquista), y las calles sueltas de un barrio ya no forman otro con el mismo nombre
 

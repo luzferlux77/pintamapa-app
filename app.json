@@ -1,10 +1,10 @@
 {
-  "version": "0.9.61",
-  "notes": "Arreglado: barrios repetidos en el álbum. Un barrio conquistado dos veces con distinto identificador queda en un solo cromo (con la fecha de la primera conquista), y las calles sueltas de un barrio ya no forman otro con el mismo nombre",
+  "version": "0.9.62",
+  "notes": "Álbum más vivo: las cartas que tienes con el color de su tipo, los huecos en gris liso, la fila de filtros que se desliza y letra más legible",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.61/pintamapa-web-0.9.61.zip",
-  "checksum": "2e15ca415492b03484a1ffa7ea8548ebd97979983f041206cf97c11c44a65be3",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.61/PintaMapa-v0.9.61.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.62/pintamapa-web-0.9.62.zip",
+  "checksum": "6535afbada0ec0a26d8b1102880e831c57bea55cafeee537344446b4d7e253fe",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.62/PintaMapa-v0.9.62.apk"
 }
