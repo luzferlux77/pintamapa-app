@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.56 · 2 de diciembre de 2026
+- Rangos de nivel como estratos de oficio (Aprendiz, Oficial, Experto, Maestro, Gran maestro, Virtuoso), sellos de estrellas en las cartas y las colecciones, y la barra de abajo siempre a mano: se cambia de pestaña de un toque
+
 ## v0.9.55 · 1 de diciembre de 2026
 - Revisión de preproducción: si el pintado nuevo fallara por un dato raro del mapa, el paseo sigue pintando con el método anterior; arreglos de seguridad, nube y traducción
 

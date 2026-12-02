@@ -1,10 +1,10 @@
 {
-  "version": "0.9.55",
-  "notes": "Revisión de preproducción: si el pintado nuevo fallara por un dato raro del mapa, el paseo sigue pintando con el método anterior; arreglos de seguridad, nube y traducción",
+  "version": "0.9.56",
+  "notes": "Rangos de nivel como estratos de oficio (Aprendiz, Oficial, Experto, Maestro, Gran maestro, Virtuoso), sellos de estrellas en las cartas y las colecciones, y la barra de abajo siempre a mano: se cambia de pestaña de un toque",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.55/pintamapa-web-0.9.55.zip",
-  "checksum": "f377203710b612dfe7e9378d4cbf572472979930a87bc29fe4dffcb87d5f3ab7",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.55/PintaMapa-v0.9.55.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.56/pintamapa-web-0.9.56.zip",
+  "checksum": "bf2ce537653e22f71711986e01eaf7366635c480a01ee5ceb4267b1a2a7af755",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.56/PintaMapa-v0.9.56.apk"
 }
