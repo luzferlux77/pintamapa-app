@@ -909,3 +909,25 @@ details.est-lock summary::after { content: '›'; margin-left: auto; font-size: 
 details.est-lock[open] summary::after { transform: rotate(90deg); }
 details.est-lock > div { margin-top: 10px; }
 .est-nota { font-size: 12.5px; margin: 4px 2px 8px; }
+
+/* ===== Controles al alcance del pulgar (mejora de interfaz 6, 2-dic-2026) =====
+   Los botones redondos del mapa, en una columna abajo a la derecha, encima del botón de pintar: de abajo arriba, centrar (solo
+   cuando has movido el mapa), brújula, lugares, GPS y la medalla del barrio. Arriba queda solo la información (cabecera, radar y
+   avisos), y el radar ocupa todo el ancho, más grande y oscuro para leerlo al sol */
+body { --fab-sube: 0px; }
+body:has(#btn-center.show) { --fab-sube: 52px; }
+#btn-center, #btn-orient, #btn-places, #gps.show, #btn-medalla { top: auto; right: 12px; }
+#btn-center { bottom: calc(146px + var(--safe-bottom)); }
+#btn-orient { bottom: calc(146px + var(--safe-bottom) + var(--fab-sube)); }
+#btn-places { bottom: calc(198px + var(--safe-bottom) + var(--fab-sube)); }
+#gps.show { bottom: calc(250px + var(--safe-bottom) + var(--fab-sube)); }
+#btn-medalla { bottom: calc(250px + var(--safe-bottom) + var(--fab-sube)); }
+body:has(#gps.show) #btn-medalla { right: 12px; bottom: calc(302px + var(--safe-bottom) + var(--fab-sube)); }
+#badges { top: calc(110px + var(--safe-top)); right: 12px; max-width: none; }
+body:has(#gps.show):has(#btn-medalla.show) #badges { right: 12px; max-width: none; }
+#badges #radar { background: rgba(15, 23, 42, .9); color: #fff; border: 1px solid rgba(255,255,255,.14); font-size: 15px; font-weight: 700;
+  padding: 7px 14px; box-shadow: 0 4px 14px rgba(0,0,0,.28); }
+#badges #radar .rarrow { color: #fbbf24; }
+#badges #radar.hunt { background: linear-gradient(90deg, rgba(146, 84, 0, .96), rgba(15, 23, 42, .92)); border-color: var(--gold); color: #fff; }
+#badges #radar.hunt.hot { background: linear-gradient(90deg, rgba(21, 128, 61, .96), rgba(15, 23, 42, .92)); border-color: #4ade80; }
+#badges #radar .rad-x { color: rgba(255,255,255,.8); font-size: 15px; padding: 0 2px 0 6px; }
