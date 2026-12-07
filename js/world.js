@@ -2071,6 +2071,8 @@ PM.world = (function () {
   const MARGEN_TRAMO = 12;
   function piecesNear(p, radiusM) {
     const out = [];
+    // (una posición no finita hacía el bucle de casillas infinito y colgaba la app; un radio desmedido, millones de casillas)
+    if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1]) || !(radiusM >= 0) || radiusM > 20000) return out;
     const alcance = (radiusM || 0) + MARGEN_TRAMO;
     const dLat = alcance / 111320, dLon = alcance / (111320 * Math.max(0.01, Math.cos(p[0] * Math.PI / 180)));
     const i0 = Math.floor((p[0] - dLat) / CELL), i1 = Math.floor((p[0] + dLat) / CELL);
