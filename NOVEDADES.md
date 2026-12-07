@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.67 · 7 de diciembre de 2026
+- Perfil con tu mapa pintado de protagonista y la semana al día; vibraciones con reglas (ligera por calle, media por combo, fuerte por conquista) y ajuste para quitarlas
+
 ## v0.9.66 · 7 de diciembre de 2026
 - Tu color en toda la app, portada nueva, «Hoy» de un vistazo con anillos, álbum con huecos de cromo y cartas con lámina, y los lugares de todas las ciudades en su edificio real
 

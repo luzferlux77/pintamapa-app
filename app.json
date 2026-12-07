@@ -1,10 +1,10 @@
 {
-  "version": "0.9.66",
-  "notes": "Tu color en toda la app, portada nueva, «Hoy» de un vistazo con anillos, álbum con huecos de cromo y cartas con lámina, y los lugares de todas las ciudades en su edificio real",
+  "version": "0.9.67",
+  "notes": "Perfil con tu mapa pintado de protagonista y la semana al día; vibraciones con reglas (ligera por calle, media por combo, fuerte por conquista) y ajuste para quitarlas",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.66/pintamapa-web-0.9.66.zip",
-  "checksum": "27d0b6c1566cb051420c4771469613f770e43869785c7ca45eec6308d99f4f7f",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.66/PintaMapa-v0.9.66.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.67/pintamapa-web-0.9.67.zip",
+  "checksum": "32d957ea2df02f9f520155c5097cc321e1956d7992fe3317f802d016c5602a6d",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.67/PintaMapa-v0.9.67.apk"
 }
