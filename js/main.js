@@ -872,7 +872,7 @@
       const via = softFixes.filter((f) => f.t > lastT && f.t < now).map((f) => f.p); softFixes = [];
       if (!jump && !deriva && !tooFast && !enBus && mode === 'gps' && d > (PM.debug.umbralHueco || 20) && d < 3000) {
         const maxLen = PM.pintado.maxRuta(d);
-        const vale = (x) => PM.pintado.rutaValida(x, d, dt);
+        const vale = (x) => PM.pintado.rutaValida(x, d, dt, lastP, p);
         // (por las lecturas flojas, si se puede; si ese camino sale imposible a pie —con 100 m de error cada una zigzaguea—, el
         // directo. Antes, si fallaba el de las flojas, el hueco se daba por perdido sin probar el directo ni dejarlo pendiente: el
         // 22-nov se perdieron así 1,4 km tras 14 min sin satélites)
@@ -885,7 +885,8 @@
           if (usarEmparejador()) empar().leer(p, [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)]);
           else paintAround(p, [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)]);
           walkAnchor = p.slice();
-        } else if (d > 40 && !PM.pintado.demasiadoRapido(d, dt)) {
+        } else if (d > 40 && !PM.pintado.demasiadoRapido(d, dt) && !(PM.pintado.rodeoCorto && PM.pintado.rodeoCorto(r, lastP, p))) {
+          // (un hueco corto que las calles solo unen dando la vuelta —una plaza, una mediana— no queda pendiente: sigue el emparejador)
           // (y si hay camino pero no vale —más largo de la cuenta, o la ruta da un rodeo imposible a pie—, también queda pendiente:
           // con más calles cargadas puede salir otro, y al final retryGaps decide. Solo un salto a velocidad de vehículo se descarta)
           // sin camino ahora: casi siempre porque aún no están cargadas las calles de la zona (p. ej. al reabrir la app
@@ -1013,7 +1014,7 @@
     for (const g of pendingGaps) {
       const maxLen = PM.pintado.maxRuta(g.d), dt = (g.tb - g.ta) / 1000;
       if (!(dt > 0)) continue;   // (hueco sin un tiempo válido —guardado por una versión anterior—: no se rellena)
-      const vale = (x) => PM.pintado.rutaValida(x, g.d, dt);
+      const vale = (x) => PM.pintado.rutaValida(x, g.d, dt, g.a, g.b);
       // (por las lecturas flojas si sale un camino posible a pie; si no, el directo: el de las flojas zigzaguea con su error)
       const bus = rapidoParaTi(g.d, dt);   // (más rápido que tu paso durante más de 2 min: FOR-02)
       let r = bus ? null : (g.via.length && routeVia(g.a, g.b, g.via)) || null;

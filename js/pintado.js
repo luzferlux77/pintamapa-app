@@ -227,7 +227,31 @@ const motor = (function () {
     PERSONA_MIN: 2.5,   // tu paso: 1,6 veces tu mediana andando, entre 2,5 m/s y VMAX
     PERSONA_F: 1.6,
     MUESTRAS: 10,       // con menos de 10 muestras no se sabe tu paso (se usa VMAX)
+    RODEO_F: 1.5,       // un camino por las calles de más de 1,5 veces la recta + 20 m es un RODEO: no es por donde fuiste (ver rodeo)
+    RODEO_M: 20,
+    RODEO_LADO: 25,     // …y que se aparta más de esto a un lado de la recta (no hacia delante: ver rodeo)
+    RODEO_D: 80,        // (en los huecos, solo los cortos: en uno largo, sin satélites, no se sabe por dónde fuiste)
+    RODEO_CRUCE: 0.5,   // al emparejar: solo si para pasar de una calle a la otra CRUZAS alguna de las dos (de través, a más de ~60°)…
+    RODEO_RECTO: 0.85,  // …o SIGUES RECTO de una a la otra (las dos en tu dirección, a menos de ~30°)
   };
+  // ¿Un camino por las calles de len metros entre dos puntos a «recta» metros es un rodeo? (7-dic-2026, Sant Boi de Llobregat:
+  // «¿por qué se corta si yo seguí recto?»). Del final del Carrer dels Canons al Carrer de l'Abat Escarré se cruzan el Carrer de
+  // Benviure y las dos calzadas de la Ronda de Sant Ramon por pasos de peatones y una mediana: 50 m en línea recta sin ninguna calle
+  // entre medias (los pasos y la acera de la mediana son aceras de su calle). Para pasar de Benviure a la Ronda, el camino por las
+  // calles bajaba hasta el cruce de 55 m más al sur y volvía a subir, y se pintaban ~110 m de Benviure y de la Ronda que no se
+  // pisaron. Andando se cruza recto (plazas, pasos de peatones, medianas): si las calles solo llegan dando la vuelta, no se pinta la
+  // vuelta. (Doblar una esquina pide como mucho 1,41 veces la recta.) Y solo si la vuelta se aparta a un LADO de la recta: en la Rambla
+  // de Catalunya el paseo central y las calzadas no se unen a media manzana y el camino de una a otro sube hasta el cruce siguiente y
+  // vuelve; pero va hacia delante, por la misma calle que estás recorriendo (a ~10 m de la recta), y ahí sí se pinta.
+  // r: { len, path }; a, b: los dos puntos
+  function rodeo(r, a, b) {
+    const recta = PM.geo.dist(a, b);
+    if (!r || !r.path || !(r.len > recta * SEG.RODEO_F + SEG.RODEO_M)) return false;
+    const u = dir(a, b), c = Math.cos(a[0] * RAD);
+    let lado = 0;
+    for (const q of r.path) { const x = (q[1] - a[1]) * c * M, y = (q[0] - a[0]) * M; lado = Math.max(lado, Math.abs(x * u[1] - y * u[0])); }
+    return lado > SEG.RODEO_LADO;
+  }
   // un paso de d metros en dt segundos: ¿rebote del GPS (salto), deriva en parado, o paso normal?
   function paso(d, dt) {
     const v = dt > 0.3 ? d / dt : null;
@@ -249,7 +273,11 @@ const motor = (function () {
   const esHueco = (d) => d > SEG.HUECO_MIN && d < SEG.HUECO_MAX;
   // lo más largo que puede ser ese camino, y si un camino encontrado vale (no es un rodeo ni pide ir más rápido que a pie)
   const maxRuta = (d) => Math.max(d * 2, d + 250);
-  const rutaValida = (r, d, dt) => !!r && dt > 0 && r.len <= Math.max(maxRuta(d), r.via ? r.len : 0) && r.len / dt <= SEG.VMAX * SEG.RUTA_HOLGURA;
+  // (un hueco corto que las calles solo unen dando la vuelta: lo cruzaste recto. No se rellena por las calles ni queda pendiente:
+  // sigue como un paso más del emparejador, que une los dos lados sin pintar la vuelta)
+  const rodeoCorto = (r, a, b) => !!r && !r.via && !!a && !!b && PM.geo.dist(a, b) <= SEG.RODEO_D && rodeo(r, a, b);
+  // (a, b: los dos lados del hueco; sin ellos no se mira el rodeo)
+  const rutaValida = (r, d, dt, a, b) => !!r && dt > 0 && r.len <= Math.max(maxRuta(d), r.via ? r.len : 0) && r.len / dt <= SEG.VMAX * SEG.RUTA_HOLGURA && !rodeoCorto(r, a, b);
   const demasiadoRapido = (d, dt) => dt > 0 && d / dt > SEG.VMAX * SEG.RUTA_HOLGURA;
 
   // ---------------- Emparejar las lecturas con las calles (map matching, 1-dic-2026) ----------------
@@ -321,9 +349,21 @@ const motor = (function () {
       if (!b) return [];
       if (!a || a.pc === b.pc) return [b.pc];
       const r = ruta(a, b), out = [];
-      if (r && !r.directa && r.len <= PM.geo.dist(a.q, b.q) * 2 + 60) for (const id of r.pieces) { const pc = mundo.tramo(id); if (pc) out.push(pc); }
+      // (sin pintar la vuelta si es un rodeo para el que cruzas una calle de través: Sant Boi, Benviure y la Ronda. Si pasas de una a otra
+      // en oblicuo —dos calles que se juntan en una plaza del Gòtic, con el GPS rebotando—, la vuelta por la plaza sí es tu camino. Y en
+      // los senderos tampoco: uno de montaña sube en zigzag y da esas vueltas)
+      if (r && !r.directa && r.len <= PM.geo.dist(a.q, b.q) * 2 + 60 && !(cruzadas(a, b) && rodeo(r, a.q, b.q))) for (const id of r.pieces) { const pc = mundo.tramo(id); if (pc) out.push(pc); }
       out.push(b.pc);
       return out;
+    }
+    // ¿de la calle de a a la de b se pasa cruzando? Sí si se cruza alguna de las dos de través (de Benviure a la Ronda) o si se sigue
+    // recto de una a otra cruzando las de en medio (del Carrer dels Canons al de l'Abat Escarré). No si se salta en oblicuo entre dos
+    // calles que se juntan (en el Gòtic, de Bisbe a Paradís con el GPS rebotando: ahí la vuelta por la plaza sí es tu camino). Ni senderos
+    function cruzadas(a, b) {
+      if (a.pc.trail || b.pc.trail || PM.geo.dist(a.q, b.q) < 1) return false;
+      const u = dir(a.q, b.q);
+      const cos = [a, b].map((c) => { const k = cercano(c.q, c.pc.pts); return Math.abs(k.dx * u[0] + k.dy * u[1]); });
+      return cos.some((x) => x < SEG.RODEO_CRUCE) || cos.every((x) => x > SEG.RODEO_RECTO);
     }
     const mejorDe = (cs) => cs.reduce((x, y) => (y.s > x.s ? y : x), cs[0]);
     // decide las lecturas más antiguas del historial siguiendo hacia atrás el mejor camino hasta la última; deja MARGEN sin decidir
@@ -437,13 +477,13 @@ const motor = (function () {
       const heading = [l.p[0] - a.p[0], (l.p[1] - a.p[1]) * Math.cos(l.p[0] * RAD)];
       if (esHueco(d) && mundo.route) {
         const r = mundo.route(a.p, l.p, maxRuta(d));
-        if (rutaValida(r, d, dt)) {
+        if (rutaValida(r, d, dt, a.p, l.p)) {
           if (emp) emp.vaciar().forEach(marcar);   // (lo de antes del hueco se cierra; el hueco va por su camino)
           for (const id of r.pieces) marcar(mundo.tramo ? mundo.tramo(id) : { id });
           if (emp) emp.leer(l.p, heading).forEach(marcar); else pintar(l.p, heading);
           continue;
         }
-        if (d > 40) { if (emp) emp.vaciar().forEach(marcar); continue; }   // (hueco sin camino posible: en directo queda pendiente; aquí no se pinta)
+        if (d > 40 && !rodeoCorto(r, a.p, l.p)) { if (emp) emp.vaciar().forEach(marcar); continue; }   // (hueco sin camino posible: en directo queda pendiente; aquí no se pinta)
       }
       if (emp) { emp.leer(l.p, heading).forEach(marcar); continue; }
       const pasos = Math.ceil(d / 4);
@@ -454,7 +494,7 @@ const motor = (function () {
   }
 
   return { R, SEG, cercano, dir, aceraDe, esquinaDe, trozosDeCamino, esAceraTramo, gemelas, tramosEn,
-    paso, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, demasiadoRapido, simular, emparejador, EMP, VERSION: 4 };
+    paso, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, rodeo, rodeoCorto, demasiadoRapido, simular, emparejador, EMP, VERSION: 5 };
 })();
 PM.pintado = motor;
 if (typeof module !== 'undefined' && module.exports) module.exports = motor;
