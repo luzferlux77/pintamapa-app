@@ -1,10 +1,10 @@
 {
-  "version": "0.9.68",
-  "notes": "Tipografía propia (Bricolage Grotesque) en títulos y cifras; el Orfeó Catalònia en su sitio (Josep Torras i Bages, 62) y el Catastro como árbitro de posiciones en España",
+  "version": "0.9.69",
+  "notes": "Motor de lugares más fuerte: 12 catastros de Europa, fuera lo cerrado o derribado, direcciones oficiales y fotos de Commons",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.68/pintamapa-web-0.9.68.zip",
-  "checksum": "6373170fd74740ef564285f98ab2921b08eb7a75a1b62cd275011687c3120b0c",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.68/PintaMapa-v0.9.68.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.69/pintamapa-web-0.9.69.zip",
+  "checksum": "c9130d112d1364926abcd7ac128c303405185af3ff1dd649b90ec6faa6c4d8d7",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.69/PintaMapa-v0.9.69.apk"
 }

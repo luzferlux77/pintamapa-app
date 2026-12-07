@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.69 · 7 de diciembre de 2026
+- Motor de lugares más fuerte: 12 catastros de Europa, fuera lo cerrado o derribado, direcciones oficiales y fotos de Commons
+
 ## v0.9.68 · 7 de diciembre de 2026
 - Tipografía propia (Bricolage Grotesque) en títulos y cifras; el Orfeó Catalònia en su sitio (Josep Torras i Bages, 62) y el Catastro como árbitro de posiciones en España
 
