@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.64 · 7 de diciembre de 2026
+- Rediseño 1: el mapa como lienzo, modo paseo sin distracciones, metros que ruedan y combo en anillo
+
 ## v0.9.63 · 2 de diciembre de 2026
 - Diseño más uniforme (una sola escala de letra, radios y animaciones) y pulido final: el paseo se termina manteniendo ⏹, el inicio sin idiomas repetidos, «Tu próxima carta» en el álbum y «Mi progreso» con tema oscuro
 

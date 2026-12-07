@@ -1,10 +1,10 @@
 {
-  "version": "0.9.63",
-  "notes": "Diseño más uniforme (una sola escala de letra, radios y animaciones) y pulido final: el paseo se termina manteniendo ⏹, el inicio sin idiomas repetidos, «Tu próxima carta» en el álbum y «Mi progreso» con tema oscuro",
+  "version": "0.9.64",
+  "notes": "Rediseño 1: el mapa como lienzo, modo paseo sin distracciones, metros que ruedan y combo en anillo",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.63/pintamapa-web-0.9.63.zip",
-  "checksum": "4fb0b04e46a72a05369f85e0efeaaf1e21ac63c306c366d98977f57e96a46e06",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.63/PintaMapa-v0.9.63.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.64/pintamapa-web-0.9.64.zip",
+  "checksum": "918782f693a9ee1c3d8c4bce8c5f535d2b97da8268066adcbd739044d90ec422",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.64/PintaMapa-v0.9.64.apk"
 }
