@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.70 · 7 de diciembre de 2026
+- Motor de lugares más fiable: tipos de edificios reconvertidos, nombres de carta limpios, lugares apilados en su sitio y vigilante de datos
+
 ## v0.9.69 · 7 de diciembre de 2026
 - Motor de lugares más fuerte: 12 catastros de Europa, fuera lo cerrado o derribado, direcciones oficiales y fotos de Commons
 

@@ -1,10 +1,10 @@
 {
-  "version": "0.9.69",
-  "notes": "Motor de lugares más fuerte: 12 catastros de Europa, fuera lo cerrado o derribado, direcciones oficiales y fotos de Commons",
+  "version": "0.9.70",
+  "notes": "Motor de lugares más fiable: tipos de edificios reconvertidos, nombres de carta limpios, lugares apilados en su sitio y vigilante de datos",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.69/pintamapa-web-0.9.69.zip",
-  "checksum": "c9130d112d1364926abcd7ac128c303405185af3ff1dd649b90ec6faa6c4d8d7",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.69/PintaMapa-v0.9.69.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.70/pintamapa-web-0.9.70.zip",
+  "checksum": "917bf3a685b9ff11c6372ea03b9faa0ecef016b0630de08332d8c723b85631e6",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.70/PintaMapa-v0.9.70.apk"
 }
