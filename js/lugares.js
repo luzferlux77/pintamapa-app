@@ -88,7 +88,60 @@
     Mercado: ['🛒', 52], Molino: ['🌬️', 52], 'Comercio emblemático': ['☕', 52], Atracción: ['⭐', 35], Fuente: ['⛲', 30],
     Memorial: ['🗿', 30], Biblioteca: ['📚', 38], 'Arte urbano': ['🎨', 15], 'Lugar histórico': ['📜', 10],
     'Estudio de televisión': ['📺', 62], 'Campo de fútbol': ['⚽', 44] };
+  // Lo que es HOY un edificio reconvertido lo dice el núcleo de su nombre (la primera palabra en castellano, catalán, francés o
+  // italiano; la última en inglés, alemán o neerlandés), no la clase de Wikidata, que describe el edificio: el Tron Theatre de
+  // Glasgow o el Bedlam Theatre de Edimburgo son teatros en antiguas iglesias; el Garden Museum de Londres, un museo en una iglesia;
+  // el Duomo di Milano Museum, el museo de la catedral; el Estadio GNP Seguros, un estadio que Wikidata da como sala de conciertos
+  // (auditoría del catálogo, 7-dic-2026). Solo sobre templos (y un «teatro» que se llama estadio): el Teatro-Museo Dalí es un museo.
+  const NUCLEO = [
+    ['Museo', /^(el |the )?(museo|museu|mus[eé]e|muzeum|muzej|m[uú]zeum)\b|(^|\s)(museum|museet|muzeum)$/i],
+    ['Teatro', /^(el |the )?(teatro|teatre|th[eé][aâ]tre|teatr)\b|(^|\s)(theatre|theater|teater|teatret|schauspielhaus)$/i],
+    ['Estadio', /^(el |the )?(estadio|estadi|est[aá]dio|stadio|stade)\b|(^|\s)(stadium|stadion)$/i],
+  ];
+  const TEMPLOS = /^(Iglesia|Catedral|Basílica|Templo|Ermita \/ Monasterio)$/;
+  // Nombre de carta, no de registro oficial: los catálogos de patrimonio (el SIPA portugués, el de Inglaterra, el BOE) dan nombres
+  // de 100 caracteres con lo que incluye la protección. Solo en nombres largos (más de 55): fuera las coletillas («incluindo o
+  // jardim…», «também denominado…», «Declarada la delimitación de entorno… (B.O.E.…)», «(actualmente Colégio…)», «, o Antiguo
+  // Convento…») y, si aún es largo, lo que va tras la primera coma («Rutherglen Tower…, Main Street, Rutherglen, Glasgow»).
+  function nombreCorto(nm) {
+    let n = String(nm || '').trim();
+    if (n.length <= 55) return n;
+    const cortar = (re) => { const m = n.match(re); if (m && m.index >= 12) n = n.slice(0, m.index).replace(/[\s,;:–—-]+$/, ''); };
+    n = n.replace(/\s*\((actualmente|atualmente|currently|antes|antiguamente|formerly|now|hoy)\b[^)]*\)/gi, '').replace(/\s*\([^()]{20,}\)/g, '');
+    cortar(/\s*,?\s*(tamb[ée]m|tambi[ée]n|also|o tambi[ée]n|ou)\s+(denominad|conocid|llamad|chamad|known)/i);
+    cortar(/\s*,?\s*\b(incluindo|incluyendo|including|com o |com a |com os |com as |con su |con sus )/i);
+    cortar(/\s+(Declarad[oa]|Declared|Declarat)\b/);
+    cortar(/\.\s+(C\/|c\/|Calle|Carrer|Rua|Rue)\s/);   // («…del Sagrado Corazón. C/ Santiago Rusiñol, 28»)
+    cortar(/\s*,\s*o\s+(?=[A-ZÁÉÍÓÚ])/);
+    cortar(/\s+(and|y|e|et|und|en)\s+(attached|adjoining|boundary|associated)\b/i);
+    // (no una enumeración: «Museo Nacional de Ciencia, Tecnología y Espacio de Israel», «Saints Faith, Hope, Charity and…»; sí
+    // una dirección: «Clydesdale Bank Headquarters, 30-40 St Vincent Place, Glasgow»)
+    // (solo en la coma: tras un guion o una barra suele ir el nombre propio —«Biblioteca Pública… – Ánxel Casal»—; y nunca tras un
+    // número: «situés 12, 14 et 16 rue…»)
+    if (n.length > 55) {
+      const m = n.match(/\s*,\s*(?=[\p{Lu}\d])/u);
+      if (m && m.index >= 12 && !/\d$/.test(n.slice(0, m.index))) {
+        const resto = n.slice(m.index + m[0].length);
+        if (/^\d/.test(resto) || !/\s(and|y|e|et|und|i|ve|&)\s/i.test(resto)) n = n.slice(0, m.index);
+      }
+    }
+    return n.length >= 6 ? n : String(nm).trim();
+  }
   function clasificar(tags) {
+    const r = clasificarBase(tags);
+    if (!r || tags._tipo || !(TEMPLOS.test(r.kind) || r.kind === 'Teatro')) return r;
+    const n = String(tags.name || '').trim();
+    // (el «Museo de la Iglesia de San Juan de Dios» de Murcia es la iglesia, que se visita como museo: colección de referencia)
+    if (/^(museo|museu|mus[eé]e)\s+(de la |del |de l['’]|de |della |du )?(iglesia|esgl[eé]sia|[ée]glise|chiesa|capilla|capella|chapelle|cappella|catedral|cathédrale)\b/i.test(n)) return r;
+    // (ni el templo que además tiene museo: el «Buddha Tooth Relic Temple and Museum» de Singapur)
+    if (/\b(temple|church|chapel|mosque|synagogue|shrine|kirche|kerk|cathedral)\s+(and|&|und|en)\s+(museum|theatre|theater)$/i.test(n)) return r;
+    for (const [kind, re] of NUCLEO) {
+      if (kind === r.kind || (r.kind === 'Teatro' && kind !== 'Estadio') || !re.test(n)) continue;
+      return { kind, emoji: KIND_INFO[kind][0], prio: KIND_INFO[kind][1] };
+    }
+    return r;
+  }
+  function clasificarBase(tags) {
     // una corrección a mano de ESTE lugar manda sobre cualquier regla (motor definitivo, 28-nov-2026)
     if (tags._tipo && KIND_INFO[tags._tipo]) return { kind: tags._tipo, emoji: KIND_INFO[tags._tipo][0], prio: KIND_INFO[tags._tipo][1] };
     // prio: importancia para la conquista (decide qué se queda cuando dos están muy cerca). El ayuntamiento, siempre el primero.
@@ -753,5 +806,5 @@
     return best || null;
   }
 
-  PM.lugares = { RARITY, RANK, CONF, MUST_NO, TIPO_GUIA, SERVICIO, edificioDe, porQue, revisarRegistro, vigencia, mismoSitio, mismaCarta, esMust, matchMust, clasificar, candidato, evangelica, seleccionar, interes, elegirImprescindibles, topeMust, repetidoMust, otraCiudad, esUniversidad, usoNoTuristico, sameName, norm, capRadius };
+  PM.lugares = { RARITY, RANK, CONF, MUST_NO, TIPO_GUIA, SERVICIO, nombreCorto, edificioDe, porQue, revisarRegistro, vigencia, mismoSitio, mismaCarta, esMust, matchMust, clasificar, candidato, evangelica, seleccionar, interes, elegirImprescindibles, topeMust, repetidoMust, otraCiudad, esUniversidad, usoNoTuristico, sameName, norm, capRadius };
 })(typeof window !== 'undefined' ? window : globalThis);
