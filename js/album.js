@@ -499,7 +499,7 @@ PM.album = (function () {
     ov.innerHTML = `<div class="ab-nuevo-in"><p class="ab-ya">${PM.t('¡Nuevo álbum!')}</p><div class="ab-cover grande">${portada(city, A, E)}</div>
       <div class="cv-actions"><button class="btn" id="ab-luego">Luego</button><button class="btn on" id="ab-abrir">Abrir álbum</button></div></div>`;
     document.body.appendChild(ov);
-    PM.sound.capture(); PM.vibrate([60, 40, 120]);
+    PM.sound.capture(); (PM.tacto ? PM.tacto.media() : PM.vibrate([60, 40, 120]));
     ov.querySelector('#ab-luego').addEventListener('click', () => ov.remove());
     ov.querySelector('#ab-abrir').addEventListener('click', () => { ov.remove(); abrir(city); });
     return true;

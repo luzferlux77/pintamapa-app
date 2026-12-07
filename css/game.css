@@ -1132,3 +1132,28 @@ body.dark .hm-nudge { background: color-mix(in srgb, var(--accent) 16%, transpar
 .hoy-an .an-p.cero { stroke: transparent; }
 .hoy-fila em { color: #b7791f; }
 body.dark .hoy-fila em { color: var(--gold); }
+
+/* ===== Perfil «Tú» (rediseño del 7-dic-2026): tu mapa pintado arriba, una cifra grande, cuatro datos en línea y la semana ===== */
+.pf-mapa { position: relative; height: 230px; margin: 4px 0 12px; border-radius: var(--r-m); overflow: hidden; background: var(--card); border: 1px solid var(--line); }
+.pf-mapa canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pf-mapa.vacio { height: 120px; border-style: dashed; background: transparent; }
+.pf-mapa-c { position: absolute; top: 10px; left: 12px; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); }
+.pf-mapa-t { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 12px; background: linear-gradient(to top, var(--card) 40%, transparent); }
+.pf-mapa-t b { display: block; font-size: 34px; font-weight: 900; line-height: 1; letter-spacing: -.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.pf-mapa-t small { display: block; margin-top: 3px; font-size: var(--fs-s); color: var(--muted); }
+.pf-cifras { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 14px; }
+.pf-cifra { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px; border: 0; background: none; color: var(--text); font: inherit; min-width: 0; }
+.pf-cifra + .pf-cifra { border-left: 1px solid var(--line); }
+.pf-cifra b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-cifra small { font-size: var(--fs-xs); color: var(--muted); }
+.pf-cifra[data-act]:active { transform: scale(.96); }
+.pf-cifra:disabled { opacity: 1; cursor: default; }
+.pf-semana { padding: 12px 14px; border-radius: var(--r-m); background: var(--card); margin-bottom: 10px; }
+.pf-semana-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.pf-semana-h b { font-size: var(--fs-s); }
+.pf-semana-h small { font-size: var(--fs-xs); color: var(--muted); }
+.pf-fila { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pf-fila > svg { width: 24px; height: 24px; flex: none; color: var(--accent); }
+.pf-fila div { flex: 1; min-width: 0; } .pf-fila b { display: block; font-size: var(--fs-s); } .pf-fila small { font-size: var(--fs-xs); color: var(--muted); }
+.pf-fila em { font-style: normal; font-size: 20px; color: var(--muted); }
+.pf-fila + .pf-card, .pf-fila + .pf-week { margin-top: 12px; }

@@ -446,7 +446,7 @@
       if (t < 1) fxRaf = requestAnimationFrame(step); else fxRaf = 0;
     })(t0);
     fireworks();
-    PM.vibrate([80, 50, 80, 50, 200]);
+    PM.tacto.fuerte();
     // la cámara se aleja para que veas el barrio entero lleno de tu color; al cerrar la celebración (o a los 9 s) vuelve a ti
     if (B.bbox && !reduceMotion && !document.hidden) {
       const [s_, w_, n_, e_] = B.bbox;
@@ -2869,7 +2869,7 @@
     const bEnd = $('#s-end'); let tEnd = null;
     const soltarEnd = (aviso) => { if (!tEnd) return; clearTimeout(tEnd); tEnd = null; bEnd.classList.remove('cargando'); if (aviso) toast('⏹ ' + PM.t('Mantén pulsado para terminar el paseo'), 'info', 2200); };
     bEnd.addEventListener('pointerdown', (e) => { e.preventDefault(); bEnd.classList.add('cargando'); PM.vibrate && PM.vibrate(15);
-      tEnd = setTimeout(() => { tEnd = null; bEnd.classList.remove('cargando'); PM.vibrate && PM.vibrate([30, 40, 60]); terminarConDiario(true); }, 800); });
+      tEnd = setTimeout(() => { tEnd = null; bEnd.classList.remove('cargando'); PM.tacto.media(); terminarConDiario(true); }, 800); });
     bEnd.addEventListener('pointerup', () => soltarEnd(true));
     bEnd.addEventListener('pointerleave', () => soltarEnd(false));
     bEnd.addEventListener('pointercancel', () => soltarEnd(false));
@@ -3005,7 +3005,7 @@
     if ($('#sum-close')) $('#sum-close').addEventListener('click', closeSheet);
     document.querySelectorAll('.sum-cap[data-cid]').forEach((b) => b.addEventListener('click', () => PM.cards.open(b.dataset.cid)));
     if ($('#gps-bat')) $('#gps-bat').addEventListener('click', async () => { try { await PmSys.requestBattery(); } catch (e) { toast('Ábrelo en Ajustes → Aplicaciones → PintaMapa → Batería → Sin restricciones', 'warn', 6000); } });
-    if (st.painted > 0 || st.captures > 0) { confetti({ n: 100 }); PM.sound.capture(); PM.vibrate([60, 40, 120]); }
+    if (st.painted > 0 || st.captures > 0) { confetti({ n: 100 }); PM.sound.capture(); PM.tacto.media(); }
   }
 
   // Imagen del paseo para compartir (revisión de interfaz, mejora 10): tu trazo grande, las cifras y el sello de récord. Es la versión
@@ -3457,7 +3457,7 @@
     confetti(item.conq ? { n: 220 } : {});
     if (item.sound && PM.sound && PM.sound[item.sound]) PM.sound[item.sound]();
     else PM.sound.fanfare();
-    PM.vibrate([100, 60, 100, 60, 300]);
+    PM.tacto.fuerte();
   }
   function closeCelebrate() {
     const o = $('#celebrate');
@@ -3472,7 +3472,7 @@
     if (ocupado && intentos < 120) { setTimeout(() => celebrarTema(x, intentos + 1), 1000); return; }
     celebrate(`${x.icon} ${PM.t('¡Colección completa!')}`, `${x.nombre}: ${x.total}/${x.total} · +${PM.fmtNum(x.pts)}`, x.icon);
     if (!document.hidden) { confetti(); PM.sound.fanfare(); }
-    PM.vibrate([80, 50, 80, 50, 200]);
+    PM.tacto.fuerte();
   }
   function celebrate(title, sub, emoji, opts) {
     const o = $('#celebrate');
@@ -3558,11 +3558,12 @@
           splat();
           PM.sound.splat(d.combo);
         }
+        PM.tacto.ligera();   // (una calle nueva: un clic en la mano)
         // combo: cada vez que sube el multiplicador (cada 10 calles nuevas seguidas, hasta ×3) y luego cada 50,
         // lluvia de confeti, sonido y vibración (solo con la pantalla encendida: en el bolsillo, nada que gastar)
         if (d.combo % 10 === 0 && (d.combo <= 80 || d.combo % 50 === 0)) {
           toast(`🔥 ¡Combo ${d.combo}! Pintura ×${d.mult.toFixed(2).replace(/\.?0+$/, '')} · sigue pintando calles nuevas`, 'combo');
-          PM.vibrate([30, 40, 60]);
+          PM.tacto.media();
           if (!document.hidden) { confetti({ lluvia: true, n: Math.min(220, 70 + d.combo * 2) }); PM.sound.combo(d.combo); }
         }
         break;
@@ -3574,8 +3575,8 @@
         placeLandmark(lm); flushLandmarks();
         if (d.first) {
           cardQueue.push([lm.id, d.pts]); showNextCard();   // varias capturas a la vez: una carta detrás de otra
-          PM.sound.capture(); PM.vibrate([60, 40, 120]);
-          if (d.shiny) { setTimeout(() => { confetti(); PM.sound.fanfare(); PM.vibrate([100, 60, 100, 60, 300]); }, 400); }
+          PM.sound.capture(); PM.tacto.media();
+          if (d.shiny) { setTimeout(() => { confetti(); PM.sound.fanfare(); PM.tacto.fuerte(); }, 400); }
           // colecciones temáticas de la ciudad (temas.js): se recalculan ya —la carta nueva dice cómo va la suya— y, si se completa
           // alguna, premio y fiesta cuando acabe de enseñarse la carta
           if (PM.temas) PM.temas.trasCaptura(S().landmarks[lm.id]).then((nuevos) => { for (const x of nuevos) { G.addXP(x.pts, 'set'); celebrarTema(x); } if (nuevos.length) PM.state.save(); }).catch(() => {});
@@ -3602,7 +3603,7 @@
         // cada 10 niveles y al cambiar de rango: fiesta a pantalla completa (fiesta.js); el resto, el aviso de siempre
         const h = PM.hitoNivel(d.from != null ? d.from : d.level - 1, d.level);
         if (h) { fiesta(h, d.colors); break; }
-        PM.sound.levelUp(); PM.vibrate([80, 40, 80]);
+        PM.sound.levelUp(); PM.tacto.media();
         toast(`${PM.levelName(d.level).tier ? PM.levelName(d.level).tier.icon : '⭐'} ¡Nivel ${PM.levelName(d.level).label}!` + (d.colors.length ? ` Nuevo color: <b style="color:${d.colors[0].c}">${d.colors[0].name}</b>` : ''), 'gold', 4000);
         break;
       }
@@ -3630,7 +3631,7 @@
         const M = PM.MARCOS[d.marco - 1];
         toast(`${M.ic} ${PM.t('¡{l}: {m} de visitas!', { l: PM.esc(d.lm.name), m: PM.t(M.name) })} ${PM.t('Visita nº {n}', { n: d.visits })} · +${d.extra}`, 'gold', 5000);
         if (!document.hidden) { confetti({ n: 60 + d.marco * 40 }); PM.sound.capture(); }
-        PM.vibrate([40, 30, 80]);
+        PM.tacto.media();
         break;
       }
       case 'noche':
@@ -3990,7 +3991,7 @@
     toast(`🎁 ${PM.t('¡Tesoro!')} ${txt}${quedan ? ' · ' + PM.t('Quedan {n} hoy', { n: quedan }) : ' · ' + PM.t('¡Los has encontrado todos!')}`, 'gold', 6000);
     if (huntTarget && !huntTarget.id && huntTarget.emoji === '🎁') { huntTarget = null; updateRadar(); }
     if (!document.hidden) { confetti({ n: 120 }); PM.sound.capture(); }
-    PM.vibrate([40, 30, 40, 30, 120]);
+    PM.tacto.media();
     notify('🎁 ' + PM.t('¡Tesoro!'), txt);
   }
   function revisarTesoros(p) {
@@ -4540,6 +4541,48 @@
 
   // ---------------- Perfil: cabecera + accesos rápidos + pestañas (Resumen · Récords · Ciudades · Ajustes) ----------------
   let profTab = 'res';
+  // El mapa del perfil: lo pintado en la ciudad donde más has pintado, en tu color, sobre sus calles en gris. Se dibuja de dentro
+  // afuera en 0,9 s la primera vez (con «reducir movimiento», de golpe)
+  function pintaMapaPerfil(cv) {
+    const box = cv.parentElement, Wc = box.clientWidth, Hc = box.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    if (!Wc || !Hc) return;
+    cv.width = Wc * dpr; cv.height = Hc * dpr;
+    const x = cv.getContext('2d'); x.scale(dpr, dpr);
+    const all = paintedAll().filter((pc) => pc && pc.pts && pc.pts.length > 1);
+    if (!all.length) return;
+    const ciudadDe = (pc) => { try { return (W.cityAt && W.cityAt(pc.mid)) || ''; } catch (e) { return ''; } };
+    const porC = {}; all.forEach((pc) => { const c = ciudadDe(pc); porC[c] = (porC[c] || 0) + (pc.len || 1); });
+    const ciudad = Object.entries(porC).sort((u, v) => v[1] - u[1])[0][0];
+    const mios = all.filter((pc) => ciudadDe(pc) === ciudad);
+    if ($('#pf-mapa-c') && ciudad) $('#pf-mapa-c').textContent = ciudad;
+    let a = 90, b = -90, l = 180, r = -180;
+    mios.forEach((pc) => pc.pts.forEach((q) => { a = Math.min(a, q[0]); b = Math.max(b, q[0]); l = Math.min(l, q[1]); r = Math.max(r, q[1]); }));
+    const k = Math.cos((a + b) / 2 * Math.PI / 180), padX = 22, padTop = 34, padBot = 70;
+    const sx = Math.max(0.0012, (r - l) * k), sy = Math.max(0.0012, b - a);
+    const sc = Math.min((Wc - padX * 2) / sx, (Hc - padTop - padBot) / sy);
+    const cx = (l + r) / 2, cy = (a + b) / 2, ox = Wc / 2, oy = padTop + (Hc - padTop - padBot) / 2;
+    const P = (q) => [ox + (q[1] - cx) * k * sc, oy - (q[0] - cy) * sc];
+    const dentro = (q) => { const [px, py] = P(q); return px > -20 && px < Wc + 20 && py > -20 && py < Hc + 20; };
+    const calles = []; for (const id in W.pieces) { const pc = W.pieces[id]; if (pc && pc.pts && !pc.trail && dentro(pc.mid)) calles.push(pc); }
+    const linea = (pc) => { x.beginPath(); pc.pts.forEach((q, i) => { const [px, py] = P(q); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke(); };
+    const col = S().color || '#2563eb';
+    const orden = mios.map((pc) => [pc, Math.hypot(pc.mid[0] - cy, (pc.mid[1] - cx) * k)]).sort((u, v) => u[1] - v[1]).map((u) => u[0]);
+    const dibuja = (f) => {
+      x.clearRect(0, 0, Wc, Hc); x.lineCap = x.lineJoin = 'round';
+      x.strokeStyle = 'rgba(128, 134, 145, .28)'; x.lineWidth = 1.6; calles.forEach(linea);
+      const n = Math.ceil(orden.length * f), ya = orden.slice(0, n);
+      x.strokeStyle = col; x.globalAlpha = 0.22; x.lineWidth = 9; ya.forEach(linea);
+      x.globalAlpha = 1; x.lineWidth = 3.2; ya.forEach(linea);
+    };
+    if (reduceMotion || pintaMapaPerfil.visto) { dibuja(1); return; }
+    pintaMapaPerfil.visto = true;
+    const t0 = performance.now();
+    requestAnimationFrame(function paso(now) {
+      if (!cv.isConnected) return;
+      const f = Math.min(1, (now - t0) / 900); dibuja(1 - Math.pow(1 - f, 3));
+      if (f < 1) requestAnimationFrame(paso);
+    });
+  }
   function profileData() {
     const s = S(), st = s.stats, walks = (s.walks || []).slice();
     const DAY = 86400000, dk = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -4560,7 +4603,7 @@
     const byR = ['legendario', 'epico', 'raro', 'comun'].map((r) => ({ r, n: lms.filter((l) => l.rarity === r).length }));
     const nAch = Object.keys(s.achievements || {}).filter((k) => G.ACHIEVEMENTS[k]).length;
     const first = walks.length ? walks.reduce((m, w) => (w.start < m ? w.start : m), Infinity) : null;
-    return { s, st, walks, days, maxStreak: Math.max(maxStreak, st.streak || 0), wk, sum, best, fastest, bestDay, lms, byR, nAch, first,
+    return { s, st, walks, days, mon, maxStreak: Math.max(maxStreak, st.streak || 0), wk, sum, best, fastest, bestDay, lms, byR, nAch, first,
       movAll: sum(walks, (w) => PM.movingMs(w)), movWk: sum(wk, (w) => PM.movingMs(w)) };
   }
   function panelProfile() {
@@ -4568,7 +4611,6 @@
     const D = profileData(), s = D.s, st = D.st, lp = G.levelProgress();
     const pace = (ms, m) => { if (!m || m < 50) return '—'; const sec = Math.round(ms / 1000 / (m / 1000)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + ' /km'; };
     const dur = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : m + ' min'; };
-    const tile = (ic, v, l, act) => `<div class="pf-tile" ${act ? `data-act="${act}"` : ''}><span>${ic}</span><b>${v}</b><small>${l}</small></div>`;
     const card = (title, inner, extra) => `<div class="pf-card"><h5>${title}${extra ? `<span>${extra}</span>` : ''}</h5>${inner}</div>`;
     const RC = { comun: '#9aa4b2', raro: '#3fa9ff', epico: '#b65cff', legendario: '#ffb700' };
     // cabecera
@@ -4584,14 +4626,18 @@
     // (v0.9: tres pestañas y sin accesos rápidos. Paseos, Álbum y Misiones están en la barra de abajo; Logros y el vídeo de la
     // semana, en el Resumen; el póster, en Ciudades —uno por ciudad—; los récords, en Paseos)
     if (profTab === 'res') {
-      html += card('📅 Esta semana', `<div class="pf-grid">${tile('🚶', PM.fmtDist(D.sum(D.wk, (w) => w.st.walked)), 'andados')}${tile('🖌️', PM.fmtDist(D.sum(D.wk, (w) => w.st.painted)), 'calles nuevas')}${tile('⏱️', dur(D.movWk), 'en movimiento')}</div>` + weekStripHTML(),
-        `${D.wk.length} paseo${D.wk.length === 1 ? '' : 's'}`);
-      html += card('📈 En total', `<div class="pf-grid">
-        ${tile('🖌️', PM.fmtDist(st.paintedM), 'pintados')}${tile('🚶', PM.fmtDist(st.walkedM), 'caminados')}${tile('🗓️', D.walks.length, 'paseos', 'walks')}
-        ${tile('⏱️', dur(D.movAll), 'en movimiento')}${tile('🏛️', D.lms.length, 'lugares', 'album')}${tile('🚩', Object.keys(s.conqueredB || {}).length, 'barrios', 'cit')}</div>`);
-      html += `<button class="pf-week sobrio" id="pf-ach"><span>🏆</span><div><b>Logros</b><small>${D.nAch} de ${Object.keys(G.ACHIEVEMENTS).length} conseguidos</small></div><em>›</em></button>`;
-      html += `<button class="pf-week" id="pf-week"><span>📽️</span><div><b>Tu semana en vídeo</b><small>La semana pasada, de lunes a domingo, animada para compartir</small></div><em>▶</em></button>`;
-      // (la temporada ya no se repite aquí: está en Hoy → Temporada —2-dic-2026—)
+      // TU MAPA DE PROTAGONISTA (rediseño del 7-dic-2026): lo que has pintado, dibujado; una cifra grande y lo demás en una línea.
+      // La semana cuenta también el paseo en marcha (antes «Esta semana 0 m» con «En total 104 m» a mitad de un paseo)
+      const enCurso = session && session.start >= D.mon ? session.st : null;
+      const semP = D.sum(D.wk, (w) => w.st.painted) + (enCurso ? enCurso.painted || 0 : 0), semA = D.sum(D.wk, (w) => w.st.walked) + (enCurso ? enCurso.walked || 0 : 0);
+      const semN = D.wk.length + (enCurso ? 1 : 0), semT = D.movWk + (enCurso ? sessionElapsed() : 0);
+      html += `<div class="pf-mapa ${st.paintedM > 0 ? '' : 'vacio'}"><canvas id="pf-mapa" aria-hidden="true"></canvas><span class="pf-mapa-c" id="pf-mapa-c"></span>
+        <div class="pf-mapa-t"><b>${PM.fmtDist(st.paintedM || 0)}</b><small>${st.paintedM > 0 ? PM.t('de calles pintadas') : PM.t('Tu mapa empieza con tu primer paseo')}</small></div></div>`;
+      const cifra = (v, l, act) => `<button class="pf-cifra" ${act ? `data-act="${act}"` : 'disabled'}><b>${v}</b><small>${l}</small></button>`;
+      html += `<div class="pf-cifras">${cifra(PM.fmtNum(D.walks.length), D.walks.length === 1 ? PM.t('paseo') : PM.t('paseos'), 'walks')}${cifra(PM.fmtNum(D.lms.length), D.lms.length === 1 ? PM.t('lugar') : PM.t('lugares'), 'album')}${cifra(PM.fmtNum(Object.keys(s.conqueredB || {}).length), PM.t('barrios'), 'cit')}${cifra(dur(D.movAll), PM.t('andando'))}</div>`;
+      html += `<div class="pf-semana"><div class="pf-semana-h"><b>${PM.t('Esta semana')}</b><small>${semN ? `${PM.fmtDist(semP)} ${PM.t('pintados')} · ${PM.fmtDist(semA)} ${PM.t('andados')} · ${dur(semT)}` : PM.t('Aún sin paseos')}</small></div>${weekStripHTML()}</div>`;
+      html += `<button class="pf-fila" id="pf-ach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20.5h7M10 17h4l.5 3.5h-5z"/></svg><div><b>${PM.t('Logros')}</b><small>${PM.t('{a} de {b} conseguidos', { a: D.nAch, b: Object.keys(G.ACHIEVEMENTS).length })}</small></div><em>›</em></button>`;
+      html += `<button class="pf-fila" id="pf-week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.2v5.6l4.6-2.8z"/></svg><div><b>${PM.t('Tu semana en vídeo')}</b><small>${PM.t('La semana pasada, de lunes a domingo, animada para compartir')}</small></div><em>›</em></button>`;
       if ((s.insignias || []).length) html += card('🏅 ' + PM.t('Insignias'), `<div class="insignias">${s.insignias.map((x) => `<span class="insignia">${esc(x.ic)} ${esc(PM.t(x.txt))}</span>`).join('')}</div>`, '');
     }
     // «Tu estilo» (mejora de interfaz 5, 2-dic-2026): colores e iconos como una taquilla. Arriba, cómo te ves en el mapa; debajo lo
@@ -4633,6 +4679,7 @@
       html += '<h4 class="pf-grupo">🎮 Juego</h4>';
       html += card('⚙️ Preferencias', `
         <label class="row"><span>🔊 Sonido</span><input type="checkbox" class="sw" id="opt-sound" ${PM.sound.enabled ? 'checked' : ''}></label>
+        <label class="row"><span>📳 ${PM.t('Vibración')}</span><input type="checkbox" class="sw" id="opt-vibra" ${PM.tacto.enabled ? 'checked' : ''}></label>
         <label class="row"><span>🌙 Tema oscuro</span><input type="checkbox" class="sw" id="opt-dark" ${s.theme === 'dark' ? 'checked' : ''}></label>
         ${Object.keys(PM.i18n.LANGS).length > 1 ? `<label class="row"><span>🌐 Idioma</span><select id="opt-lang" translate="no">${Object.entries(PM.i18n.LANGS).map(([k, v]) => `<option value="${k}" ${k === PM.i18n.lang ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}`);
       html += '<h4 class="pf-grupo">💾 Tus datos</h4>';
@@ -4690,7 +4737,8 @@
     $('#pf-poster') && $('#pf-poster').addEventListener('click', () => poster());
     document.querySelectorAll('[data-poster]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); poster(b.dataset.poster); }));
     const go = { walks: panelWalks, album: panelAlbum, ach: panelAchievements, cit: () => { profTab = 'cit'; panelProfile(); } };
-    document.querySelectorAll('.pf-tile[data-act]').forEach((b) => b.addEventListener('click', () => go[b.dataset.act]()));
+    document.querySelectorAll('.pf-tile[data-act], .pf-cifra[data-act]').forEach((b) => b.addEventListener('click', () => go[b.dataset.act]()));
+    if ($('#pf-mapa')) requestAnimationFrame(() => pintaMapaPerfil($('#pf-mapa')));
     document.querySelectorAll('.pf-tabs [data-tab]').forEach((b) => b.addEventListener('click', () => { profTab = b.dataset.tab; panelProfile(); }));
     document.querySelectorAll('.bh-row[data-bid]').forEach((r) => r.addEventListener('click', () => showBarrioHistory(r.dataset.bid)));
     // pestañas
@@ -4721,6 +4769,7 @@
       panelProfile();
     });
     $('#opt-sound') && $('#opt-sound').addEventListener('change', (e) => PM.sound.poner(e.target.checked));
+    $('#opt-vibra') && $('#opt-vibra').addEventListener('change', (e) => { PM.tacto.poner(e.target.checked); if (e.target.checked) PM.tacto.media(); });
     $('#opt-lang') && $('#opt-lang').addEventListener('change', (e) => PM.i18n.set(e.target.value));
     $('#opt-dark') && $('#opt-dark').addEventListener('change', (e) => { S().theme = e.target.checked ? 'dark' : 'light'; PM.state.save(); applyTheme(); });
     // informe de errores: por compartir (correo, WhatsApp, Telegram…) o, en la web, copiado al portapapeles

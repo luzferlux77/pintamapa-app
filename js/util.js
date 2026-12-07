@@ -276,7 +276,23 @@ PM.sound = {
 if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (document.hidden) PM.sound.sleep(); });
 
 PM.vibrate = function (pattern) {
+  if (PM.tacto && !PM.tacto.enabled) return;
   try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* sin vibración */ }
+};
+// VIBRACIONES CON REGLAS (rediseño del 7-dic-2026): tres intensidades y siempre las mismas, para que el cuerpo aprenda qué ha pasado
+// sin mirar. Ligera: una calle nueva, como un clic (como mucho una cada 0,4 s). Media: combo, carta, logro, tesoro. Fuerte: conquista,
+// rango, nivel redondo. Con la pantalla apagada, ninguna ligera (en el bolsillo no aportan nada) y con el ajuste quitado, ninguna
+PM.tacto = {
+  enabled: (() => { try { return localStorage.getItem('pintamapa_vibra') !== '0'; } catch (e) { return true; } })(),
+  poner(on) { this.enabled = !!on; try { localStorage.setItem('pintamapa_vibra', on ? '1' : '0'); } catch (e) {} },
+  _t: 0,
+  ligera() {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const n = Date.now(); if (n - this._t < 400) return; this._t = n;
+    PM.vibrate(8);
+  },
+  media() { PM.vibrate([25, 40, 45]); },
+  fuerte() { PM.vibrate([70, 50, 70, 50, 220]); },
 };
 
 // Niveles: del 1 al 99 y luego rangos de 100 niveles cada uno, ESTRATOS DE OFICIO (2-dic-2026, el usuario: «que sean estratos de
