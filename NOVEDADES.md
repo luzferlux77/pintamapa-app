@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.68 · 7 de diciembre de 2026
+- Tipografía propia (Bricolage Grotesque) en títulos y cifras; el Orfeó Catalònia en su sitio (Josep Torras i Bages, 62) y el Catastro como árbitro de posiciones en España
+
 ## v0.9.67 · 7 de diciembre de 2026
 - Perfil con tu mapa pintado de protagonista y la semana al día; vibraciones con reglas (ligera por calle, media por combo, fuerte por conquista) y ajuste para quitarlas
 
