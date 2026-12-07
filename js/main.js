@@ -420,7 +420,7 @@
     PM.state.save();
     renderBarrios();
     conquestFX(id);
-    setTimeout(() => celebrate(`¡${B && B.name ? B.name : 'Barrio'}: rango ${R.name}!`, want === 3 ? `100 % pintado y todos sus lugares capturados. Eres leyenda del barrio. +${R.pts}` : `Has pintado el ${Math.round(R.min * 100)} % de sus calles. +${R.pts}`, R.ic), 1500);
+    setTimeout(() => celebrate(B && B.name ? B.name : PM.t('Este barrio'), want === 3 ? `100 % pintado y todos sus lugares capturados. Eres leyenda del barrio. +${R.pts}` : `Has pintado el ${Math.round(R.min * 100)} % de sus calles. +${R.pts}`, R.ic, { conq: { kick: PM.t('¡Rango {b}!', { b: PM.t(R.name) }), col: R.color } }), 1900);
     G.checkAchievements();
   }
 
@@ -447,8 +447,15 @@
     })(t0);
     fireworks();
     PM.vibrate([80, 50, 80, 50, 200]);
+    // la cámara se aleja para que veas el barrio entero lleno de tu color; al cerrar la celebración (o a los 9 s) vuelve a ti
+    if (B.bbox && !reduceMotion && !document.hidden) {
+      const [s_, w_, n_, e_] = B.bbox;
+      follow = false; zoomAround(); clearTimeout(recenterTimer);
+      try { map.fitBounds([[w_, s_], [e_, n_]], { padding: { top: 120, bottom: Math.round(innerHeight * 0.42), left: 40, right: 40 }, duration: 1500, maxZoom: 17 }); } catch (e) {}
+      recenterTimer = setTimeout(recenter, 9000); fxVuelta = true;
+    }
   }
-  let fxRaf = 0, fwRaf = 0;
+  let fxRaf = 0, fwRaf = 0, fxVuelta = false;
   // El trazo recién pintado «se seca»: nace 1,7 veces más ancho y más claro y en 0,7 s se asienta en la línea de verdad (revisión de
   // interfaz v0.9.44, mejora 7). Solo con la pantalla encendida y solo mientras quede algún tramo fresco: no anima nada en bucle
   let frescos = [], frescoRaf = 0;
@@ -1810,6 +1817,7 @@
     // avanza el juego n fotogramas a mano (pruebas con la pestaña oculta, donde el navegador congela la animación)
  };
   PM.debug.fx = (id) => conquestFX(id || curBarrio);   // pruebas: animación de conquista
+  PM.debug.conquista = (id) => { const k = id || curBarrio, B = W.barrios[k]; conquestFX(k); setTimeout(() => celebrate(B && B.name || PM.t('Este barrio'), 'Has pintado el 60 % de sus calles. Rango Bronce. +2000 · Plata al 80 %, Oro al 90 %', '🥉', { conq: { kick: '¡Barrio conquistado!', col: PM.RANKS[0].color } }), 1900); };   // pruebas: el gran momento entero
 
   let lastFrame = performance.now();
   function loop(now) {
@@ -2917,9 +2925,9 @@
     const [fx, fy] = pt(first).split(','), [lx, ly] = pt(last).split(',');
     return `<div class="sum-hero"><svg class="sum-svg" viewBox="0 0 ${W0} ${H0}" preserveAspectRatio="xMidYMid meet">
       ${segs.map((sg) => `<polyline fill="none" stroke="${esc(color)}" stroke-opacity=".22" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" points="${sg.map(pt).join(' ')}"/>`).join('')}
-      ${segs.map((sg) => `<polyline fill="none" stroke="${esc(color)}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${sg.map(pt).join(' ')}"/>`).join('')}
+      ${segs.map((sg) => `<polyline class="tr" pathLength="100" fill="none" stroke="${esc(color)}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" points="${sg.map(pt).join(' ')}"/>`).join('')}
       <circle cx="${fx}" cy="${fy}" r="5" fill="#22c55e" stroke="#fff" stroke-width="2"/>
-      <circle cx="${lx}" cy="${ly}" r="5.5" fill="${esc(color)}" stroke="#fff" stroke-width="2"/>
+      <circle class="fin" cx="${lx}" cy="${ly}" r="5.5" fill="${esc(color)}" stroke="#fff" stroke-width="2"/>
     </svg></div>`;
   }
   function showSummary(s) {
@@ -2943,16 +2951,14 @@
       : antes.length >= 2 && st.walked > 200 && st.walked > maxDe('walked') ? PM.t('Récord: tu paseo más largo') : '';
     const extra = [st.captures ? `🏛️ ${st.captures} ${st.captures === 1 ? 'lugar' : 'lugares'}` : '', st.conquests ? `🚩 ${st.conquests} ${st.conquests === 1 ? 'barrio conquistado' : 'barrios conquistados'}` : '',
       st.repassed ? `🔥 ${PM.fmtDist(st.repassed)} repasados` : '', st.bestCombo > 1 ? `✖️ combo x${st.bestCombo}` : '', kmh > 0.5 && kmh < 25 ? `⚡ ${PM.dec(kmh, 1)} km/h` : ''].filter(Boolean);
-    openSheet('🏁 Paseo completado', `
+    // (rediseño 7-dic-2026: una sola coreografía. Tu recorrido se dibuja en 2 s, UNA cifra grande —los metros de calles nuevas, que
+    // cuentan desde cero— y el resto en una línea discreta. Antes, cuatro tarjetas iguales)
+    openSheet('Paseo completado', `
       ${record ? `<div class="sum-record">🏅 ${esc(record)}</div>` : ''}
-      <p class="muted">${new Date(s.start).toLocaleString(PM.LOCALE, { dateStyle: 'medium', timeStyle: 'short' })}${movMs < s.elapsed - 60000 ? ` · total ${fmtTime(s.elapsed)}` : ''}</p>
-      ${miniTrackSVG(s.track, paintColor())}
-      <div class="stats cuatro">
-        <div><b>${PM.fmtDist(st.walked)}</b><small>caminados</small></div>
-        <div><b>${PM.fmtDist(st.painted)}</b><small>calles nuevas</small></div>
-        <div><b>${fmtTime(movMs)}</b><small>en movimiento</small></div>
-        <div><b>+${PM.fmtNum(st.pts)}</b><small>puntos</small></div>
-      </div>
+      ${miniTrackSVG(s.track, paintColor()).replace('class="sum-hero"', 'class="sum-hero dibuja"')}
+      <div class="sum-big"><b id="sum-n" data-n="${Math.round(st.painted || 0)}">${PM.fmtDist(st.painted > 0 ? 0 : 0)}</b><span>calles nuevas</span></div>
+      <p class="sum-linea"><span><b>${PM.fmtDist(st.walked)}</b> <small>caminados</small></span><span><b>${fmtTime(movMs)}</b> <small>en movimiento</small></span><span><b>+${PM.fmtNum(st.pts)}</b> <small>puntos</small></span></p>
+      <p class="muted sum-fecha">${new Date(s.start).toLocaleString(PM.LOCALE, { dateStyle: 'medium', timeStyle: 'short' })}${movMs < s.elapsed - 60000 ? ` · total ${fmtTime(s.elapsed)}` : ''}</p>
       ${extra.length ? `<p class="sum-extra">${extra.map((x) => `<span>${x}</span>`).join(' · ')}</p>` : ''}
       ${caps.length ? `<div class="sum-caps">${caps.map(([id, r]) => { const rc = (W.RARITY[r.rarity] || W.RARITY.comun).color; return `<button class="sum-cap" data-cid="${esc(id)}" style="--sc-c:${rc}"><span>${esc(r.emoji || '📍')}</span><b>${esc(r.name)}</b></button>`; }).join('')}</div>` : ''}
       <div class="sum-barrio">
@@ -2967,12 +2973,16 @@
       ${st.unidos ? `<p class="muted">🧩 Repaso: he unido ${st.unidos} ${st.unidos === 1 ? 'corte' : 'cortes'} de lo pintado (esquinas y trozos sueltos).</p>` : ''}
       ${st.painted > 0 ? '' : '<p class="muted">Hoy no pintaste calles nuevas: prueba por calles que aún estén grises.</p>'}
       <div class="sum-acts">
-        ${s.elapsed >= 120000 ? '<button class="btn on" id="sum-detail">🎬 Vídeo y estadísticas</button>' : ''}
-        ${(s.track || []).filter(Boolean).length > 1 ? '<button class="btn" id="sum-share">📤 Compartir</button>' : ''}
-        <button class="btn" id="sum-close">🗺️ Al mapa</button>
+        ${(s.track || []).filter(Boolean).length > 1 ? '<button class="btn primary" id="sum-share">Compartir</button>' : ''}
+        ${s.elapsed >= 120000 ? '<button class="btn" id="sum-detail">Vídeo y estadísticas</button>' : ''}
+        <button class="btn" id="sum-close">Al mapa</button>
       </div>`);
     // (las barras suben desde el «antes» una sola vez, 0,9 s)
-    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('#sheet .bar i.sube[data-a]').forEach((i) => { i.style.transition = 'width .9s cubic-bezier(.2,.8,.2,1)'; i.style.width = i.dataset.a + '%'; })));
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('#sheet .bar i.sube[data-a]').forEach((i) => { i.style.transition = 'width .9s 1.2s cubic-bezier(.2,.8,.2,1)'; i.style.width = i.dataset.a + '%'; })));
+    // la cifra grande cuenta desde cero mientras se dibuja el recorrido (1,4 s, frenando al final)
+    { const nEl = $('#sum-n'), obj = +(nEl && nEl.dataset.n) || 0;
+      if (nEl && obj > 0 && !reduceMotion) { const t0 = performance.now() + 350; requestAnimationFrame(function paso(now) { const k = Math.max(0, Math.min(1, (now - t0) / 1400)), e = 1 - Math.pow(1 - k, 4); if (nEl.isConnected) nEl.textContent = PM.fmtDist(Math.round(obj * e)); if (k < 1 && nEl.isConnected) requestAnimationFrame(paso); }); }
+      else if (nEl) nEl.textContent = PM.fmtDist(obj); }
     if ($('#sum-share')) $('#sum-share').addEventListener('click', () => compartirPaseo(s, record));
     if ($('#sum-detail')) $('#sum-detail').addEventListener('click', () => openWalk(S().walks.find((w) => w.id === String(s.start))));
     if ($('#sum-close')) $('#sum-close').addEventListener('click', closeSheet);
@@ -3269,7 +3279,16 @@
       setT('#barrio-pct', !B ? '' : grande ? 'barrio enorme' : !done ? 'calculando…' : B.total ? PM.dec(pr * 100, 1) + ' %' : 'sin calles');
       medallaBtn(bq && B ? bq.id : null, done && B && B.total ? pr : null);
       setW('#barrio-bar i', (pr * 100).toFixed(1) + '%');
-      if (t.city) {
+      // (rediseño 7-dic-2026, «a X m»: pintando, si la siguiente medalla del barrio está a menos de 2 km de calles, la línea de la ciudad
+      // dice cuánto falta. La meta a la vista es lo que más engancha)
+      const meta = session && !session.paused && done && B && B.total && bq ? metaBarrio(bq.id, pr) : null;
+      const falta = meta ? Math.max(0, (meta.min - pr) * B.total) : 0;
+      if (meta && falta > 0 && falta <= 2000) {
+        setT('#city', PM.t('Te faltan {m} para {r}', { m: PM.fmtDist(Math.ceil(falta / 10) * 10), r: meta.ic }));
+        hudSet('cityT', '#city', (e, x) => { e.title = x; }, PM.t('Te faltan {m} para {r}', { m: PM.fmtDist(Math.ceil(falta / 10) * 10), r: PM.t(meta.name) }));
+        document.getElementById('city').classList.add('meta');
+      } else if (t.city) {
+        document.getElementById('city').classList.remove('meta');
         if (begun) albumPisado(t);
         // (en corto, con el dato a la vista: «🏙️ Cornellà · 0,4 %»; antes «Cornellà de Llobregat · 0,…» se cortaba justo en el
         // número. El nombre entero y los km de calles, en el título)
@@ -3412,14 +3431,20 @@
     o.querySelector('.emoji').textContent = item.emoji;
     o.querySelector('h2').textContent = item.title;
     o.querySelector('p').textContent = item.sub;
+    // (conquista y rango de barrio: el gran momento. Sello con la medalla que cae, el nombre del barrio en grande y el mapa a la vista
+    // por arriba, con tu barrio encuadrado y lleno de tu color —conquestFX—. Rediseño del 7-dic-2026)
+    o.classList.toggle('conq', !!item.conq);
+    o.querySelector('.kick').textContent = item.conq ? item.conq.kick : '';
+    if (item.conq) o.style.setProperty('--cq', item.conq.col || paintColor());
     o.classList.add('show');
-    confetti();
+    confetti(item.conq ? { n: 220 } : {});
     if (item.sound && PM.sound && PM.sound[item.sound]) PM.sound[item.sound]();
     else PM.sound.fanfare();
     PM.vibrate([100, 60, 100, 60, 300]);
   }
   function closeCelebrate() {
     const o = $('#celebrate');
+    if (o.classList.contains('conq') && fxVuelta) { fxVuelta = false; setTimeout(recenter, 300); }
     o.classList.remove('show');
     clearTimeout(celebrateT); celebrateT = null;
     if (celebrateQ.length) celebrateT = setTimeout(() => { celebrateT = null; const nx = celebrateQ.shift(); if (nx) showCelebrateNow(nx); }, 220);
@@ -3434,7 +3459,7 @@
   }
   function celebrate(title, sub, emoji, opts) {
     const o = $('#celebrate');
-    const item = { title, sub, emoji, sound: opts && opts.sound };
+    const item = { title, sub, emoji, sound: opts && opts.sound, conq: opts && opts.conq };
     if (o.classList.contains('show') || celebrateT) { celebrateQ.push(item); return; }
     showCelebrateNow(item);
   }
@@ -3545,7 +3570,7 @@
         refreshFlag(d.key);
         (S().barrioRank = S().barrioRank || {})[d.key] = 0; PM.state.save();
         conquestFX(d.key);
-        setTimeout(() => celebrate('¡Barrio conquistado! 🥉', `${d.name || 'Este barrio'} es tuyo: has pintado el 60 % de sus calles. Rango Bronce. +2000 · Plata al 80 %, Oro al 90 %`, '🚩'), 1700);
+        setTimeout(() => celebrate(d.name || PM.t('Este barrio'), 'Has pintado el 60 % de sus calles. Rango Bronce. +2000 · Plata al 80 %, Oro al 90 %', '🥉', { conq: { kick: '¡Barrio conquistado!', col: PM.RANKS[0].color } }), 1900);
         break;
       case 'perfect':
         toast(`💯 ¡${PM.esc(d.name)} pintado al 100 %! +1000`, 'gold', 4000);
@@ -3973,6 +3998,12 @@
   // «Casi lo tienes» (mejoras de enganche, 30-nov-2026): a menos de 15 puntos —y de 1,5 km— de la siguiente meta del barrio, el mapa
   // marca las calles sin pintar más cercanas que suman justo lo que falta, y un aviso lo dice una vez. Se recalcula como mucho
   // cada 15 s (o al cambiar de barrio o avanzar medio punto)
+  // la siguiente medalla del barrio: bronce (conquistarlo, 60 %) si aún no es tuyo; si no, la del rango siguiente (hasta oro)
+  function metaBarrio(id, pr) {
+    if (!S().conqueredB[id]) return pr < RANKS[0].min ? RANKS[0] : null;
+    const r = rankOf(id);
+    return r < 2 && pr < RANKS[r + 1].min ? RANKS[r + 1] : null;
+  }
   let casi = { id: null, t: 0, pr: -1, m: 0 };
   function limpiarCasi() { if (casi.id) { casi = { id: null, t: 0, pr: -1, m: 0 }; setSrc('pm-casi', FC([])); } }
   function marcarCasi(id, pr, B, left, goal) {

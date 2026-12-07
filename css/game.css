@@ -1022,3 +1022,48 @@ body.dark .tesoro { background: none; }
 .tesoro .ts-in { display: block; width: 38px; height: 38px; border-radius: 50%; background: #fff; line-height: 38px; text-align: center;
   box-shadow: 0 0 0 3px #f59e0b, 0 6px 16px rgba(15, 23, 42, .3); animation: tesoroSale .9s cubic-bezier(.3, 1.5, .5, 1) both; }
 body.dark .tesoro .ts-in { background: #1e293b; }
+
+/* Conquista de barrio: el gran momento (rediseño del 7-dic-2026). El mapa, arriba y a la vista con tu barrio encuadrado y lleno de tu
+   color; abajo, el sello de la medalla que cae y se dibuja, el aviso y el nombre del barrio en grande */
+#celebrate .kick:empty, #celebrate:not(.conq) .sello svg { display: none; }
+#celebrate .sello { position: relative; display: inline-grid; place-items: center; }
+#celebrate.conq { place-items: end center; background: linear-gradient(to top, rgba(8, 10, 18, .97) 0%, rgba(8, 10, 18, .95) 36%, rgba(8, 10, 18, .6) 52%, rgba(8, 10, 18, .1) 72%, transparent 100%);
+  backdrop-filter: none; -webkit-backdrop-filter: none; }
+#celebrate.conq .in { max-width: 420px; width: 100%; padding: 0 24px calc(34px + var(--safe-bottom)); }
+#celebrate.conq .sello { width: 120px; height: 120px; margin-bottom: 6px; }
+#celebrate.conq .sello svg { position: absolute; inset: 0; transform: rotate(-90deg); overflow: visible; }
+#celebrate.conq .sello circle { fill: color-mix(in srgb, var(--cq) 18%, #0b0e16); stroke: var(--cq); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 12px var(--cq)); }
+#celebrate.conq.show .sello circle { animation: selloTraza .9s .25s cubic-bezier(.6, 0, .2, 1) forwards; }
+#celebrate.conq .emoji { font-size: 64px; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .5)); }
+#celebrate.conq.show .emoji { animation: selloCae .55s cubic-bezier(.3, 1.6, .5, 1) both; }
+#celebrate.conq .kick { font-size: var(--fs-s); font-weight: 800; letter-spacing: .01em; color: var(--cq); filter: brightness(1.25); margin-bottom: 2px; }
+#celebrate.conq h2 { font-size: clamp(32px, 10vw, 44px); font-weight: 900; letter-spacing: -.03em; line-height: 1.02; margin: 0 0 10px; text-shadow: 0 4px 30px rgba(0, 0, 0, .5); text-wrap: balance; }
+#celebrate.conq p { font-size: var(--fs-s); color: rgba(255, 255, 255, .78); margin-bottom: 16px; text-wrap: balance; }
+#celebrate.conq.show .in { animation: none; }
+#celebrate.conq.show :is(.kick, h2, p, small) { animation: conqSube .5s cubic-bezier(.2, .8, .2, 1) both; }
+#celebrate.conq.show .kick { animation-delay: .35s; } #celebrate.conq.show h2 { animation-delay: .45s; }
+#celebrate.conq.show p { animation-delay: .6s; } #celebrate.conq.show small { animation-delay: 1.2s; }
+@keyframes selloTraza { to { stroke-dashoffset: 0; } }
+@keyframes selloCae { 0% { transform: scale(2.4) rotate(-18deg); opacity: 0; } 60% { transform: scale(.92) rotate(3deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes conqSube { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #celebrate.conq.show :is(.emoji, .kick, h2, p, small, .sello circle) { animation: none; stroke-dashoffset: 0; } }
+/* «Te faltan 340 m para 🥉»: la meta a la vista, en el ámbar de las calles que te faltan (pm-casi) */
+#city.meta { color: #b45309; font-weight: 800; animation: metaLat 1.2s ease-out 1; }
+body.dark #city.meta { color: #fbbf24; }
+@keyframes metaLat { 0% { opacity: 0; transform: translateY(3px); } 100% { opacity: 1; transform: none; } }
+
+/* Resumen del paseo: tu recorrido se dibuja, una cifra grande que cuenta y el resto en una línea (rediseño del 7-dic-2026) */
+.sum-hero.dibuja .tr { stroke-dasharray: 100; stroke-dashoffset: 100; animation: trazoDibuja 1.8s .25s cubic-bezier(.45, 0, .2, 1) forwards; }
+.sum-hero.dibuja .fin { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: finPop .45s 1.95s cubic-bezier(.3, 1.8, .5, 1) forwards; }
+@keyframes trazoDibuja { to { stroke-dashoffset: 0; } }
+@keyframes finPop { to { transform: scale(1); } }
+.sum-big { display: flex; flex-direction: column; align-items: center; margin: var(--sp-4) 0 var(--sp-1); line-height: 1; }
+.sum-big b { font-size: 56px; font-weight: 900; letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--text); }
+.sum-big span { margin-top: 6px; font-size: var(--fs-s); font-weight: 800; color: var(--paint); }
+.sum-linea { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 16px; margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-s); }
+.sum-linea b { font-variant-numeric: tabular-nums; color: var(--text); }
+.sum-linea small { color: var(--muted); font-size: var(--fs-s); }
+.sum-fecha { text-align: center; margin: 0 0 var(--sp-4); font-size: var(--fs-xs); }
+.sum-acts .btn.primary { order: -1; }
+@media (prefers-reduced-motion: reduce) { .sum-hero.dibuja .tr { animation: none; stroke-dashoffset: 0; } .sum-hero.dibuja .fin { animation: none; transform: none; } }
