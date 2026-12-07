@@ -617,3 +617,8 @@ PM.compartirImagen = async function (url, nombre, texto) {
     return true;
   } catch (e) { return false; }
 };
+
+// La letra de las imágenes que se comparten (póster, hitos, resumen): la propia de la app (Bricolage Grotesque, game.css) para
+// títulos y cifras —de 700 para arriba—, la del sistema para el resto. Se carga al arrancar: un lienzo no espera a las fuentes.
+PM.fuente = (w, px) => (w >= 700 ? `${Math.min(w, 800)} ${px}px "PM Display", ` : `${w} ${px}px `) + 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+try { if (typeof document !== 'undefined' && document.fonts && document.fonts.load) document.fonts.load('800 40px "PM Display"').catch(() => {}); } catch (e) { /* sin fuentes: la del sistema */ }

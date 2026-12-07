@@ -88,7 +88,7 @@ PM.fiesta = (function () {
     x.save(); x.translate(W / 2, 560); x.globalAlpha = 0.13; x.fillStyle = '#fff';
     for (let i = 0; i < 18; i++) { x.rotate(Math.PI / 9); x.beginPath(); x.moveTo(0, 0); x.lineTo(-60, -900); x.lineTo(60, -900); x.closePath(); x.fill(); }
     x.restore();
-    const font = (w, s) => `${w} ${s}px Inter, system-ui, sans-serif`;
+    const font = PM.fuente;
     x.textAlign = 'center'; x.fillStyle = '#fff';
     x.font = font(800, 46); x.globalAlpha = 0.9; x.fillText(d.rango ? PM.t('¡NUEVO RANGO!') : PM.t('¡NUEVO HITO!'), W / 2, 200); x.globalAlpha = 1;
     if (d.rango) {

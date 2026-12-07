@@ -85,7 +85,7 @@ PM.poster = (function () {
     if (T.paper) { c.lineWidth = 1.5; c.strokeRect(MAP.x - 16, MAP.y - 16, MAP.w + 32, MAP.h + 32); }
     // título y cifras
     const cx = PW / 2; let y = MAP.y + MAP.h + 210;
-    const font = (w, px) => `${w} ${px}px "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif`;
+    const font = PM.fuente;
     c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = T.text;
     const title = D.title.toUpperCase();
     let px = 170; c.font = font(800, px);

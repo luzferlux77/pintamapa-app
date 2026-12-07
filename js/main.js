@@ -3013,7 +3013,7 @@
   async function compartirPaseo(s, record) {
     const st = s.st, color = paintColor(), W0 = 1080, H0 = 1350;
     const cv = document.createElement('canvas'); cv.width = W0; cv.height = H0;
-    const x = cv.getContext('2d'), font = (w, px) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+    const x = cv.getContext('2d'), font = PM.fuente;
     const g = x.createLinearGradient(0, 0, 0, H0); g.addColorStop(0, '#0f172a'); g.addColorStop(1, '#1e293b');
     x.fillStyle = g; x.fillRect(0, 0, W0, H0);
     // el trazo

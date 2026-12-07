@@ -1157,3 +1157,22 @@ body.dark .hoy-fila em { color: var(--gold); }
 .pf-fila div { flex: 1; min-width: 0; } .pf-fila b { display: block; font-size: var(--fs-s); } .pf-fila small { font-size: var(--fs-xs); color: var(--muted); }
 .pf-fila em { font-style: normal; font-size: 20px; color: var(--muted); }
 .pf-fila + .pf-card, .pf-fila + .pf-week { margin-top: 12px; }
+
+/* TIPOGRAFÍA PROPIA (rediseño, 7-dic-2026): Bricolage Grotesque (SIL OFL, www/fonts/OFL-Bricolage-Grotesque.txt), con ejes de
+   peso, anchura y tamaño óptico. Solo para lo que se mira de lejos —títulos, cifras, el logo—; el texto corrido sigue con la letra
+   del sistema, que se lee mejor en pequeño. Sin cursivas: la fuente no tiene, y las cursivas falsas deforman las cifras */
+@font-face { font-family: 'PM Display'; font-style: normal; font-display: swap; font-weight: 200 800; font-stretch: 75% 100%;
+  src: url(../fonts/bricolage-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'PM Display'; font-style: normal; font-display: swap; font-weight: 200 800; font-stretch: 75% 100%;
+  src: url(../fonts/bricolage-latin-ext.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+:root { --f-disp: 'PM Display', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.logo, #sheet h3, #celebrate h2, .lvl-big h2, .pf-who h2,
+#combo b, .float, .lvl, .lvl-big > b, .s-pint span, .sum-big b, .pf-mapa-t b, .pf-cifra b, .hm-stats b, .hm-who > b {
+  font-family: var(--f-disp); font-optical-sizing: auto; font-style: normal; }
+/* las cifras grandes, algo estrechas y con dígitos del mismo ancho (el contador no baila al subir) */
+#combo b, .s-pint span, .sum-big b, .pf-mapa-t b, .pf-cifra b, .hm-stats b, .lvl, .lvl-big > b { font-stretch: 88%; font-variant-numeric: tabular-nums; font-weight: 800; }
+.logo { letter-spacing: -.035em; font-weight: 800; }
+#sheet h3 { letter-spacing: -.02em; font-weight: 750; }
+#celebrate h2 { letter-spacing: -.02em; }

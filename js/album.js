@@ -530,7 +530,7 @@ PM.album = (function () {
     .ab-fila.aqui { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
     .ab-aqui { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 99px; background: var(--accent); color: #fff; font-style: normal; font-size: 12px; font-weight: 700; vertical-align: middle; }
     .ab-mini { grid-row: 1 / 4; width: 58px; height: 58px; border-radius: 10px; background: var(--btn, #e6eaf2) center / cover no-repeat; }
-    .ab-fn { font-size: 15.5px; font-weight: 800; overflow-wrap: break-word; }
+    .ab-fn { font-family: var(--f-disp, system-ui); font-optical-sizing: auto; font-size: 16px; font-weight: 750; letter-spacing: -.01em; overflow-wrap: break-word; }
     .ab-fc { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; } .ab-fc small { font-weight: 700; color: var(--muted); }
     .ab-fila .ab-bar { grid-column: 2 / 4; }
     .ab-fs { grid-column: 2 / 4; font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -552,7 +552,7 @@ PM.album = (function () {
     .ab-velo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,14,24,0) 28%, rgba(10,14,24,.72) 100%); }
     .ab-tit { position: absolute; left: 0; right: 10px; bottom: 10px; color: #fff; }
     .ab-tit small { display: block; margin: 0 0 2px 14px; font-size: 12px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
-    .ab-tit b { display: inline-block; max-width: 100%; box-sizing: border-box; padding: 3px 20px 5px 14px; font-size: 28px; line-height: 1.02; font-weight: 900; font-style: italic; letter-spacing: -1px; overflow-wrap: anywhere;
+    .ab-tit b { display: inline-block; max-width: 100%; box-sizing: border-box; padding: 3px 20px 5px 14px; font-size: 28px; line-height: 1.02; font-family: var(--f-disp, system-ui); font-optical-sizing: auto; font-weight: 800; font-style: normal; letter-spacing: -.03em; overflow-wrap: anywhere;
       background: var(--paint, #2563eb); clip-path: polygon(0 5%, 22% 0, 48% 6%, 74% 1%, 97% 5%, 100% 30%, 96% 52%, 100% 76%, 95% 96%, 70% 100%, 44% 94%, 20% 100%, 0 95%); }
     .ab-tit b.largo { font-size: 22px; letter-spacing: -.5px; }
     .ab-cifras { display: flex; align-items: center; gap: 14px; margin: 10px 2px 2px; }
@@ -588,7 +588,7 @@ PM.album = (function () {
     .ab-dh::-webkit-details-marker { display: none; }
     .ab-dis[open] > .ab-dh { position: sticky; top: calc(var(--ab-tope, 0px) + var(--ab-barh)); z-index: 3; border-bottom: 1px solid var(--line); }
     .ab-dh > i:first-child { grid-row: 1 / 3; align-self: stretch; border-radius: 2px; background: var(--c); }
-    .ab-dh span { overflow-wrap: break-word; } .ab-dh small { font-size: 13px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .ab-dh span { overflow-wrap: break-word; font-family: var(--f-disp, system-ui); font-optical-sizing: auto; font-weight: 750; letter-spacing: -.01em; } .ab-cifras > b { font-family: var(--f-disp, system-ui); font-optical-sizing: auto; font-stretch: 88%; font-variant-numeric: tabular-nums; } .ab-dh small { font-size: 13px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
     .ab-dh .ab-bar { grid-column: 2 / 5; height: 4px; } .ab-dh .ab-bar em { background: var(--c); }
     .ab-chev { font-style: normal; font-size: 13px; color: var(--muted); transition: transform .15s; }
     .ab-dis:not([open]) > .ab-dh .ab-chev, .ab-barrio:not([open]) > .ab-bh .ab-chev { transform: rotate(-90deg); }
