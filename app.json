@@ -1,10 +1,10 @@
 {
-  "version": "0.9.71",
-  "notes": "Pintado: al cruzar recto una calle o una avenida con mediana ya no se pintan las calles de alrededor por las que no pasaste",
+  "version": "0.9.72",
+  "notes": "Motor de pintado más robusto: no se cuelga con lecturas imposibles, menos pintado de más, un rebote suelto no corta y al cruzar una avenida la calle nueva se pinta desde donde entras",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.71/pintamapa-web-0.9.71.zip",
-  "checksum": "c7c0c02684ab1bf9a57825b16d7bf9e41ae5a66d1f730372ef3c1c6e516e46d6",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.71/PintaMapa-v0.9.71.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.72/pintamapa-web-0.9.72.zip",
+  "checksum": "fa1f72f34d2e25250cc441912f45de03635ef880c66756d15f12c7e890fab66a",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.72/PintaMapa-v0.9.72.apk"
 }

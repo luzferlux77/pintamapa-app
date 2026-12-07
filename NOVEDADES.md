@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.72 · 7 de diciembre de 2026
+- Motor de pintado más robusto: no se cuelga con lecturas imposibles, menos pintado de más, un rebote suelto no corta y al cruzar una avenida la calle nueva se pinta desde donde entras
+
 ## v0.9.71 · 7 de diciembre de 2026
 - Pintado: al cruzar recto una calle o una avenida con mediana ya no se pintan las calles de alrededor por las que no pasaste
 
