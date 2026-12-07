@@ -146,10 +146,12 @@ Q120560: { building: 'basilica' }, Q22746: { leisure: 'park' }, Q143912: { histo
  SERVICE wikibase:box { ?item wdt:P625 ?coord. bd:serviceParam wikibase:cornerSouthWest "Point(${w} ${s})"^^geo:wktLiteral. bd:serviceParam wikibase:cornerNorthEast "Point(${e} ${n})"^^geo:wktLiteral. }
  ?art schema:about ?item; schema:isPartOf/wikibase:wikiGroup "wikipedia".
  FILTER NOT EXISTS { ?item wdt:P1082 [] } 
- FILTER (!EXISTS { ?item wdt:P576 [] } || EXISTS { ?item wdt:P1435 [] }) FILTER NOT EXISTS { ?item wdt:P5817 wd:Q56556915 }
+ FILTER (!EXISTS { ?item wdt:P576 [] } || EXISTS { ?item wdt:P1435 [] }) FILTER NOT EXISTS { ?item wdt:P5817 wd:Q56556915 } FILTER (!EXISTS { ?item wdt:P3999 ?cierre FILTER (YEAR(?cierre) >= 1990) } || EXISTS { ?item wdt:P1435 [] } || EXISTS { ?item wdt:P5817 wd:Q55654238 }) FILTER (NOT EXISTS { ?item wdt:P5817 ?est. VALUES ?est { wd:Q104664889 wd:Q56651571 wd:Q11639308 wd:Q63065035 wd:Q12377751 } } || EXISTS { ?item wdt:P1435 [] })
  OPTIONAL { ?item wdt:P1435 ?h } OPTIONAL { ?item wdt:P31 ?c } OPTIONAL { ?item wdt:P571|wdt:P1619 ?inc } OPTIONAL { ?item wdt:P195 ?col } OPTIONAL { ?item wdt:P1174 ?vis } OPTIONAL { ?item wdt:P84 ?arq }
  SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en,fr,ca,de,it,pt,nl,mul". }
 } GROUP BY ?item ?itemLabel ?coord`;   // (P576 / derribado: lo que ya cerró o no existe no sale; las estaciones las decide parse: el metro y los tranvías, nunca)
+  // (y desde el 7-dic-2026, tampoco lo que tiene fecha oficial de cierre P3999 de 1990 en adelante —las antiguas suelen ser de otra función: la cárcel de Cork, hoy museo— salvo si consta «en funcionamiento», ni lo que está
+  // permanentemente cerrado, fuera de servicio, clausurado, abandonado o en obras: P5817. El patrimonio protegido sí, se ve desde fuera)
   }
 
   // (año: el más antiguo entre «fundación» P571 e «inauguración» P1619: las estaciones —la de Cornellà, de 1855— y
@@ -162,7 +164,7 @@ Q120560: { building: 'basilica' }, Q22746: { leisure: 'park' }, Q143912: { histo
    SERVICE wikibase:box { ?item wdt:P625 ?coord. bd:serviceParam wikibase:cornerSouthWest "Point(${w} ${s})"^^geo:wktLiteral. bd:serviceParam wikibase:cornerNorthEast "Point(${e} ${n})"^^geo:wktLiteral. }
    ?item wikibase:sitelinks ?sl. FILTER(?sl >= ${minSl})
    FILTER NOT EXISTS { ?item wdt:P1082 [] } 
-   FILTER (!EXISTS { ?item wdt:P576 [] } || EXISTS { ?item wdt:P1435 [] }) FILTER NOT EXISTS { ?item wdt:P5817 wd:Q56556915 }
+   FILTER (!EXISTS { ?item wdt:P576 [] } || EXISTS { ?item wdt:P1435 [] }) FILTER NOT EXISTS { ?item wdt:P5817 wd:Q56556915 } FILTER (!EXISTS { ?item wdt:P3999 ?cierre FILTER (YEAR(?cierre) >= 1990) } || EXISTS { ?item wdt:P1435 [] } || EXISTS { ?item wdt:P5817 wd:Q55654238 }) FILTER (NOT EXISTS { ?item wdt:P5817 ?est. VALUES ?est { wd:Q104664889 wd:Q56651571 wd:Q11639308 wd:Q63065035 wd:Q12377751 } } || EXISTS { ?item wdt:P1435 [] })
  } ORDER BY DESC(?sl) LIMIT ${limit || 400} }
  OPTIONAL { ?item wdt:P1435 ?h } OPTIONAL { ?item wdt:P31 ?c } OPTIONAL { ?item wdt:P571|wdt:P1619 ?inc } OPTIONAL { ?item wdt:P195 ?col } OPTIONAL { ?item wdt:P1174 ?vis } OPTIONAL { ?item wdt:P84 ?arq }
  SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en,fr,ca,de,it,pt,nl,mul". }
@@ -183,7 +185,7 @@ Q120560: { building: 'basilica' }, Q22746: { leisure: 'park' }, Q143912: { histo
  VALUES ?item { ${ids.map((q) => 'wd:' + q).join(' ')} }
  ?item wdt:P625 ?coord; wikibase:sitelinks ?sl.
  FILTER NOT EXISTS { ?item wdt:P1082 [] }
- FILTER (!EXISTS { ?item wdt:P576 [] } || EXISTS { ?item wdt:P1435 [] }) FILTER NOT EXISTS { ?item wdt:P5817 wd:Q56556915 }
+ FILTER (!EXISTS { ?item wdt:P576 [] } || EXISTS { ?item wdt:P1435 [] }) FILTER NOT EXISTS { ?item wdt:P5817 wd:Q56556915 } FILTER (!EXISTS { ?item wdt:P3999 ?cierre FILTER (YEAR(?cierre) >= 1990) } || EXISTS { ?item wdt:P1435 [] } || EXISTS { ?item wdt:P5817 wd:Q55654238 }) FILTER (NOT EXISTS { ?item wdt:P5817 ?est. VALUES ?est { wd:Q104664889 wd:Q56651571 wd:Q11639308 wd:Q63065035 wd:Q12377751 } } || EXISTS { ?item wdt:P1435 [] })
  OPTIONAL { ?item wdt:P1435 ?h } OPTIONAL { ?item wdt:P31 ?c } OPTIONAL { ?item wdt:P571|wdt:P1619 ?inc } OPTIONAL { ?item wdt:P195 ?col } OPTIONAL { ?item wdt:P1174 ?vis } OPTIONAL { ?item wdt:P84 ?arq }
  SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en,fr,ca,de,it,pt,nl,mul". }
 } GROUP BY ?item ?itemLabel ?coord ?sl`;
