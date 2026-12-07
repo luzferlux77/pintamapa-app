@@ -723,5 +723,7 @@ PM.game = (function () {
     paintPiece, pintarGemela, enCalma, repass, tileProgress, cityProgress, barrioProgress, checkBarrio, checkSets, photoTaken, visitLandmark, ensureDaily, openChest, addWalk, tickCombo, comboLeftMs,
     get combo() { return combo; },
     comboMult,
+    // el texto de una misión escrito ahora (las guardadas llevan el de su día: «Camina 4,00 km» antes del 7-dic-2026)
+    textoMision: (m) => { const t = MISSION_TEMPLATES.find((x) => x.type === m.type); return t ? t.text(m.goal) : m.text; },
   };
 })();

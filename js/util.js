@@ -79,8 +79,12 @@ PM.rachaViva = function (st) {
 // número con decimales a la manera de cada idioma (1,10 en castellano; 1.10 en inglés)
 PM._decF = {};
 PM.dec = (n, d = 1) => (PM._decF[d] || (PM._decF[d] = new Intl.NumberFormat(PM.LOCALE || 'es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }))).format(n);
+// sin ceros de relleno: «4 km», «1,1 km», «1,25 km» (no «4,00 km»; rediseño del 7-dic-2026)
+PM._decZ = {};
 PM.fmtDist = function (m) {
-  return m >= 1000 ? PM.dec(m / 1000, m >= 10000 ? 1 : 2) + ' km' : Math.round(m) + ' m';
+  if (m < 1000) return Math.round(m) + ' m';
+  const d = m >= 10000 ? 1 : 2, k = Math.round(m / 1000 * 10 ** d) / 10 ** d;
+  return (PM._decZ[d] || (PM._decZ[d] = new Intl.NumberFormat(PM.LOCALE || 'es-ES', { maximumFractionDigits: d }))).format(k) + ' km';
 };
 
 // Textos que vienen de fuera (nombres de lugares, barrios, ciudades, pintores, copias importadas, la nube): nunca pueden

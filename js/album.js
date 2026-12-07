@@ -441,6 +441,18 @@ PM.album = (function () {
         }));
         const llenar = (el) => { el.dataset.h = '1'; foto(el); };
         const mios = out.querySelectorAll('.ab-c.tengo');
+        const quieto = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        mios.forEach((el, i) => {
+          el.style.setProperty('--rd', (Math.min(i, 12) * 0.07).toFixed(2) + 's');
+          if (quieto) return;
+          const mueve = (ev) => {
+            const r = el.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width - 0.5, y = (ev.clientY - r.top) / r.height - 0.5;
+            el.classList.add('inclina'); el.style.setProperty('--ry', (x * 16).toFixed(1) + 'deg'); el.style.setProperty('--rx', (-y * 16).toFixed(1) + 'deg');
+          };
+          const suelta = () => { el.classList.remove('inclina'); el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); };
+          el.addEventListener('pointerdown', mueve); el.addEventListener('pointermove', (ev) => { if (ev.pressure || ev.pointerType === 'mouse') mueve(ev); });
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => el.addEventListener(t, suelta));
+        });
         if ('IntersectionObserver' in window) {
           obs = new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { obs.unobserve(x.target); llenar(x.target); } }), { rootMargin: '300px 0px' });
           mios.forEach((el) => obs.observe(el));
@@ -605,15 +617,26 @@ PM.album = (function () {
     .ab-c.tengo b { margin: 6px 7px 0; font-size: 12px; line-height: 1.25; font-weight: 700; overflow-wrap: break-word; }
     .ab-c.tengo small { margin: 2px 7px 0; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
     .ab-c.brilla .ab-ph { box-shadow: inset 0 0 0 2.5px #ffd54a; }
+    /* (rediseño del 7-dic-2026) lámina: un reflejo cruza cada carta al abrir el álbum, se inclina hacia el dedo y en las brillantes es holográfico */
+    .ab-c.tengo { transform: perspective(500px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .25s ease; }
+    .ab-c.tengo.inclina { transition: transform .06s linear; }
+    .ab-c.tengo .ab-ph { overflow: hidden; }
+    .ab-c.tengo .ab-ph::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.55) 48%, transparent 60%) no-repeat; background-size: 250% 100%; background-position: 140% 0; animation: abReflejo 1.1s ease-out var(--rd, 0s) 1 both; }
+    .ab-c.brilla .ab-ph::after { background: linear-gradient(115deg, transparent 20%, rgba(255,120,220,.32) 35%, rgba(255,255,255,.6) 45%, rgba(90,220,255,.32) 55%, rgba(255,230,90,.3) 65%, transparent 80%) no-repeat; background-size: 300% 100%; background-position: calc(50% + var(--ry, 0deg) * 6) 0; animation: abHolo 5s ease-in-out infinite alternate; mix-blend-mode: screen; }
+    @keyframes abReflejo { from { background-position: 140% 0; } to { background-position: -40% 0; } }
+    @keyframes abHolo { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+    @media (prefers-reduced-motion: reduce) { .ab-c.tengo { transform: none; } .ab-c.tengo .ab-ph::after, .ab-c.brilla .ab-ph::after { animation: none; background-position: 140% 0; } }
     .ab-c.tengo.must::before { content: '★'; position: absolute; top: 5px; left: 5px; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(15,23,42,.68); color: #ffd54a; font-size: 11px; }
     .ab-c.demas::after { content: '✦'; position: absolute; top: 5px; right: 5px; z-index: 2; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(15,23,42,.68); color: #fff; font-size: 11px; }
 
     /* lugares que faltan: fichas horizontales compactas (mitad de scroll, mucho más legibles) */
     .ab-faltan { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 7px; margin-top: 8px; }
     .ab-grid + .ab-faltan { margin-top: 10px; }
-    .ab-c.falta { flex-direction: row; align-items: center; gap: 8px; padding: 7px 9px 7px 8px; background: var(--card); border: 0; border-radius: 11px; }
-    .ab-c.falta.must { box-shadow: inset 3px 0 0 #d4a106; }
-    .ab-fph { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--btn, #e6eaf2); font-size: 17px; filter: grayscale(1); opacity: .5; }
+    /* (rediseño del 7-dic-2026) un hueco de cromo: borde punteado del color de su rareza y el dibujo en silueta. El nombre se queda: es la guía */
+    .ab-c.falta { flex-direction: row; align-items: center; gap: 8px; padding: 7px 9px 7px 8px; background: transparent; border: 1.5px dashed color-mix(in srgb, var(--rz) 55%, var(--line)); border-radius: 11px; }
+    .ab-c.falta.must { border-color: #d4a106; background: color-mix(in srgb, #d4a106 6%, transparent); }
+    .ab-fph { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: color-mix(in srgb, var(--rz) 12%, transparent); font-size: 17px; }
+    .ab-fph { color: transparent; text-shadow: 0 0 0 color-mix(in srgb, var(--text) 24%, transparent); }   /* (el emoji, en silueta) */
     .ab-ftxt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
     .ab-ftxt b { font-size: 12px; line-height: 1.22; font-weight: 700; color: var(--text); opacity: .82; overflow-wrap: break-word; }
     .ab-ftxt small { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }

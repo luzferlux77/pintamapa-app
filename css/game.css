@@ -1067,3 +1067,68 @@ body.dark #city.meta { color: #fbbf24; }
 .sum-fecha { text-align: center; margin: 0 0 var(--sp-4); font-size: var(--fs-xs); }
 .sum-acts .btn.primary { order: -1; }
 @media (prefers-reduced-motion: reduce) { .sum-hero.dibuja .tr { animation: none; stroke-dashoffset: 0; } .sum-hero.dibuja .fin { animation: none; transform: none; } }
+
+/* Identidad (rediseño del 7-dic-2026): títulos con carácter, botones del paseo con iconos de línea y el acento en tu color */
+#sheet h3 { font-size: 22px; font-weight: 900; letter-spacing: -.025em; line-height: 1.15; }
+.sbtn svg { width: 22px; height: 22px; fill: currentColor; display: block; margin: auto; }
+.sbtn.stop span { display: grid; place-items: center; }
+#s-start { display: inline-flex; align-items: center; gap: 10px; }
+#s-start .s-ic { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.btn.primary { background: var(--accent); box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 38%, transparent); }
+#session.idle .btn.primary { font-weight: 800; letter-spacing: -.01em; padding: 15px 30px; border-radius: var(--r-pill); }
+/* Inicio: el botón grande con icono de línea, y el empujón («te faltan 47 pts») en tu color en vez de azul fijo */
+.hm-go { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.hm-go .s-ic { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.hm-nudge { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: color-mix(in srgb, var(--accent) 22%, transparent); }
+body.dark .hm-nudge { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 32%, transparent); }
+.btn.newp:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn.newp .s-ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; flex: none; }
+
+/* ===== «Hoy» en un vistazo (rediseño del 7-dic-2026): tres anillos, el cofre, un botón y el detalle en filas finas ===== */
+.mis-head { font-size: var(--fs-s); color: var(--muted); margin: 2px 0 14px; }
+.mh-racha { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+.mh-racha svg { width: 18px; height: 18px; color: #f97316; }
+.mis-timer { font-variant-numeric: tabular-nums; }
+.hoy-anillos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.hoy-an { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center; }
+.hoy-an .an { width: 84px; height: 84px; transform: rotate(-90deg); }
+.hoy-an .an circle { fill: none; stroke-width: 4.2; }
+.hoy-an .an-t { stroke: var(--track); }
+.hoy-an .an-p { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 100; animation: anLlena 1s cubic-bezier(.2, .7, .2, 1) .15s backwards; }
+.hoy-an .an-ic { position: absolute; top: 0; left: 50%; width: 84px; height: 84px; margin-left: -42px; display: grid; place-items: center; color: var(--text); }
+.hoy-an .an-ic svg { width: 28px; height: 28px; }
+.hoy-an.ok .an-p { stroke: var(--accent); }
+.hoy-an.ok .an-ic { color: #fff; }
+.hoy-an.ok .an-ic::before { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: var(--accent); z-index: -1; animation: okPop .45s cubic-bezier(.3, 1.6, .5, 1) 1s backwards; }
+.hoy-an.ok .an-ic { z-index: 0; }
+.hoy-an small { font-size: var(--fs-xs); line-height: 1.25; color: var(--muted); max-width: 100px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hoy-an.ok small { color: var(--text); }
+@keyframes anLlena { from { stroke-dashoffset: 100; } }
+@keyframes okPop { from { transform: scale(.4); opacity: 0; } }
+.hoy-cofre { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: var(--r-m); background: var(--card); margin-bottom: 10px; }
+.hoy-cofre > svg { width: 26px; height: 26px; flex: none; color: #d97706; }
+.hoy-cofre > div { flex: 1; min-width: 0; }
+.hoy-cofre b { display: block; font-size: var(--fs-s); }
+.hoy-cofre small { color: var(--muted); font-size: var(--fs-xs); }
+.hoy-cofre .cofre-pips { margin: 0; }
+.hoy-cofre.listo { background: linear-gradient(135deg, rgba(245, 158, 11, .2), var(--card)); box-shadow: inset 0 0 0 2px #f59e0b; }
+.hoy-cofre.listo > svg { animation: cofreSalta 1.4s ease-in-out infinite; }
+.hoy-cofre.abierto { opacity: .65; }
+@keyframes cofreSalta { 0%, 60%, 100% { transform: none; } 70% { transform: translateY(-4px) rotate(-6deg); } 80% { transform: translateY(0) rotate(5deg); } 90% { transform: rotate(-2deg); } }
+.btn.hoy-cta { width: 100%; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 14px; font-size: 16px; margin: 2px 0 16px; }
+.btn.hoy-cta svg { width: 20px; height: 20px; flex: none; }
+.btn.hoy-cta .s-ic { width: 18px; height: 18px; fill: currentColor; stroke: none; }
+.hoy-lista { margin-bottom: 10px; border-top: 1px solid var(--line); }
+.hoy-fila { display: flex; align-items: baseline; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); font-size: var(--fs-s); }
+.hoy-fila span { flex: 1; min-width: 0; }
+.hoy-fila small { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hoy-fila em { font-style: normal; font-weight: 800; color: var(--gold); min-width: 40px; text-align: right; }
+.hoy-fila.ok span { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+.hoy-temp > svg { width: 22px; height: 22px; flex: none; color: var(--accent); }
+.hoy-tes b { margin-bottom: 2px; }
+.hoy-tes div small { color: var(--muted); font-size: var(--fs-xs); }
+.hoy-tes.ok { opacity: .65; }
+@media (prefers-reduced-motion: reduce) { .hoy-an .an-p, .hoy-an.ok .an-ic::before, .hoy-cofre.listo > svg { animation: none; } }
+.hoy-an .an-p.cero { stroke: transparent; }
+.hoy-fila em { color: #b7791f; }
+body.dark .hoy-fila em { color: var(--gold); }

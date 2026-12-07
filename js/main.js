@@ -566,6 +566,22 @@
     return c.length === 6 ? '#' + ch(0) + ch(2) + ch(4) : paintColor();
   }
 
+  // IDENTIDAD (rediseño del 7-dic-2026): toda la interfaz lleva TU color de pintura —botones, pestaña activa, enlaces—, no un azul
+  // cualquiera. Oscurecido lo justo para que el blanco encima se lea (contraste 4,5:1 como mínimo): un amarillo o un verde lima
+  // claros se vuelven su versión tostada
+  function acentoDe(hex) {
+    const c = String(hex || '').replace('#', '');
+    if (!/^[0-9a-f]{6}$/i.test(c)) return null;
+    let rgb = [0, 2, 4].map((i) => parseInt(c.substr(i, 2), 16));
+    const lum = (v) => { const [r, g, b] = v.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    for (let i = 0; i < 30 && 1.05 / (lum(rgb) + 0.05) < 4.5; i++) rgb = rgb.map((x) => Math.round(x * 0.92));
+    return '#' + rgb.map((x) => x.toString(16).padStart(2, '0')).join('');
+  }
+  function aplicarAcento() {
+    const a = acentoDe(paintColor());
+    // (en el html y en el body: «body.dark» pone su propio acento azul y, si no, taparía el tuyo)
+    [document.documentElement, document.body].forEach((el) => (a ? el.style.setProperty('--accent', a) : el.style.removeProperty('--accent')));
+  }
   let playerEl = null;
   function recolorAll() {
     if (mapReady) {
@@ -575,8 +591,9 @@
     }
     renderBarrios();
     if (typeof flushLandmarks === 'function') flushLandmarks(true);   // los conquistados llevan tu color
-    document.documentElement.style.setProperty('--paint', paintColor());
+    document.documentElement.style.setProperty('--paint', paintColor()); aplicarAcento();
     document.documentElement.style.setProperty('--fxc', paintColor());
+    aplicarAcento();
     if (playerEl) { const dot = playerEl.querySelector('.dot'); if (dot) dot.textContent = G.currentPointer(); }
   }
   map.on('style.load', () => recolorAll());
@@ -2835,7 +2852,7 @@
     document.body.classList.toggle('en-pausa', !!(session && session.paused));   // (modo paseo: en pausa vuelven la barra de abajo y los botones)
     if (!session) {
       el.className = 'idle';
-      el.innerHTML = '<button class="btn primary" id="s-start">▶ Empezar a pintar</button>';
+      el.innerHTML = '<button class="btn primary" id="s-start"><svg class="s-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg><span>Empezar a pintar</span></button>';
       $('#s-start').addEventListener('click', startSession);
       return;
     }
@@ -2843,8 +2860,8 @@
     // (rediseño 7-dic-2026: el protagonista es lo que has pintado, en grande y rodando como un cuentakilómetros; el tiempo, debajo)
     odoV = session.st.painted || 0; odoObj = odoV;
     el.innerHTML = `<div class="sinfo"><b id="s-pint" class="s-pint"><span>${PM.fmtDist(odoV)}</span><em>${PM.t('pintados')}</em></b><small id="s-time"></small></div>
-      ${session.paused ? '<button class="btn sbtn go" id="s-resume" title="Reanudar">▶</button>' : '<button class="btn sbtn" id="s-pause" title="Pausar">⏸</button>'}
-      <button class="btn sbtn stop" id="s-end" title="Mantén pulsado para terminar" aria-label="Mantén pulsado para terminar el paseo"><svg class="s-anillo" viewBox="0 0 57 57" aria-hidden="true"><rect x="1.75" y="1.75" width="53.5" height="53.5" rx="15" pathLength="100"/></svg><span>⏹</span></button>`;
+      ${session.paused ? '<button class="btn sbtn go" id="s-resume" title="Reanudar" aria-label="Reanudar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg></button>' : '<button class="btn sbtn" id="s-pause" title="Pausar" aria-label="Pausar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.4"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.4"/></svg></button>'}
+      <button class="btn sbtn stop" id="s-end" title="Mantén pulsado para terminar" aria-label="Mantén pulsado para terminar el paseo"><svg class="s-anillo" viewBox="0 0 57 57" aria-hidden="true"><rect x="1.75" y="1.75" width="53.5" height="53.5" rx="15" pathLength="100"/></svg><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.6"/></svg></span></button>`;
     if (session.paused) $('#s-resume').addEventListener('click', resumeSession);
     else $('#s-pause').addEventListener('click', pausarConDiario);
     // (pulido, mejora de interfaz 10: se termina MANTENIENDO ⏹ 0,8 s —el anillo se llena—; un toque suelto solo lo explica. Con
@@ -3708,7 +3725,7 @@
     const sh = $('#sheet'), body = $('#sheet .body'), bd = $('#sheet-backdrop');
     sh.classList.remove('en-ciudad', 'dragging');
     sh.style.transform = '';
-    $('#sheet h3').textContent = title;
+    $('#sheet h3').textContent = String(title).replace(/^[^\p{L}\p{N}¡¿]+\s+/u, '');   // (sin el emoji delante: la barra de abajo ya lleva el icono)
     body.innerHTML = html;
     body.scrollTop = 0;
     sh.classList.add('show');
@@ -4352,7 +4369,20 @@
   // «Hoy» (mejora de interfaz 3, 2-dic-2026; antes «Misiones»): SOLO lo del día. Las tres misiones con su icono y un «Ir» cuando
   // hay adónde ir, el cofre como premio de las tres, los tesoros, y la temporada en una sola línea que abre su página. La semana
   // (L M X…) ya no sale aquí ni en el inicio: solo en Perfil → Esta semana, junto a sus cifras
-  const MIS_IC = { paint: '🖌️', landmark: '📸', combo: '⚡', walk: '🚶', repass: '🔁', photo: '📷' };
+  // iconos de línea de «Hoy» (rediseño del 7-dic-2026): a juego con los de la barra de abajo
+  const HOY_IC = {
+    tesoro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4h11l3.5 5-9 11L3 9z"/><path d="M3 9h18M9.5 4L8 9l4 11 4-11-1.5-5"/></svg>',
+    temporada: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 7.5a1 1 0 0 1 1-1h15a1 1 0 0 1 1 1V10a2 2 0 0 0 0 4v2.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V14a2 2 0 0 0 0-4z"/><path d="M14.5 7v2M14.5 11v2M14.5 15v2"/></svg>',
+    paint: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4.5l5 5L11 18l-5-5z"/><path d="M6 13c-2 0-3 1.5-3 3.5V20h3.5c2 0 3.5-1 3.5-3"/></svg>',
+    landmark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>',
+    combo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/></svg>',
+    walk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18.5" r="2.2"/><circle cx="18" cy="5.5" r="2.2"/><path d="M8.2 18.5h6.3a3.5 3.5 0 0 0 0-7h-5a3.5 3.5 0 0 1 0-7h6.3"/></svg>',
+    repass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/></svg>',
+    photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.8-2.5h6.4L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>',
+    ok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    cofre: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12"/><path d="M12 8c-1.5-3.5-5.5-4-5.5-1.5S10 8 12 8zm0 0c1.5-3.5 5.5-4 5.5-1.5S14 8 12 8z"/></svg>',
+    racha: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.4-5.4 3.6-8.3.5 2 1.6 3 2.6 3.6.3-2.6 1.6-5 3.6-6.6-.3 2.9.9 4.6 2.2 6.4 1 1.4 1 2.6 1 4.9 0 3.6-2.6 6.2-6.5 6.2z"/></svg>',
+  };
   function lugarMasCercano() {
     let lm = null, lmD = Infinity;
     for (const id in W.landmarks) {
@@ -4370,51 +4400,47 @@
     const minLeft = Math.max(1, Math.floor((med - ahora) / 60000));
     const hLeft = Math.floor(minLeft / 60), mLeft = minLeft % 60;
     const racha = PM.rachaViva(st);
-    let html = `<div class="mis-head"><span>🔥 ${PM.t('Racha:')} <b>${racha} día${racha === 1 ? '' : 's'}</b>${st.shields ? `<span class="hm-shields" title="Escudos de racha (salvan 1 día sin salir)">🛡️ ${st.shields}</span>` : ''}</span>
-      <span class="mis-timer">⏳ ${PM.t('{h} h {m} min para mañana', { h: hLeft, m: String(mLeft).padStart(2, '0') })}</span></div>`;
-    // cada misión: su icono, el texto, la barra y, si hay adónde ir, un botón. Las de pintar/andar/combo/repasar, sin paseo en
-    // marcha, llevan «Pintar» (empieza el paseo); el de capturar fija el lugar más cercano en el radar; el de la foto abre el álbum
-    const irDe = (m) => {
-      if (m.done) return '';
-      if (m.type === 'landmark') return lugarMasCercano() ? `<button class="mis-ir" data-ir="lugar">🎯 Ir</button>` : '';
-      if (m.type === 'photo') return `<button class="mis-ir" data-ir="album">📖 Álbum</button>`;
-      return session ? '' : `<button class="mis-ir" data-ir="pintar">▶ Pintar</button>`;
-    };
-    html += d.missions.map((m) => `<div class="mission hoy-m ${m.done ? 'done' : ''}">
-        <span class="hm-ic" aria-hidden="true">${m.done ? '✅' : MIS_IC[m.type] || '🎯'}</span>
-        <div class="hm-body"><div class="mt">${esc(m.text)}<span>+${m.reward}</span></div>
-          <div class="bar"><i style="width:${Math.min(100, m.progress / Math.max(1, m.goal) * 100).toFixed(0)}%"></i></div>
-          <small>${fmt(m, m.progress)} / ${fmt(m, m.goal)}</small></div>${irDe(m)}</div>`).join('');
-    // el cofre: el premio de las tres (con tres marcas que se van llenando)
+    // HOY EN UN VISTAZO (rediseño del 7-dic-2026): tres anillos, uno por misión, y el cofre debajo que se llena con ellos; un solo
+    // botón, el que toca ahora; debajo, en filas finas, el detalle. La racha y el reloj, en una línea
+    const txt = (m) => (G.textoMision ? G.textoMision(m) : m.text);
+    const pct = (m) => (m.done ? 100 : Math.min(100, m.progress / Math.max(1, m.goal) * 100));
     const hechas = d.missions.filter((m) => m.done).length;
+    let html = `<div class="mis-head"><span class="mh-racha">${HOY_IC.racha}<b>${PM.t(racha === 1 ? '{n} día de racha' : '{n} días de racha', { n: racha })}</b>${st.shields ? `<span class="hm-shields" title="Escudos de racha (salvan 1 día sin salir)">🛡️ ${st.shields}</span>` : ''}</span>
+      <span class="mis-timer">${PM.t('{h} h {m} min para mañana', { h: hLeft, m: String(mLeft).padStart(2, '0') })}</span></div>`;
+    html += `<div class="hoy-anillos">${d.missions.map((m) => `<div class="hoy-an ${m.done ? 'ok' : ''}">
+        <svg class="an" viewBox="0 0 44 44" aria-hidden="true"><circle class="an-t" cx="22" cy="22" r="19"/><circle class="an-p${pct(m) < 1 ? ' cero' : ''}" cx="22" cy="22" r="19" pathLength="100" style="stroke-dashoffset:${(100 - pct(m)).toFixed(1)}"/></svg>
+        <span class="an-ic">${m.done ? HOY_IC.ok : HOY_IC[m.type] || HOY_IC.landmark}</span>
+        <small>${esc(txt(m))}</small></div>`).join('')}</div>`;
+    // el botón que toca: abrir el cofre si está listo; si no, la primera misión pendiente que tenga adónde ir
+    const pend = d.missions.find((m) => !m.done && (m.type === 'landmark' ? lugarMasCercano() : m.type === 'photo' || !session));
+    let cta = '';
+    if (!d.chest && d.chestReady) cta = `<button class="btn primary hoy-cta" id="open-chest">${HOY_IC.cofre}<span>${PM.t('Abrir el cofre del día')}</span></button>`;
+    else if (pend && pend.type === 'landmark') cta = `<button class="btn primary hoy-cta" data-ir="lugar">${HOY_IC.landmark}<span>${PM.t('Ir al lugar más cercano')}</span></button>`;
+    else if (pend && pend.type === 'photo') cta = `<button class="btn primary hoy-cta" data-ir="album">${HOY_IC.photo}<span>${PM.t('Abrir el álbum')}</span></button>`;
+    else if (pend) cta = `<button class="btn primary hoy-cta" data-ir="pintar"><svg class="s-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg><span>${PM.t('Empezar a pintar')}</span></button>`;
     const pips = `<span class="cofre-pips" aria-label="${hechas} de ${d.missions.length}">${d.missions.map((m) => `<i class="${m.done ? 'ok' : ''}"></i>`).join('')}</span>`;
-    if (d.chest) {
-      html += `<div class="mission chest done"><div class="mt">🎁 Cofre del día abierto<span>✅ +1.000</span></div></div>`;
-    } else if (d.chestReady) {
-      html += `<div class="mission chest ready"><div class="mt">🎁 ¡Cofre del día listo!<span>+1.000 + 🛡️</span></div>
-        <button class="chest-btn" id="open-chest">🎁 Abrir el cofre</button></div>`;
-    } else {
-      html += `<div class="mission chest"><div class="mt">🎁 Cofre del día ${pips}<span>+1.000 + 🛡️</span></div>
-        <small>Se abre al completar las 3 misiones. Trae un escudo de racha si tienes menos de 2.</small></div>`;
-    }
+    html += `<div class="hoy-cofre ${d.chest ? 'abierto' : d.chestReady ? 'listo' : ''}">${HOY_IC.cofre}<div><b>${d.chest ? PM.t('Cofre del día abierto') : d.chestReady ? PM.t('¡Cofre del día listo!') : PM.t('Cofre del día')}</b>
+      <small>${d.chest ? '+1.000' : d.chestReady ? '+1.000 + 🛡️' : PM.t('Se abre con las 3 misiones: +1.000 y un escudo de racha')}</small></div>${d.chest || d.chestReady ? '' : pips}</div>`;
+    html += cta;
+    // el detalle: qué pide cada una, cuánto llevas y lo que da
+    html += `<div class="hoy-lista">${d.missions.map((m) => `<div class="hoy-fila ${m.done ? 'ok' : ''}"><span>${esc(txt(m))}</span><small>${m.done ? PM.t('hecha') : `${fmt(m, m.progress)} / ${fmt(m, m.goal)}`}</small><em>+${m.reward}</em></div>`).join('')}</div>`;
     // tesoros del día: cuántos llevas y un botón que fija el más cercano en el radar
     const TH = tesorosHoy();
     if (TH && TH.items.length) {
       const cog = TH.items.filter((x) => x && x.ok).length, quedan = TH.items.filter((x) => x && !x.ok && PM.puntoOk(x.pos));
-      html += `<div class="mission hoy-m ${quedan.length ? '' : 'done'}"><span class="hm-ic" aria-hidden="true">${quedan.length ? '💎' : '✅'}</span>
-        <div class="hm-body"><div class="mt">${PM.t('Tesoros de hoy')}: ${cog}/${TH.items.length}</div>
-        ${quedan.length ? `<small>${PM.t('Lo que hay dentro no se sabe hasta llegar.')}</small>` : ''}</div>
-        ${quedan.length ? `<button class="mis-ir" id="ir-tesoro">🧭 Ir</button>` : ''}</div>`;
+      // (una línea como la de la temporada: toda ella lleva al más cercano)
+      html += `<${quedan.length ? 'button id="ir-tesoro"' : 'div'} class="hoy-temp hoy-tes ${quedan.length ? '' : 'ok'}">${quedan.length ? HOY_IC.tesoro : HOY_IC.ok}<div><b>${PM.t('Tesoros de hoy')}</b>
+        <small>${quedan.length ? PM.t('Lo que hay dentro no se sabe hasta llegar.') : PM.t('Todos encontrados')}</small></div><small>${cog}/${TH.items.length}</small>${quedan.length ? '<em>›</em></button>' : '</div>'}`;
     }
     // la temporada, en una línea fina que abre su página
     if (PM.temporada) {
       const E = PM.temporada.estado(S());
-      html += `<button class="hoy-temp" id="hoy-temp"><span>🎟️</span><div><b>${PM.t('Temporada de {m}', { m: PM.t(E.mes) })}</b>
+      html += `<button class="hoy-temp" id="hoy-temp">${HOY_IC.temporada}<div><b>${PM.t('Temporada de {m}', { m: PM.t(E.mes) })}</b>
         <i class="hoy-temp-bar"><em style="width:${(Math.min(E.esc, E.total) / E.total * 100).toFixed(1)}%"></em></i></div><small>${E.esc}/${E.total}</small><em>›</em></button>`;
     }
-    openSheet('☀️ Hoy', html, 'nav-missions');
+    openSheet('Hoy', html, 'nav-missions');
     updateNavBadges();
-    document.querySelectorAll('#sheet .mis-ir[data-ir]').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('#sheet [data-ir]').forEach((b) => b.addEventListener('click', () => {
       const ir = b.dataset.ir;
       if (ir === 'album') { panelAlbum(); return; }
       if (ir === 'pintar') { closeSheet(); if (!session) startSession(); return; }
@@ -4877,8 +4903,8 @@
         <div class="pf-xp"><i style="width:${(lp.pct * 100).toFixed(1)}%"></i></div></div></div>
       <div class="hm-stats"><div><b>🔥 ${streak}</b><small>racha</small></div><div><b>${PM.fmtDist(st.paintedM || 0)}</b><small>pintados</small></div><div><b>${nL}</b><small>${nL === 1 ? 'lugar' : 'lugares'}</small></div><div><b>${nB}</b><small>${nB === 1 ? 'barrio' : 'barrios'}</small></div></div>
       <div class="hm-nudge">${nudge}</div>
-      <button class="btn primary hm-go" id="hm-go">${s.session ? '▶ Seguir con tu paseo' : '▶ Empezar a pintar'}</button>
-      ${s.session ? '' : '<button class="hm-sec" id="hm-map">🗺️ Solo ver el mapa</button>'}</div>`;
+      <button class="btn primary hm-go" id="hm-go"><svg class="s-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg><span>${s.session ? 'Seguir con tu paseo' : 'Empezar a pintar'}</span></button>
+      ${s.session ? '' : '<button class="hm-sec" id="hm-map">Solo ver el mapa</button>'}</div>`;
     $('#hm-go').addEventListener('click', () => begin(false, !s.session));
     if ($('#hm-map')) $('#hm-map').addEventListener('click', () => begin(false, false));
     // (tu pintor ya está en la tarjeta grande: en la lista solo los demás, y el título solo si hay otros)
@@ -4887,13 +4913,56 @@
     $('#who-title').textContent = 'Cambiar de pintor'; $('#who-title').hidden = !otros;
     document.querySelector('#intro .who').classList.add('small');
   }
+  // Portada de quien aún no ha paseado (primeros 10 segundos, rediseño del 7-dic-2026): un trozo de ciudad en gris y un recorrido que
+  // se pinta solo, una vez, en tu color. Es el juego entero en una imagen. Con «reducir movimiento», ya pintado
+  let arteRun = 0;
+  function artePortada(x, W0, H0) {
+    const run = ++arteRun, col = (PM.player && S().color) || '#2563eb';
+    const cx = W0 / 2, cy = H0 / 2, ang = -0.21, paso = 74, pasoY = 62;
+    const rot = (px, py) => { const dx = px - cx, dy = py - cy; return [cx + dx * Math.cos(ang) - dy * Math.sin(ang), cy + dx * Math.sin(ang) + dy * Math.cos(ang)]; };
+    const D = Math.hypot(W0, H0), cols = Math.ceil(D / paso) + 2, filas = Math.ceil(D / pasoY) + 2;
+    const gx = (i) => cx - D / 2 + i * paso + ((i * 37) % 11) - 5, gy = (j) => cy - D / 2 + j * pasoY + ((j * 53) % 9) - 4;
+    const calles = (w, c) => {
+      x.strokeStyle = c; x.lineWidth = w; x.lineCap = 'round';
+      for (let i = 0; i < cols; i++) { x.beginPath(); x.moveTo(...rot(gx(i), cy - D / 2)); x.lineTo(...rot(gx(i), cy + D / 2)); x.stroke(); }
+      for (let j = 0; j < filas; j++) { x.beginPath(); x.moveTo(...rot(cx - D / 2, gy(j))); x.lineTo(...rot(cx + D / 2, gy(j))); x.stroke(); }
+    };
+    // el recorrido: sube y gira por la cuadrícula, de abajo a la izquierda hacia arriba a la derecha
+    const i0 = Math.round(cols / 2) - 2, j0 = Math.round(filas / 2) + 3;
+    const nodos = [[i0, j0], [i0, j0 - 2], [i0 + 1, j0 - 2], [i0 + 1, j0 - 4], [i0 + 3, j0 - 4], [i0 + 3, j0 - 6], [i0 + 4, j0 - 6]].map(([i, j]) => rot(gx(i), gy(j)));
+    let largo = 0; for (let k = 1; k < nodos.length; k++) largo += Math.hypot(nodos[k][0] - nodos[k - 1][0], nodos[k][1] - nodos[k - 1][1]);
+    const dibuja = (f) => {
+      x.clearRect(0, 0, W0, H0);
+      x.globalAlpha = 1; x.shadowBlur = 0;
+      calles(11, 'rgba(120, 125, 135, .10)'); calles(7, 'rgba(255, 255, 255, .75)');
+      x.save(); x.lineJoin = x.lineCap = 'round'; x.setLineDash([largo, largo]); x.lineDashOffset = largo * (1 - f);
+      const ruta = () => { x.beginPath(); nodos.forEach((q, k) => (k ? x.lineTo(...q) : x.moveTo(...q))); x.stroke(); };
+      x.globalAlpha = 0.25; x.strokeStyle = col; x.lineWidth = 22; ruta();
+      x.globalAlpha = 0.9; x.lineWidth = 8; ruta();
+      x.restore();
+      if (f > 0) {   // la punta: tú, pintando
+        let r = largo * f, p = nodos[0];
+        for (let k = 1; k < nodos.length; k++) { const sg = Math.hypot(nodos[k][0] - nodos[k - 1][0], nodos[k][1] - nodos[k - 1][1]); if (r <= sg) { const t = r / sg; p = [nodos[k - 1][0] + (nodos[k][0] - nodos[k - 1][0]) * t, nodos[k - 1][1] + (nodos[k][1] - nodos[k - 1][1]) * t]; break; } r -= sg; p = nodos[k]; }
+        x.globalAlpha = 1; x.fillStyle = '#fff'; x.beginPath(); x.arc(p[0], p[1], 9, 0, 7); x.fill();
+        x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], 6, 0, 7); x.fill();
+      }
+    };
+    if (reduceMotion) { dibuja(1); return; }
+    const t0 = performance.now() + 400;
+    requestAnimationFrame(function paso(now) {
+      if (run !== arteRun) return;
+      const k = Math.max(0, Math.min(1, (now - t0) / 2600));
+      dibuja(k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+      if (k < 1) requestAnimationFrame(paso);
+    });
+  }
   function drawHomeArt() {
     const cv = $('#hm-art'); if (!cv) return;
     const W0 = innerWidth, H0 = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
     cv.width = W0 * dpr; cv.height = H0 * dpr; cv.style.width = W0 + 'px'; cv.style.height = H0 + 'px';
     const x = cv.getContext('2d'); x.scale(dpr, dpr);
     const tracks = PM.player ? (S().walks || []).map((w) => (w.track || []).filter(Boolean)).filter((t) => t.length > 1) : [];
-    if (!tracks.length) return;
+    if (!tracks.length) { artePortada(x, W0, H0); return; }
     let a = 90, b = -90, l = 180, r = -180;
     tracks.forEach((t) => t.forEach((q) => { a = Math.min(a, q[0]); b = Math.max(b, q[0]); l = Math.min(l, q[1]); r = Math.max(r, q[1]); }));
     const k = Math.cos((a + b) / 2 * Math.PI / 180), sx = Math.max(1e-6, (r - l) * k), sy = Math.max(1e-6, b - a);
@@ -5010,6 +5079,10 @@
   const langBtns = () => Object.entries(PM.i18n.LANGS).map(([k, v]) => `<button data-l="${k}" class="${k === PM.i18n.lang ? 'on' : ''}">${v}</button>`).join('');
   $('#lang-pick').innerHTML = Object.keys(PM.i18n.LANGS).length > 1 ? langBtns() : '';
   $('#lang-pick').addEventListener('click', (e) => { const b = e.target.closest('[data-l]'); if (b) PM.i18n.set(b.dataset.l); });
+  // (primeros 10 segundos, rediseño del 7-dic-2026: si el móvil ya está en uno de los idiomas del juego, se usa ese y no se pregunta;
+  // se cambia cuando quieras en Perfil → Ajustes. La pantalla de idiomas solo sale con el móvil en otro idioma)
+  { const disp = String((navigator.languages && navigator.languages[0]) || navigator.language || '').slice(0, 2).toLowerCase();
+    if (!PM.i18n.chosen() && PM.i18n.LANGS[disp] && disp === PM.i18n.lang) PM.i18n.set(disp); }
   if (!PM.i18n.chosen() && !(autoResumed && session && !session.paused)) {
     const el = document.createElement('div');
     el.id = 'lang-first'; el.setAttribute('translate', 'no');
