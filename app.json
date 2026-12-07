@@ -1,10 +1,10 @@
 {
-  "version": "0.9.70",
-  "notes": "Motor de lugares más fiable: tipos de edificios reconvertidos, nombres de carta limpios, lugares apilados en su sitio y vigilante de datos",
+  "version": "0.9.71",
+  "notes": "Pintado: al cruzar recto una calle o una avenida con mediana ya no se pintan las calles de alrededor por las que no pasaste",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.70/pintamapa-web-0.9.70.zip",
-  "checksum": "917bf3a685b9ff11c6372ea03b9faa0ecef016b0630de08332d8c723b85631e6",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.70/PintaMapa-v0.9.70.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.71/pintamapa-web-0.9.71.zip",
+  "checksum": "c7c0c02684ab1bf9a57825b16d7bf9e41ae5a66d1f730372ef3c1c6e516e46d6",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.71/PintaMapa-v0.9.71.apk"
 }

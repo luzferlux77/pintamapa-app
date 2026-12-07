@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.71 · 7 de diciembre de 2026
+- Pintado: al cruzar recto una calle o una avenida con mediana ya no se pintan las calles de alrededor por las que no pasaste
+
 ## v0.9.70 · 7 de diciembre de 2026
 - Motor de lugares más fiable: tipos de edificios reconvertidos, nombres de carta limpios, lugares apilados en su sitio y vigilante de datos
 
