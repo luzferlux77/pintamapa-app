@@ -1,31 +1,52 @@
 // PintaMapa — estilo del mapa base: OpenFreeMap (datos de OpenStreetMap) con la paleta de PintaMapa encima.
-// Claro: "Liberty" (con color) suavizado: suelo cálido, parques verdes, agua azul, edificios arena y en 3D al acercarse.
-// Oscuro: "Dark" con agua, parques y edificios con un toque de color, y también 3D.
+// Claro: "Liberty" pasado a lienzo casi monocromo (7-dic-2026). Oscuro: "Dark" en grafito.
 // Se ocultan los iconos de tiendas, paradas, etc.: en el mapa mandan tus lugares y lo que pintas.
 PM.mapStyle = (function () {
   const URL = { light: 'https://tiles.openfreemap.org/styles/liberty', dark: 'https://tiles.openfreemap.org/styles/dark' };
+  // EL MAPA COMO LIENZO (rediseño del 7-dic-2026): base casi monocroma —suelo gris cálido, calles blancas, edificios apenas marcados,
+  // parques y agua en tonos lavados, nombres en gris— para que lo único con color fuerte de la pantalla sea TU pintura
   const PAL = {
     light: [
-      [/^background$/, 'background-color', '#f4f0e8'],
-      [/^park$|landcover_grass|landuse_pitch|landcover-grass/, 'fill-color', '#cfe7bf'],
-      [/landcover_wood|landcover-wood/, 'fill-color', '#bcdca6'],
-      [/^water$/, 'fill-color', '#a6d4ef'],
-      [/^waterway/, 'line-color', '#a6d4ef'],
-      [/landuse_residential|landuse-residential/, 'fill-color', '#eee8dd'],
-      [/landuse_(school|hospital)|landuse-(school|hospital)/, 'fill-color', '#f1e5d3'],
-      [/landcover_sand/, 'fill-color', '#f2e4c0'],
-      [/^building$/, 'fill-color', '#e4dccf'],
+      [/^background$/, 'background-color', '#f2f2ee'],
+      [/^park$|landcover_grass|landuse_pitch|landcover-grass/, 'fill-color', '#dfe8d6'],
+      [/^park_outline$/, 'line-color', '#d3dfc9'],
+      [/landcover_wood|landcover-wood/, 'fill-color', '#d7e2cc'],
+      [/^water$/, 'fill-color', '#cfdfe9'],
+      [/^waterway/, 'line-color', '#cfdfe9'],
+      [/landuse_residential|landuse-residential/, 'fill-color', '#f2f2ee'],
+      [/landuse_(school|hospital|cemetery|track)|landuse-(school|hospital)/, 'fill-color', '#ecece7'],
+      [/landcover_sand/, 'fill-color', '#ecebe3'],
+      [/^aeroway_fill$/, 'fill-color', '#ecece7'],
+      [/^building$/, 'fill-color', '#e6e5df'],
     ],
     dark: [
-      [/^background$/, 'background-color', '#121822'],
-      [/^water$/, 'fill-color', '#1b3247'],
-      [/^waterway/, 'line-color', '#1b3247'],
-      [/^park$|landcover_wood|landcover_grass|grass/, 'fill-color', '#18291f'],
-      [/^building$/, 'fill-color', '#1e2532'],
+      [/^background$/, 'background-color', '#121419'],
+      [/^water$/, 'fill-color', '#152029'],
+      [/^waterway/, 'line-color', '#152029'],
+      [/landuse_residential/, 'fill-color', '#121419'],
+      [/^park$|landcover_wood|landcover_grass|landuse_park|grass/, 'fill-color', '#141b16'],
+      [/^building$/, 'fill-color', '#1d2027'],
     ],
   };
+  // calles, vías y nombres del mapa base, sin color propio: bordes y vías en gris, calzadas blancas (en oscuro, grafito)
+  const LZ = {
+    light: { casing: '#dcdcd6', road: '#ffffff', path: '#d4d4cd', rail: '#cfcfc8', text: '#858a92', halo: '#f2f2ee' },
+    dark: { casing: '#1b1e24', road: '#2a2e37', path: '#2a2e37', rail: '#2a2e36', text: '#6f7682', halo: '#121419' },
+  };
+  function lienzo(map, theme, layers) {
+    const z = LZ[theme]; if (!z) return;
+    const set = (id, p, v) => { try { map.setPaintProperty(id, p, v); } catch (e) {} };
+    for (const l of layers) {
+      const id = l.id;
+      if (l.type === 'line' && /^(road|tunnel|bridge|highway|railway)_|^aeroway/.test(id)) {
+        set(id, 'line-color', /rail|transit/.test(id) ? z.rail : /casing|aeroway/.test(id) ? z.casing : /path|pedestrian/.test(id) ? z.path : z.road);
+      }
+      if (l.type === 'symbol' && /name|label|place/.test(id)) { set(id, 'text-color', z.text); set(id, 'text-halo-color', z.halo); }
+      if (/shield|one_way|oneway/.test(id)) { try { map.setLayoutProperty(id, 'visibility', 'none'); } catch (e) {} }
+    }
+  }
   const HIDE = /^poi[_-]|one_way_arrow|^airport$/;
-  const BLD = { light: '#e8e1d5', dark: '#283142' };
+  const BLD = { light: '#e6e5df', dark: '#1d2027' };
 
   function enhance(map, theme) {
     const style = map.getStyle(), layers = style.layers || [];
@@ -35,6 +56,7 @@ PM.mapStyle = (function () {
         if (re.test(l.id) && prop.startsWith(l.type + '-')) { try { map.setPaintProperty(l.id, prop, val); } catch (e) {} }
       }
     }
+    lienzo(map, theme, layers);
     // Mapa siempre en 2D desde arriba: sin edificios 3D (son lo más pesado de dibujar y daban tirones al arrastrar).
     // Los edificios se ven planos a cualquier zoom.
     for (const l of layers) {

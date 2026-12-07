@@ -127,6 +127,8 @@
     'Imprescindible · {r} · quédate cerca': ['Imprescindible · {r} · queda’t a prop', 'Must-see · {r} · stay close', 'Incontournable · {r} · reste près'],
     '{n} lugares a la vez': ['{n} llocs alhora', '{n} places at once', '{n} lieux à la fois'],
     '¡Ya!': ['Ja!', 'Got it!', 'Ça y est !'],
+    'En pausa': ['En pausa', 'Paused', 'En pause'],
+    'Combo {n}': ['Combo {n}', 'Combo {n}', 'Combo {n}'],
     'Mantén pulsado para terminar el paseo': ['Mantén premut per acabar el passeig', 'Press and hold to end the walk', 'Maintiens appuyé pour terminer la balade'],
     'Mantén pulsado para terminar': ['Mantén premut per acabar', 'Press and hold to finish', 'Maintiens appuyé pour terminer'],
     'Tu próxima carta': ['La teva propera carta', 'Your next card', 'Ta prochaine carte'],

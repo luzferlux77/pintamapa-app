@@ -969,3 +969,56 @@ details.sum-avisos ul { margin: 8px 0 2px; padding-left: 18px; font-size: var(--
 #s-end.cargando { transform: scale(.94); }
 /* la versión, al pie del inicio */
 #intro-badge.al-pie { box-shadow: none; background: transparent; border: 0; padding: 0; margin: 2px auto 0; font-size: var(--fs-xs); color: var(--muted); opacity: .85; }
+
+/* ===================== Rediseño del 7-dic-2026: lienzo, modo paseo y respuesta inmediata ===================== */
+/* Modo paseo: al pintar, la pantalla es tu ciudad y tu color. Se van la barra de abajo y los botones del mapa (vuelven en pausa) */
+#nav { transition: transform var(--dur-3) cubic-bezier(.2, .8, .2, 1); }
+:is(#btn-places, #btn-orient, #btn-medalla, #modebtn, #speed) { transition: opacity var(--dur-2), transform var(--dur-3) cubic-bezier(.2, .8, .2, 1); }
+body.in-session:not(.en-pausa) #nav { transform: translateY(105%); pointer-events: none; }
+body.in-session:not(.en-pausa) :is(#btn-places, #btn-orient, #btn-medalla) { opacity: 0; transform: translateX(18px) scale(.9); pointer-events: none; }
+body.in-session:not(.en-pausa) :is(#modebtn, #speed) { opacity: 0; pointer-events: none; }
+#session { transition: bottom var(--dur-3) cubic-bezier(.2, .8, .2, 1); }
+body.in-session:not(.en-pausa) #session { bottom: calc(16px + var(--safe-bottom)); }
+
+/* Barra del paseo: los metros pintados, en grande */
+#session.active, #session.paused { border: 0; border-radius: var(--r-l); padding: 9px 9px 9px 18px; background: var(--panel); box-shadow: 0 12px 32px rgba(15, 23, 42, .18), 0 0 0 1px var(--line);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+#session.paused { box-shadow: 0 12px 32px rgba(15, 23, 42, .18), 0 0 0 2px #f59e0b; }
+.sinfo .s-pint { display: flex; align-items: baseline; gap: 7px; line-height: 1; font-size: inherit; }
+.s-pint span { display: inline-block; font-size: 30px; font-weight: 900; letter-spacing: -.025em; font-variant-numeric: tabular-nums; color: var(--text); transform-origin: 0 80%; }
+.s-pint em { font-style: normal; font-size: var(--fs-s); font-weight: 800; color: var(--paint); }
+.s-pint.bump span { animation: odoBump .38s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes odoBump { 35% { transform: scale(1.09); } }
+.sinfo #s-time { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+#s-time .rec { width: 8px; height: 8px; box-shadow: 0 0 0 3px rgba(239, 68, 68, .2); flex: none; }
+#s-time .s-t { font-weight: 700; color: var(--text); }
+
+/* Combo: un anillo de color alrededor de ti que se vacía como una mecha, y el multiplicador en una chapita */
+#combo { display: none !important; }
+.player { --cb-c: var(--paint); }
+.player.cb-3 { --cb-c: #f97316; } .player.cb-4 { --cb-c: #ec4899; } .player.cb-5 { --cb-c: #eab308; }
+.player .cring { position: absolute; inset: -8px; width: calc(100% + 16px); height: calc(100% + 16px); transform: rotate(-90deg) scale(.7); opacity: 0; overflow: visible;
+  transition: opacity var(--dur-2), transform var(--dur-3) cubic-bezier(.3, 1.5, .5, 1); pointer-events: none; }
+.player.combo .cring { opacity: 1; transform: rotate(-90deg) scale(1); }
+.player .cring circle { fill: none; stroke: var(--cb-c); stroke-width: 4.5; opacity: .2; }
+.player .cring .cf { opacity: 1; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; transition: stroke-dashoffset .25s linear, stroke var(--dur-2); filter: drop-shadow(0 0 3px var(--cb-c)); }
+.player .cmult { position: absolute; left: 50%; bottom: -21px; transform: translateX(-50%) scale(.5); opacity: 0; padding: 2px 7px; border-radius: var(--r-pill);
+  background: var(--cb-c); color: #fff; font-size: var(--fs-xs); font-weight: 900; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap;
+  box-shadow: 0 0 0 2px #fff, 0 3px 10px rgba(0, 0, 0, .2); transition: opacity var(--dur-2), transform var(--dur-2), background var(--dur-2); }
+.player.combo.cmx .cmult { opacity: 1; transform: translateX(-50%) scale(1); }
+.player.cpop .cmult { animation: cpop .4s cubic-bezier(.3, 1.7, .5, 1); }
+@keyframes cpop { 40% { transform: translateX(-50%) scale(1.4); } }
+
+/* Los puntos: uno solo, centrado encima de ti, que suma */
+.float { transform: translateX(-50%); font-size: 19px; font-weight: 900; letter-spacing: -.01em; color: #fff; -webkit-text-stroke: 0; font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 0 transparent, 0 1px 0 var(--paint), 0 -1px 0 var(--paint), 1px 0 0 var(--paint), -1px 0 0 var(--paint), 0 3px 10px rgba(0, 0, 0, .35); animation: upC 1s cubic-bezier(.2, .8, .3, 1) forwards; }
+@keyframes upC { 0% { transform: translate(-50%, 6px) scale(.7); opacity: 0; } 18% { transform: translate(-50%, -4px) scale(1.12); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -46px) scale(1); opacity: 0; } }
+.drop { width: 10px; height: 10px; box-shadow: 0 0 6px var(--paint); }
+@media (prefers-reduced-motion: reduce) { .float { animation-duration: .01s; } .s-pint.bump span, .player.cpop .cmult { animation: none; } }
+/* tesoros: la animación de entrada va en el interior. En el propio marcador, su «transform» pisaba la posición que le da el mapa y los
+   regalos se quedaban clavados en la esquina de arriba a la izquierda (visto el 7-dic-2026) */
+.tesoro { animation: none; background: none; box-shadow: none; overflow: visible; }
+body.dark .tesoro { background: none; }
+.tesoro .ts-in { display: block; width: 38px; height: 38px; border-radius: 50%; background: #fff; line-height: 38px; text-align: center;
+  box-shadow: 0 0 0 3px #f59e0b, 0 6px 16px rgba(15, 23, 42, .3); animation: tesoroSale .9s cubic-bezier(.3, 1.5, .5, 1) both; }
+body.dark .tesoro .ts-in { background: #1e293b; }

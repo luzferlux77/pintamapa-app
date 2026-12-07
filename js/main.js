@@ -88,7 +88,7 @@
     // (lo que falta por pintar, visible: gris pizarra y más grueso que las aceras punteadas del mapa base; antes gris al 0,38 y casi
     // no se distinguía —revisión de interfaz v0.9.44, UI-09—)
     const oscuro = S().theme === 'dark';
-    add({ id: 'pm-streets', type: 'line', source: 'pm-streets', filter: ['!=', ['get', 't'], 1], layout: round, paint: { 'line-color': oscuro ? '#64748b' : '#94a3b8', 'line-opacity': oscuro ? 0.7 : 0.75, 'line-width': zw(1, 3, 7) } });
+    add({ id: 'pm-streets', type: 'line', source: 'pm-streets', filter: ['!=', ['get', 't'], 1], layout: round, paint: { 'line-color': oscuro ? '#4d5461' : '#b3b6bd', 'line-opacity': 0.9, 'line-width': zw(1, 3, 7) } });   // (lienzo 7-dic-2026: gris neutro, sin tinte azul: el único color es el tuyo)
     // «casi lo tienes»: las calles sin pintar que te faltan para la siguiente meta del barrio, en ámbar discontinuo (el color de los
     // objetivos: en tu color se confundían con lo ya pintado)
     add({ id: 'pm-casi', type: 'line', source: 'pm-casi', layout: { 'line-join': 'round' }, paint: { 'line-color': '#f59e0b', 'line-opacity': 0.95, 'line-width': zw(1.6, 4.5, 10), 'line-dasharray': [1.4, 1.1] } });
@@ -110,10 +110,11 @@
       paint: { 'line-color': '#ffffff', 'line-opacity': 0.85, 'line-width': zw(0.6, 1.3, 2), 'line-dasharray': [1.6, 2.4] } });
     // (lo pintado resalta siempre: en claro con un filo blanco debajo —al sol, sobre el beige—; en oscuro, halo más fuerte y línea
     // 1 px más gruesa. UI-02)
-    add({ id: 'pm-glow', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': paintColor(), 'line-opacity': oscuro ? 0.35 : 0.22, 'line-width': zw(4, 14, 30), 'line-blur': zw(2, 6, 12) } });
-    if (!oscuro) add({ id: 'pm-paint-filo', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': zw(2.8, 7, 14, ['+', 1, ['*', 0.2, ['get', 'h']]]) } });
-    add({ id: 'pm-paint', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': paintExpr(), 'line-width': oscuro ? zw(2.2, 6, 12, ['+', 1, ['*', 0.2, ['get', 'h']]]) : zw(1.6, 5, 11, ['+', 1, ['*', 0.2, ['get', 'h']]]) } });
-    add({ id: 'pm-fresh', type: 'line', source: 'pm-fresh', layout: round, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['get', 'o'], 'line-width': zw(1.6, 5, 11, ['get', 'k']) } });
+    // (lienzo, 7-dic-2026: la pintura, más gruesa y con más halo: es lo único con color fuerte de la pantalla)
+    add({ id: 'pm-glow', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': paintColor(), 'line-opacity': oscuro ? 0.4 : 0.26, 'line-width': zw(6, 20, 40), 'line-blur': zw(3, 8, 16) } });
+    if (!oscuro) add({ id: 'pm-paint-filo', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': zw(3.6, 10, 19, ['+', 1, ['*', 0.2, ['get', 'h']]]) } });
+    add({ id: 'pm-paint', type: 'line', source: 'pm-painted', layout: round, paint: { 'line-color': paintExpr(), 'line-width': oscuro ? zw(2.6, 7.5, 15, ['+', 1, ['*', 0.2, ['get', 'h']]]) : zw(2.2, 7, 15, ['+', 1, ['*', 0.2, ['get', 'h']]]) } });
+    add({ id: 'pm-fresh', type: 'line', source: 'pm-fresh', layout: round, paint: { 'line-color': ['get', 'c'], 'line-opacity': ['get', 'o'], 'line-width': zw(2.2, 7, 15, ['get', 'k']), 'line-blur': zw(1, 3, 6) } });
     // halo de los conquistados: simbólico (tamaño fijo en pantalla, no el radio real); solo mientras pintas.
     // Las ondas y el latido de los imprescindibles van aparte, con CSS (fxSync): así el mapa no se redibuja sin parar.
     const haloVis = { visibility: haloOn ? 'visible' : 'none' };
@@ -457,8 +458,8 @@
     frescos.push({ pts, t0: performance.now(), c: claro });
     if (frescos.length > 12) frescos.shift();
     if (!frescoRaf) frescoRaf = requestAnimationFrame(function paso(now) {
-      frescos = frescos.filter((x) => now - x.t0 < 700);
-      setSrc('pm-fresh', FC(frescos.map((x) => { const e = 1 - Math.pow(1 - (now - x.t0) / 700, 2); return lineF(x.pts, { k: 1.7 - 0.7 * e, o: 0.95 * (1 - e), c: x.c }); })));
+      frescos = frescos.filter((x) => now - x.t0 < 900);
+      setSrc('pm-fresh', FC(frescos.map((x) => { const e = 1 - Math.pow(1 - (now - x.t0) / 900, 2); return lineF(x.pts, { k: 2.4 - 1.4 * e, o: 0.95 * (1 - e), c: x.c }); })));
       frescoRaf = frescos.length && !document.hidden ? requestAnimationFrame(paso) : 0;
       if (!frescoRaf && frescos.length) { frescos = []; setSrc('pm-fresh', FC([])); }
     });
@@ -720,7 +721,7 @@
   // Jugador: punto con tu color, flecha de rumbo, anillo de pintura (alcance del pincel) y anillo dorado de captura
   let pos = start.slice();
   playerEl = document.createElement('div');
-  playerEl.innerHTML = `<div class="player"><div class="pring"></div><div class="aring"></div><div class="pulse"></div><div class="arrow"></div><div class="dot">${esc(G.currentPointer())}</div></div>`;
+  playerEl.innerHTML = `<div class="player"><div class="pring"></div><div class="aring"></div><div class="pulse"></div><svg class="cring" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="27" pathLength="100"/><circle class="cf" cx="30" cy="30" r="27" pathLength="100"/></svg><b class="cmult"></b><div class="arrow"></div><div class="dot">${esc(G.currentPointer())}</div></div>`;
   const player = new maplibregl.Marker({ element: playerEl }).setLngLat(ll(pos)).addTo(map);
   const auraEl = playerEl.querySelector('.aring');
   function sizeRings() {
@@ -2823,6 +2824,7 @@
   function renderSession() {
     const el = $('#session');
     document.body.classList.toggle('in-session', !!session);
+    document.body.classList.toggle('en-pausa', !!(session && session.paused));   // (modo paseo: en pausa vuelven la barra de abajo y los botones)
     if (!session) {
       el.className = 'idle';
       el.innerHTML = '<button class="btn primary" id="s-start">▶ Empezar a pintar</button>';
@@ -2830,7 +2832,9 @@
       return;
     }
     el.className = session.paused ? 'paused' : 'active';
-    el.innerHTML = `<div class="sinfo"><b id="s-time"></b><small id="s-stats"></small></div>
+    // (rediseño 7-dic-2026: el protagonista es lo que has pintado, en grande y rodando como un cuentakilómetros; el tiempo, debajo)
+    odoV = session.st.painted || 0; odoObj = odoV;
+    el.innerHTML = `<div class="sinfo"><b id="s-pint" class="s-pint"><span>${PM.fmtDist(odoV)}</span><em>${PM.t('pintados')}</em></b><small id="s-time"></small></div>
       ${session.paused ? '<button class="btn sbtn go" id="s-resume" title="Reanudar">▶</button>' : '<button class="btn sbtn" id="s-pause" title="Pausar">⏸</button>'}
       <button class="btn sbtn stop" id="s-end" title="Mantén pulsado para terminar" aria-label="Mantén pulsado para terminar el paseo"><svg class="s-anillo" viewBox="0 0 57 57" aria-hidden="true"><rect x="1.75" y="1.75" width="53.5" height="53.5" rx="15" pathLength="100"/></svg><span>⏹</span></button>`;
     if (session.paused) $('#s-resume').addEventListener('click', resumeSession);
@@ -2850,10 +2854,28 @@
   }
   function updateSessionInfo() {
     if (!session || document.hidden) return;
-    const t = $('#s-time'), st = $('#s-stats');
+    const t = $('#s-time');
     if (!t) return;
-    t.innerHTML = `${session.paused ? '⏸ En pausa ·' : '<i class="rec"></i>'} ${fmtTime(sessionElapsed())}`;
-    st.textContent = `🚶 ${PM.fmtDist(session.st.walked)} · 🖌️ ${PM.fmtDist(session.st.painted)} · +${PM.fmtNum(session.st.pts)}`;
+    t.innerHTML = `${session.paused ? PM.t('En pausa') + ' ·' : '<i class="rec"></i>'} <span class="s-t">${fmtTime(sessionElapsed())}</span> · ${PM.fmtDist(session.st.walked)} ${PM.t('andados')} · +${PM.fmtNum(session.st.pts)}`;
+    odometro(session.st.painted || 0);
+  }
+  // el contador de metros pintados rueda hasta la cifra nueva (0,65 s, frenando al final), y da un saltito
+  let odoV = 0, odoObj = 0, odoRaf = 0;
+  function odometro(obj) {
+    if (obj === odoObj) return;
+    odoObj = obj;
+    const b = $('#s-pint'), x = b && b.querySelector('span');
+    if (!x) { odoV = obj; return; }
+    if (reduceMotion || document.hidden) { odoV = obj; x.textContent = PM.fmtDist(Math.round(obj)); return; }
+    b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+    const de = odoV, t0 = performance.now(), D = 650;
+    cancelAnimationFrame(odoRaf);
+    odoRaf = requestAnimationFrame(function paso(now) {
+      const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+      odoV = de + (obj - de) * e;
+      const y = $('#s-pint span'); if (y) y.textContent = PM.fmtDist(Math.round(odoV));
+      if (k < 1) odoRaf = requestAnimationFrame(paso); else odoRaf = 0;
+    });
   }
   setInterval(updateSessionInfo, 1000);
   // copia en la nube cada 30 min mientras paseas (si Android cierra la app, no se pierde lo pintado); al terminar, siempre
@@ -3259,20 +3281,22 @@
       setT('#barrio-pct', '');
       setW('#barrio-bar i', '0%');
     }
+    // combo (rediseño 7-dic-2026): ya no es una caja aparte con «COMBO 5» en mayúsculas, sino un anillo de color alrededor de ti que
+    // se vacía como una mecha (si se acaba, se pierde el combo) y el multiplicador en una chapita. Más vivo cuanto más alto
     const c = G.combo;
-    const cb = $('#combo');
-    cb.classList.toggle('show', c >= 3);
-    if (c >= 3) {
-      if (!cb.querySelector('.cb-fuse')) cb.innerHTML = '<b></b><span></span><i class="cb-fuse"><i></i></i>';
+    const pl = playerEl.querySelector('.player');
+    const enCombo = c >= 3 && !!session;
+    if (pl.classList.contains('combo') !== enCombo) pl.classList.toggle('combo', enCombo);
+    if (enCombo) {
       const mult = G.comboMult(), tier = mult >= 2.75 ? 'cb-5' : mult >= 2 ? 'cb-4' : mult >= 1.5 ? 'cb-3' : 'cb-2';
-      cb.classList.remove('cb-2', 'cb-3', 'cb-4', 'cb-5'); cb.classList.add(tier);
-      const bEl = cb.querySelector('b'), sEl = cb.querySelector('span'), fEl = cb.querySelector('.cb-fuse i');
-      const mTxt = 'x' + mult.toFixed(2).replace(/\.?0+$/, '');
-      if (bEl.textContent !== mTxt) bEl.textContent = mTxt;
-      const cTxt = 'COMBO ' + c;
-      if (sEl.textContent !== cTxt) { sEl.textContent = cTxt; cb.classList.add('pop'); setTimeout(() => cb.classList.remove('pop'), 160); }
-      const leftPct = G.comboLeftMs ? (G.comboLeftMs() / 12000) * 100 : 100;
-      if (fEl) fEl.style.width = Math.max(0, Math.min(100, leftPct)).toFixed(1) + '%';
+      if (!pl.classList.contains(tier)) { pl.classList.remove('cb-2', 'cb-3', 'cb-4', 'cb-5'); pl.classList.add(tier); }
+      const mTxt = '×' + mult.toFixed(2).replace(/\.?0+$/, '');
+      const bEl = pl.querySelector('.cmult');
+      if (bEl.textContent !== mTxt) { bEl.textContent = mTxt; pl.classList.remove('cpop'); void pl.offsetWidth; pl.classList.add('cpop'); }
+      bEl.title = PM.t('Combo {n}', { n: c });
+      pl.classList.toggle('cmx', mult > 1);   // (la chapita, solo cuando ya multiplica: «×1» no dice nada)
+      const left = G.comboLeftMs ? Math.max(0, Math.min(1, G.comboLeftMs() / 12000)) : 1;
+      const fz = pl.querySelector('.cring .cf'); if (fz) fz.style.strokeDashoffset = (100 - left * 100).toFixed(1);
     }
     if (Object.keys(dwells).length && session && !session.paused) showDwell(Date.now());
   }
@@ -3329,15 +3353,28 @@
     setTimeout(() => { el.remove(); siguienteToast(); }, t + 400);
   }
 
+  // (rediseño 7-dic-2026: los puntos de varias calles seguidas ya no salen en «+10» que se pisan; uno solo, encima de ti, que va
+  // sumando mientras sigas pintando y sube cuando paras)
+  let flSuma = null;
   function floatText(txt, cls = '') {
     const pt = map.project(ll(pos));
+    const n = /^\+\d+$/.test(txt) ? +txt.slice(1) : null;
+    if (n != null && flSuma && flSuma.cls === cls && performance.now() - flSuma.t < 700 && flSuma.el.isConnected) {
+      flSuma.n += n; flSuma.t = performance.now();
+      flSuma.el.textContent = '+' + flSuma.n;
+      flSuma.el.style.left = pt.x + 'px'; flSuma.el.style.top = pt.y - 34 + 'px';
+      flSuma.el.style.animation = 'none'; void flSuma.el.offsetWidth; flSuma.el.style.animation = '';   // (vuelve a subir desde abajo)
+      clearTimeout(flSuma.k); const e0 = flSuma.el; flSuma.k = setTimeout(() => e0.remove(), 1000);
+      return;
+    }
     const el = document.createElement('div');
     el.className = 'float ' + cls;
     el.textContent = txt;
-    el.style.left = pt.x + (Math.random() * 40 - 20) + 'px';
-    el.style.top = pt.y - 30 + 'px';
+    el.style.left = pt.x + 'px';
+    el.style.top = pt.y - 34 + 'px';
     $('#fx').appendChild(el);
-    setTimeout(() => el.remove(), 1000);
+    const k = setTimeout(() => el.remove(), 1000);
+    flSuma = n != null ? { el, n, cls, t: performance.now(), k } : null;
   }
 
   function splat() {
@@ -3872,7 +3909,7 @@
     for (const it of T.items) {
       if (!it || it.ok || !PM.puntoOk(it.pos)) continue;
       const el = document.createElement('button');
-      el.className = 'tesoro'; el.type = 'button'; el.textContent = '🎁'; el.setAttribute('aria-label', PM.t('Tesoro escondido'));
+      el.className = 'tesoro'; el.type = 'button'; el.innerHTML = '<span class="ts-in">🎁</span>';   /* (la animación, en el interior: en el propio marcador pisaba su posición y el regalo salía en la esquina) */ el.setAttribute('aria-label', PM.t('Tesoro escondido'));
       el.addEventListener('click', (e) => { e.stopPropagation(); huntTarget = { id: null, name: PM.t('Tesoro escondido'), emoji: '🎁', pos: it.pos }; updateRadar(); toast('🎁 ' + PM.t('Tesoro escondido: el radar te lleva hasta él'), 'info', 2500); });
       tesoroMk.push(new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(ll(it.pos)).addTo(map));
     }
