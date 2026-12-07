@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.65 · 7 de diciembre de 2026
+- Rediseño 2: la conquista como gran momento, «te faltan X m», resumen del paseo que se dibuja; lugares en su edificio real
+
 ## v0.9.64 · 7 de diciembre de 2026
 - Rediseño 1: el mapa como lienzo, modo paseo sin distracciones, metros que ruedan y combo en anillo
 

@@ -1,10 +1,10 @@
 {
-  "version": "0.9.64",
-  "notes": "Rediseño 1: el mapa como lienzo, modo paseo sin distracciones, metros que ruedan y combo en anillo",
+  "version": "0.9.65",
+  "notes": "Rediseño 2: la conquista como gran momento, «te faltan X m», resumen del paseo que se dibuja; lugares en su edificio real",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.64/pintamapa-web-0.9.64.zip",
-  "checksum": "918782f693a9ee1c3d8c4bce8c5f535d2b97da8268066adcbd739044d90ec422",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.64/PintaMapa-v0.9.64.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.65/pintamapa-web-0.9.65.zip",
+  "checksum": "5d6019e2ec89d3559ad03d3f691315e6e6f23ec3ef69c4581986fc1f3beec5ec",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.65/PintaMapa-v0.9.65.apk"
 }
