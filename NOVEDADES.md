@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.66 · 7 de diciembre de 2026
+- Tu color en toda la app, portada nueva, «Hoy» de un vistazo con anillos, álbum con huecos de cromo y cartas con lámina, y los lugares de todas las ciudades en su edificio real
+
 ## v0.9.65 · 7 de diciembre de 2026
 - Rediseño 2: la conquista como gran momento, «te faltan X m», resumen del paseo que se dibuja; lugares en su edificio real
 

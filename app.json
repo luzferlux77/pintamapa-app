@@ -1,10 +1,10 @@
 {
-  "version": "0.9.65",
-  "notes": "Rediseño 2: la conquista como gran momento, «te faltan X m», resumen del paseo que se dibuja; lugares en su edificio real",
+  "version": "0.9.66",
+  "notes": "Tu color en toda la app, portada nueva, «Hoy» de un vistazo con anillos, álbum con huecos de cromo y cartas con lámina, y los lugares de todas las ciudades en su edificio real",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.65/pintamapa-web-0.9.65.zip",
-  "checksum": "5d6019e2ec89d3559ad03d3f691315e6e6f23ec3ef69c4581986fc1f3beec5ec",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.65/PintaMapa-v0.9.65.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.66/pintamapa-web-0.9.66.zip",
+  "checksum": "27d0b6c1566cb051420c4771469613f770e43869785c7ca45eec6308d99f4f7f",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.66/PintaMapa-v0.9.66.apk"
 }
