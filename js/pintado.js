@@ -239,6 +239,9 @@ const motor = (function () {
     RODEO_D: 80,        // (en los huecos, solo los cortos: en uno largo, sin satélites, no se sabe por dónde fuiste)
     RODEO_CRUCE: 0.5,   // al emparejar: solo si para pasar de una calle a la otra CRUZAS alguna de las dos (de través, a más de ~60°)…
     RODEO_RECTO: 0.85,  // …o SIGUES RECTO de una a la otra (las dos en tu dirección, a menos de ~30°)
+    RAPIDO_T: 20,       // un tramo más rápido que a pie de más de 20 s o de más de 120 m es un vehículo; más corto, un pico del GPS
+    RAPIDO_D: 120,
+    CORTO_EMP: 15,      // un hueco corto (≤ SALTO_D) entre lecturas seguidas (≤ 15 s) lo resuelve el emparejador, no el camino por las calles
   };
   // ¿Un camino por las calles de len metros entre dos puntos a «recta» metros es un rodeo? (7-dic-2026, Sant Boi de Llobregat:
   // «¿por qué se corta si yo seguí recto?»). Del final del Carrer dels Canons al Carrer de l'Abat Escarré se cruzan el Carrer de
@@ -285,6 +288,27 @@ const motor = (function () {
   // (a, b: los dos lados del hueco; sin ellos no se mira el rodeo)
   const rutaValida = (r, d, dt, a, b) => !!r && dt > 0 && r.len <= Math.max(maxRuta(d), r.via ? r.len : 0) && r.len / dt <= SEG.VMAX * SEG.RUTA_HOLGURA && !rodeoCorto(r, a, b);
   const demasiadoRapido = (d, dt) => dt > 0 && d / dt > SEG.VMAX * SEG.RUTA_HOLGURA;
+  // Qué se hace con un hueco de d metros entre dos lecturas (a, b), con el camino r que dan las calles. LA MISMA regla en directo
+  // (main.js onMove) y en simular (13-dic-2026: antes cada uno tenía la suya y las pruebas no medían lo que hacía la app):
+  //  'emparejar' primero, con el emparejador en marcha, si es corto (≤ 40 m) entre lecturas seguidas (≤ 15 s): un salto del GPS de 25 m
+  //              hacia otra calle se rellenaba por las calles hasta la lectura mala, sin pasar por el control de rebotes (Gòtic: 96 → 100 %);
+  //  'ruta'      el camino vale: se pinta y el emparejador sigue desde b;
+  //  'emparejar' corto (≤ 40 m) o cruzado recto (rodeoCorto): sigue como un paso más del emparejador;
+  //  'pendiente' sin camino posible ahora: lo de antes se cierra, el hueco espera más calles (en directo) y se sigue desde b;
+  //  'cortar'    más rápido que a pie en línea recta: lo de antes se cierra y se sigue desde b, sin pintar el hueco.
+  // (en 'pendiente' y 'cortar' el emparejador se cierra: antes, en directo, seguía y unía los dos lados por el mismo camino que se
+  // acababa de rechazar —sin mirar la hora: el que pedía ir más rápido que a pie—, y luego el hueco se rellenaba otra vez)
+  // Un tramo más rápido que a pie (la velocidad suavizada pasa de VMAX) desde «desde» ({ t, p }, la última lectura a pie) hasta la
+  // lectura l, ya a pie otra vez: ¿fue un vehículo? Solo si duró más de RAPIDO_T s o recorrió más de RAPIDO_D m. Un pico corto es el
+  // ruido del GPS y lo de antes y lo de después siguen unidos (antes, en directo, cualquier pico cerraba el emparejador y se perdía
+  // el trozo: con el GPS realista, 1,4 puntos de cobertura). En vehículo, lo de antes se cierra y no se pinta el viaje
+  const vehiculo = (desde, l) => !!desde && !!l && ((l.t - desde.t) / 1000 > SEG.RAPIDO_T || PM.geo.dist(desde.p, l.p) > SEG.RAPIDO_D);
+  function decidirHueco(r, d, dt, a, b, conEmparejador) {
+    if (conEmparejador && d <= SEG.SALTO_D && dt > 0 && dt <= SEG.CORTO_EMP) return 'emparejar';
+    if (rutaValida(r, d, dt, a, b)) return 'ruta';
+    if (d <= SEG.SALTO_D || rodeoCorto(r, a, b)) return 'emparejar';
+    return demasiadoRapido(d, dt) ? 'cortar' : 'pendiente';
+  }
 
   // ---------------- Emparejar las lecturas con las calles (map matching, 1-dic-2026) ----------------
   // En vez de pintar, lectura a lectura, la calle más cercana y lo que hay en línea recta hasta la siguiente (que en una esquina corta
@@ -512,7 +536,8 @@ const motor = (function () {
       const cerca = mundo.piecesNear(q, R.AVENIDA).map((pc) => [pc, PM.geo.distToPolyline(q, pc.pts)]);
       for (const pc of tramosEn(q, heading, cerca).lista) marcar(pc);
     };
-    let prev = null, vel = 0;
+    let prev = null, vel = 0, vels = [], rapido = null;
+    const cerrar = () => { if (emp) emp.vaciar().forEach(marcar); };
     for (const l of lecturas) {
       if (!l || !posOk(l.p) || (l.acc != null && l.acc > 35)) continue;   // (imposibles y flojas: no pintan, como en directo)
       if (!prev) { if (emp) emp.leer(l.p, null).forEach(marcar); else pintar(l.p, null); prev = l; continue; }
@@ -520,17 +545,22 @@ const motor = (function () {
       const a = prev; prev = l;
       if (!(dt > 0) || ps.salto || ps.deriva) continue;
       vel = vel * 0.6 + ps.v * 0.4;
-      if (vel > SEG.VMAX) continue;   // (más rápido que a pie)
+      // (más rápido que a pie, o un hueco largo más rápido que tu paso —el autobús—: como en directo, lo de antes se cierra y no se pinta)
+      if (muestraDePaso(dt, ps.v)) { vels.push(ps.v); if (vels.length > 300) vels.shift(); }
+      if (esVehiculo(d, dt, velocidadPersona(vels))) { cerrar(); rapido = null; continue; }
+      if (vel > SEG.VMAX) { if (!rapido) rapido = { t: a.t, p: a.p }; continue; }
+      if (rapido) { if (vehiculo(rapido, l)) cerrar(); rapido = null; }
       const heading = [l.p[0] - a.p[0], (l.p[1] - a.p[1]) * Math.cos(l.p[0] * RAD)];
       if (esHueco(d) && mundo.route) {
-        const r = mundo.route(a.p, l.p, maxRuta(d));
-        if (rutaValida(r, d, dt, a.p, l.p)) {
-          if (emp) emp.vaciar().forEach(marcar);   // (lo de antes del hueco se cierra; el hueco va por su camino)
+        const r = mundo.route(a.p, l.p, maxRuta(d)), que = decidirHueco(r, d, dt, a.p, l.p, !!emp);
+        if (que === 'ruta') {
+          cerrar();   // (lo de antes del hueco se cierra; el hueco va por su camino)
           for (const id of r.pieces) marcar(mundo.tramo ? mundo.tramo(id) : { id });
           if (emp) emp.leer(l.p, heading).forEach(marcar); else pintar(l.p, heading);
           continue;
         }
-        if (d > 40 && !rodeoCorto(r, a.p, l.p)) { if (emp) emp.vaciar().forEach(marcar); continue; }   // (hueco sin camino posible: en directo queda pendiente; aquí no se pinta)
+        // (pendiente: en directo espera más calles y, al final, lo que encaje con la recta; aquí ya están todas: no se pinta)
+        if (que === 'pendiente' || que === 'cortar') { cerrar(); if (emp) emp.leer(l.p, heading).forEach(marcar); continue; }
       }
       if (emp) { emp.leer(l.p, heading).forEach(marcar); continue; }
       const pasos = Math.ceil(d / 4);
@@ -541,7 +571,7 @@ const motor = (function () {
   }
 
   return { R, SEG, posOk, cercano, dir, aceraDe, esquinaDe, trozosDeCamino, esAceraTramo, gemelas, tramosEn,
-    paso, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, rodeo, rodeoCorto, demasiadoRapido, simular, emparejador, EMP, VERSION: 6 };
+    paso, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, rodeo, rodeoCorto, demasiadoRapido, decidirHueco, vehiculo, simular, emparejador, EMP, VERSION: 7 };
 })();
 PM.pintado = motor;
 if (typeof module !== 'undefined' && module.exports) module.exports = motor;

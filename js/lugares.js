@@ -368,6 +368,7 @@
   }
   // Los imprescindibles de una ciudad: los N lugares de más interés dentro de su término (sin repetir el mismo sitio)
   function elegirImprescindibles(els, N) {
+    els = (Array.isArray(els) ? els : []).filter((el) => el && typeof el === 'object' && el.tags && typeof el.tags === 'object');   // (datos de la red: nada roto entra)
     const sc = [];
     // (una corrección a mano: «no es imprescindible» lo quita; «sí lo es» lo pone primero, sin topes —correcciones.json, tags._must—)
     for (const el of els) { if (el.tags && el.tags._must === 0) continue; const r = interes(el) || (el.tags && el.tags._must === 1 && { c: clasificar(el.tags), puntos: 0 }); if (r && r.c) sc.push({ el, r }); }
@@ -563,6 +564,8 @@
     return out;
   }
   function seleccionar(cands, ctx) {
+    cands = (Array.isArray(cands) ? cands : []).filter((c) => c && typeof c === 'object' && c.id != null && Array.isArray(c.pos) && Number.isFinite(c.pos[0]) && Number.isFinite(c.pos[1]));
+    ctx = ctx || {};
     const isCap = ctx.isCap || (() => false), zona = ctx.zona, C = CONF;
     const why = new Map(), byId = (x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
     // lo que se decide en cada pasada se recalcula desde cero (tipo heredado del mapa, iglesia principal)

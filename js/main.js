@@ -758,7 +758,7 @@
   // ---------------- Movimiento y lógica de pintura ----------------
   let mode = PM.profile === 'real' ? 'gps' : 'sim';   // perfil real = GPS; perfil prueba = simulación
   let follow = true;
-  let lastP = null, lastT = 0, speed = 0, tooFast = false, avisoRapidoT = 0;
+  let lastP = null, lastT = 0, speed = 0, tooFast = false, avisoRapidoT = 0, rapidoDesde = null;   // (rapidoDesde: { t, p } la última lectura a pie antes de ir rápido)
   let curTile = null;
   let walkAnchor = null;
   let turbo = false;
@@ -859,14 +859,23 @@
       tooFast = mode === 'gps' && speed > MAX_SPEED;
       // (el indicador de velocidad se quitó de la pantalla: al pasar del tope, un aviso, como mucho uno por minuto)
       if (tooFast && !eraRapido && Date.now() - avisoRapidoT > 60000) { avisoRapidoT = Date.now(); toast('🚲 ' + PM.t('Vas a más de 20 km/h: así no se pinta (solo andando o corriendo)'), 'warn', 4500); }
-      // (en vehículo no se pinta ni se guarda el recorrido: queda un corte, y el repaso del final no une lo de antes con lo de después)
-      if (tooFast && session.track && session.track.length && session.track[session.track.length - 1] !== null) { session.track.push(null); cerrarEmparejado(); }
+      // (en vehículo no se pinta ni se guarda el recorrido: queda un corte, y el repaso del final no une lo de antes con lo de después.
+      // Pero solo si el tramo rápido dura más de 20 s o pasa de 120 m —PM.pintado.vehiculo, lo mismo que en las pruebas—: un pico corto
+      // de velocidad es ruido del GPS, y antes cerraba el emparejador y se perdía el trozo de calle de alrededor —forense 13-dic-2026—)
+      if (tooFast && !eraRapido && mode === 'gps') rapidoDesde = { t: lastT, p: lastP.slice() };
+      if (!tooFast) rapidoDesde = null;
+      const enVehiculo = tooFast && (!PM.pintado.vehiculo || PM.pintado.vehiculo(rapidoDesde, { t: now, p }));
+      if (enVehiculo && session.track && session.track.length && session.track[session.track.length - 1] !== null) { session.track.push(null); cerrarEmparejado(); }
+      // (lo recorrido en el vehículo no es andado: la distancia vuelve a contar desde la primera lectura a pie. Antes, al bajar del
+      // autobús, esa lectura sumaba de golpe todo el viaje a los metros andados)
+      if (enVehiculo) walkAnchor = null;
       // tu paso andando (para saber qué hueco largo no pudo ser a pie: rapidoParaTi)
       if (mode === 'gps' && !jump && PM.pintado.muestraDePaso(dt, implied)) notaPaso(implied);
       // un hueco de más de 2 min a más velocidad que tu paso (autobús, metro de 1-2 paradas con su espera: 12-20 km/h y bajo
       // tierra sin lecturas) no es andado: corte, sin pintar ni sumar (auditoría v0.9.29, FOR-02)
       const enBus = mode === 'gps' && !jump && !tooFast && rapidoParaTi(d, dt);
       if (enBus && session.track && session.track.length && session.track[session.track.length - 1] !== null) { session.track.push(null); cerrarEmparejado(); }
+      if (enBus) walkAnchor = null;
       // Hueco entre lecturas (GPS en el bolsillo): se pinta el camino más corto POR LAS CALLES
       let routed = false;
       const via = softFixes.filter((f) => f.t > lastT && f.t < now).map((f) => f.p); softFixes = [];
@@ -878,21 +887,31 @@
         // 22-nov se perdieron así 1,4 km tras 14 min sin satélites)
         let r = (via.length && routeVia(lastP, p, via)) || null;
         if (!vale(r)) r = W.route(lastP, p, maxLen) || r;
-        if (vale(r)) {
+        // (la misma regla que en las pruebas —PM.pintado.decidirHueco—: ruta, emparejar, pendiente o cortar)
+        const que = PM.pintado.decidirHueco ? PM.pintado.decidirHueco(r, d, dt, lastP, p, usarEmparejador()) : vale(r) ? 'ruta' : 'pendiente';
+        const seguirDesde = () => { if (usarEmparejador()) { cerrarEmparejado(); pintarEmparejado(empar().leer(p, [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)])); } };
+        if (que === 'ruta') {
           routed = true;
           if (usarEmparejador()) cerrarEmparejado();
           fillGap(r, lastP, p, lastT, now); paintPrev = null; recentP = [];
           if (usarEmparejador()) empar().leer(p, [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)]);
           else paintAround(p, [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)]);
           walkAnchor = p.slice();
-        } else if (d > 40 && !PM.pintado.demasiadoRapido(d, dt) && !(PM.pintado.rodeoCorto && PM.pintado.rodeoCorto(r, lastP, p))) {
-          // (un hueco corto que las calles solo unen dando la vuelta —una plaza, una mediana— no queda pendiente: sigue el emparejador)
+        } else if (que === 'cortar') {
+          // (más rápido que a pie en línea recta, sin llegar a salto: no se pinta ni suma, y el emparejador no une los dos lados —antes
+          // los unía por las calles sin mirar la hora—; se sigue desde aquí)
+          seguirDesde(); walkAnchor = p.slice(); paintPrev = null; recentP = [];
+          routed = true;
+        } else if (que === 'pendiente') {
+          // (un hueco corto, o que las calles solo unen dando la vuelta —una plaza, una mediana—, no llega aquí: sigue el emparejador.
+          // Y lo de antes del hueco se cierra: si no, la lectura siguiente lo unía por el mismo camino que se acaba de rechazar)
           // (y si hay camino pero no vale —más largo de la cuenta, o la ruta da un rodeo imposible a pie—, también queda pendiente:
           // con más calles cargadas puede salir otro, y al final retryGaps decide. Solo un salto a velocidad de vehículo se descarta)
           // sin camino ahora: casi siempre porque aún no están cargadas las calles de la zona (p. ej. al reabrir la app
           // que Android cerró en el bolsillo). El hueco queda pendiente, se piden las calles que faltan y se rellena en
           // cuanto llegan (antes se pintaba en línea recta, atravesando manzanas: ese tramo se perdía)
           pendingGaps.push({ a: lastP.slice(), b: p.slice(), ta: lastT, tb: now, via, d, since: Date.now() }); walkAnchor = p.slice();   // (lo andado lo suma fillGap)
+          seguirDesde();
           loadAlong(lastP, p);
           routed = true;
         }
@@ -2468,12 +2487,23 @@
           prev = bs;
           continue;
         }
-        // hueco entre dos puntos del recorrido: el camino más corto por las calles, si se pudo hacer a pie
+        // hueco entre dos puntos del recorrido: el camino más corto por las calles, si se pudo hacer a pie. Con la MISMA regla que en
+        // directo (PM.pintado.decidirHueco): antes el repaso no miraba si el camino era un rodeo y, al terminar el paseo, volvía a pintar
+        // la vuelta por Benviure y la Ronda de Sant Ramon que en directo ya no se pintaba (v0.9.71; forense 13-dic-2026)
+        if (d >= 3000 || (dt > 0 && d / dt > MAX_SPEED)) { prev = null; recentP = []; if (ep) epPinta(epSeguro(() => ep.vaciar())); continue; }
+        const maxLen = PM.pintado.maxRuta(d), r = W.route(a, b, maxLen);
+        const corto = !!(PM.pintado.rodeoCorto && PM.pintado.rodeoCorto(r, a, b));
+        const que = dt > 0 && PM.pintado.decidirHueco ? PM.pintado.decidirHueco(r, d, dt, a, b, !!ep && !emparejadorRoto) : r && r.len <= maxLen && !corto ? 'ruta' : corto ? 'emparejar' : 'pendiente';
+        // (cruzado recto, o corto sin camino que valga: como en directo, un paso más del emparejador)
+        if (que === 'emparejar' && ep && !emparejadorRoto) {
+          if (!prev) epSeguro(() => ep.leer(a, null));
+          epPinta(epSeguro(() => ep.leer(b, rumbo)));
+          prev = b;
+          continue;
+        }
         prev = null; recentP = [];
         if (ep) epPinta(epSeguro(() => ep.vaciar()));
-        if (d >= 3000 || (dt > 0 && d / dt > MAX_SPEED)) continue;
-        const maxLen = Math.max(d * 2, d + 250), r = W.route(a, b, maxLen);
-        if (r && r.len <= maxLen && (!(dt > 0) || r.len / dt <= MAX_SPEED * 1.5)) { for (const id of r.pieces) pinta(W.pieces[id]); }
+        if (que === 'ruta') { for (const id of r.pieces) pinta(W.pieces[id]); }
         // (sin camino, o con uno imposible a pie —el mapa no tiene el sendero junto al río por el que fuiste y el único camino da un
         // rodeo de 1 km—: lo que haya justo en línea recta, como en marcha. Antes, con un camino imposible, no se pintaba nada)
         else if (d < 400) { const st = Math.ceil(d / 4); for (let k = 0; k <= st; k++) for (const pc of tramosEn(PM.geo.lerp(a, b, k / st), rumbo).lista) toca(pc); }

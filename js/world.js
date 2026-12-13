@@ -110,8 +110,8 @@ PM.world = (function () {
     return inside;
   }
   function inCity(p, ci) {
-    const b = ci.bbox;
-    if (!b || p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) return false;
+    const b = ci && ci.bbox;
+    if (!b || !Array.isArray(p) || !Array.isArray(ci.polys) || p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) return false;
     return ci.polys.some((poly) => inRing(p, poly[0]) && !poly.slice(1).some((h) => inRing(p, h)));
   }
   function shapeCity(p) { for (const name in cityInfo) if (cityInfo[name].polys && inCity(p, cityInfo[name])) return name; return null; }
@@ -235,7 +235,7 @@ PM.world = (function () {
     try {
       // gran ciudad con precarga: sus imprescindibles ya vienen elegidos (interés turístico + visitas reales en Wikipedia)
       const pc = ci.q && (await preIdx()).find((c) => c.q === ci.q), pd = pc && await precarga(pc.q, pc.t);
-      const pm = pd && (pd.must || []).filter((m) => inCity(m.pos, ci));
+      const pm = pd && (pd.must || []).filter((m) => m && m.q && inCity(m.pos, ci));
       if (pm && pm.length >= 3) { cityInfo[name].must = pm; cityInfo[name].mustT = pc.t; mustCache = null; albMem.delete(name); saveCityInfo(); emit('named', { city: name }); return; }
       const [s0, w0, n0, e0] = ci.bbox;
       const big = ci.pop ? ci.pop >= 400000 : (n0 - s0) * (e0 - w0) > 0.02;   // ciudad grande: solo lo bastante conocido (la consulta es más ligera)
@@ -244,7 +244,7 @@ PM.world = (function () {
       clearTimeout(to);
       // los de más interés turístico del término municipal (motor de lugares: fama, protección, tipo, antigüedad; nunca
       // hoteles, residencias, escuelas, polideportivos, hospitales, estaciones ni cementerios)
-      const inside = els.filter((el) => inCity([el.lat, el.lon], ci)), list = L.elegirImprescindibles(inside, mustCount(ci, inside));
+      const inside = (els || []).filter((el) => el && inCity([el.lat, el.lon], ci)), list = L.elegirImprescindibles(inside, mustCount(ci, inside));
       if (!list.length) throw new Error('sin lugares conocidos');   // no se guarda vacía: se vuelve a pedir en otra sesión
       cityInfo[name].must = list;
       mustCache = null;
@@ -263,7 +263,7 @@ PM.world = (function () {
     mustRevisada.add(name);
     const pc = (await preIdx()).find((c) => c.q === ci.q);
     if (!pc || pc.t === ci.mustT) return;
-    const pd = await precarga(pc.q, pc.t), pm = pd && (pd.must || []).filter((m) => inCity(m.pos, ci));
+    const pd = await precarga(pc.q, pc.t), pm = pd && (pd.must || []).filter((m) => m && m.q && inCity(m.pos, ci));
     if (pm && pm.length >= 3) { ci.must = pm; ci.mustT = pc.t; mustCache = null; albMem.delete(name); saveCityInfo(); emit('named', { city: name }); }
   }
   const matchMust = L.matchMust;
@@ -1533,11 +1533,21 @@ PM.world = (function () {
 
   // Mete elementos en el mundo (calles troceadas en los barrios aceptados + monumentos). Va por pasos, uno por elemento, para
   // poder repartirlo en turnos (ingestPorTurnos); lote: los candidatos de esta carga
+  // (un punto de una geometría: dos números de verdad y dentro del globo; un elemento sin forma de objeto o con la geometría rota no
+  // entra —antes un solo «null» en los datos de una zona rompía la carga entera y la zona se quedaba sin lugares ni calles—)
+  const ptOk = (g) => !!g && Number.isFinite(g.lat) && Number.isFinite(g.lon) && Math.abs(g.lat) <= 90 && Math.abs(g.lon) <= 180;
+  function elSano(el) {
+    if (!el || typeof el !== 'object' || (el.tags != null && typeof el.tags !== 'object')) return false;
+    if (Array.isArray(el.geometry)) { el.geometry = el.geometry.filter(ptOk); if (el.type === 'way' && el.geometry.length < 2) delete el.geometry; }
+    else if (el.geometry != null) delete el.geometry;
+    return true;
+  }
   function* ingestPasos(elements, accept, lote) {
     const newPieces = [], footways = [];
     const seen = new Set();
-    for (const el of elements) {
+    for (const el of Array.isArray(elements) ? elements : []) {
       yield;
+      if (!elSano(el)) continue;
       // (las copias repetidas de una calle sobran; las de un lugar no: puede traer otra posición, y entre todas decide
       // commitLandmarks con una regla fija, no «la primera que llega»)
       if (seen.has(el.type + el.id) && el.tags && el.tags.highway) continue;
@@ -1773,17 +1783,22 @@ PM.world = (function () {
     let s = 90, w = 180, n = -90, e = -180;
     for (const seg of ct) for (const p of seg) { if (p[0] < s) s = p[0]; if (p[0] > n) n = p[0]; if (p[1] < w) w = p[1]; if (p[1] > e) e = p[1]; }
     const bbox = [s, w, n, e];
-    catalogos.set(c.q, { q: c.q, nombre: d.name || c.name, ids, ct, bbox });
-    for (const id of ids) if (!enCatalogo.has(id)) enCatalogo.set(id, c.q);
+    catalogos.set(c.q, { q: c.q, nombre: d.name || c.name, ids, ct, bbox, area: (n - s) * (e - w) });
+    // (un lugar en dos catálogos —en la frontera, o con un contorno que contiene al otro, como Mascate, que es la gobernación entera,
+    // y Sib—: manda el más pequeño, no el que se cargó antes; si no, dependía del orden de carga y dos móviles veían cosas distintas)
+    for (const id of ids) { const ya = enCatalogo.get(id); if (!ya || masConcreto(catalogos.get(c.q), catalogos.get(ya))) enCatalogo.set(id, c.q); }
     if (!diferir) { selectLandmarks(); emit('loaded', { tiles: [] }); }
   }
   // el catálogo cuyo contorno oficial contiene este punto (los contornos de dos municipios no se pisan: no depende del orden)
+  // (si dos contornos se pisan —Mascate contiene Sib—, el más pequeño; con el mismo tamaño, el de identificador menor: nunca el orden de carga)
+  function masConcreto(a, b) { return !b || !!(a && (a.area < b.area || (a.area === b.area && a.q < b.q))); }
   function catalogoDe(p) {
+    let mejor = null;
     for (const c of catalogos.values()) {
       if (p[0] < c.bbox[0] || p[0] > c.bbox[2] || p[1] < c.bbox[1] || p[1] > c.bbox[3]) continue;
-      if (pip(p, c.ct)) return c;
+      if (pip(p, c.ct) && masConcreto(c, mejor)) mejor = c;
     }
-    return null;
+    return mejor;
   }
   async function albumArchivo(q, t) {
     const tanda = await tandaAlbumes();
