@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.73 · 13 de diciembre de 2026
+- Análisis forense: lo recorrido en autobús ya no cuenta como andado, un pico de velocidad no corta el pintado, el repaso final no pinta rodeos y una zona con datos rotos ya no se queda sin lugares
+
 ## v0.9.72 · 7 de diciembre de 2026
 - Motor de pintado más robusto: no se cuelga con lecturas imposibles, menos pintado de más, un rebote suelto no corta y al cruzar una avenida la calle nueva se pinta desde donde entras
 

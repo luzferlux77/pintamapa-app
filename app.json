@@ -1,10 +1,10 @@
 {
-  "version": "0.9.72",
-  "notes": "Motor de pintado más robusto: no se cuelga con lecturas imposibles, menos pintado de más, un rebote suelto no corta y al cruzar una avenida la calle nueva se pinta desde donde entras",
+  "version": "0.9.73",
+  "notes": "Análisis forense: lo recorrido en autobús ya no cuenta como andado, un pico de velocidad no corta el pintado, el repaso final no pinta rodeos y una zona con datos rotos ya no se queda sin lugares",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.72/pintamapa-web-0.9.72.zip",
-  "checksum": "fa1f72f34d2e25250cc441912f45de03635ef880c66756d15f12c7e890fab66a",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.72/PintaMapa-v0.9.72.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.73/pintamapa-web-0.9.73.zip",
+  "checksum": "aaf9a278e7830dadc1845902643f874b009867a1a7873c7d4063777dffc8f5e3",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.73/PintaMapa-v0.9.73.apk"
 }
