@@ -583,7 +583,7 @@ ${segs.map((s) => `<LineString><tessellate>1</tessellate><altitudeMode>clampToGr
   async function save(blob, name, title) {
     try {
       if (PM.isNative && window.Capacitor.Plugins.Filesystem && window.Capacitor.Plugins.Share) {
-        const b64 = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+        const b64 = await new Promise((r, ko) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.onerror = () => ko(fr.error || new Error('archivo')); fr.readAsDataURL(blob); });
         const f = await window.Capacitor.Plugins.Filesystem.writeFile({ path: name, data: b64, directory: 'CACHE' });
         // (true = compartida; false = cancelada o fallida: quien llama no debe darla por guardada)
         return await window.Capacitor.Plugins.Share.share({ title: title || name, files: [f.uri] }).then(() => true, () => false);

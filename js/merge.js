@@ -73,11 +73,9 @@
     for (const [k, v] of Object.entries(b.cities || {})) { const o = out.cities[k]; out.cities[k] = o && o.total && !o.src && v && v.src ? o : v; }
     out.setsDone = Object.assign({}, a.setsDone);
     for (const [k, v] of Object.entries(b.setsDone || {})) out.setsDone[k] = Math.max(out.setsDone[k] || 0, v);
-    // (temporada: lo ganado se suma; la temporada en curso, la del mismo mes con el punto de partida más bajo y el escalón más alto)
+    // (temporada: lo ganado se suma; la temporada en curso, la más reciente de las dos, abajo, cuando ya se sabe el total de puntos)
     for (const k of ['coloresTemporada', 'insignias']) if (a[k] || b[k]) { const m = new Map(); for (const x of [...(a[k] || []), ...(b[k] || [])]) if (x) m.set(x.c || x.id, x); out[k] = [...m.values()]; }
     if (a.punterosTemporada || b.punterosTemporada) out.punterosTemporada = [...new Set([...(a.punterosTemporada || []), ...(b.punterosTemporada || [])])];
-    if (a.temporada && b.temporada && a.temporada.id === b.temporada.id) out.temporada = { id: a.temporada.id, xp0: Math.min(a.temporada.xp0 || 0, b.temporada.xp0 || 0), esc: Math.max(a.temporada.esc || 0, b.temporada.esc || 0) };
-    else if (a.temporada || b.temporada) out.temporada = [a.temporada, b.temporada].filter(Boolean).sort((x, y) => (y.id > x.id ? 1 : -1))[0];
     // (colecciones temáticas completadas: la primera vez que se completó, en cualquiera de los dos móviles)
     if (a.temasHechos || b.temasHechos) { out.temasHechos = Object.assign({}, a.temasHechos); for (const [k, v] of Object.entries(b.temasHechos || {})) if (typeof v === 'number') out.temasHechos[k] = out.temasHechos[k] ? Math.min(out.temasHechos[k], v) : v; }
     ['conquered', 'perfect', 'conqueredB', 'perfectB', 'citiesWon', 'achievements', 'albumes'].forEach(unionMin);
@@ -129,6 +127,15 @@
       }
     }
     out.xp = Math.max(a.xp || 0, b.xp || 0);
+    // Temporada en curso: cuenta lo GANADO en ella (lo máximo de los dos móviles), no el punto de partida más bajo. Un móvil recién
+    // instalado empieza la suya con 0 puntos: al juntarse con la nube, «desde 0» convertía toda la partida en puntos de este mes y se
+    // llevaba los 30 escalones de golpe (auditoría forense, 22-dic-2026)
+    const temps = [a, b].filter((s) => s.temporada && s.temporada.id);
+    if (temps.length) {
+      const id = temps.map((s) => s.temporada.id).sort().pop(), suyas = temps.filter((s) => s.temporada.id === id);
+      const ganado = Math.max(...suyas.map((s) => Math.max(0, (s.xp || 0) - (s.temporada.xp0 || 0))));
+      out.temporada = { id, xp0: Math.max(0, out.xp - ganado), esc: Math.max(...suyas.map((s) => s.temporada.esc || 0)) };
+    }
     out.stats = Object.assign({}, a.stats);
     for (const [k, v] of Object.entries(b.stats || {})) out.stats[k] = typeof v === 'number' ? Math.max(out.stats[k] || 0, v) : v;
     // (el último día jugado es el más reciente de los dos, no el de la segunda partida: si no, ese día contaba dos veces)
@@ -145,6 +152,12 @@
         const ca = !!(a.daily && a.daily.date === da && a.daily.chest), cb = !!(b.daily && b.daily.date === db && b.daily.chest);
         out.stats.shields = ca !== cb ? (ca ? a.stats.shields : b.stats.shields) : Math.min(a.stats.shields, b.stats.shields);
       }
+    }
+    // (capturas desde la última brillante: las del móvil que más ha capturado. Con el máximo, el contador que la brillante acababa de
+    // poner a 0 resucitaba y la siguiente carta volvía a salir brillante segura —auditoría forense, 22-dic-2026—)
+    if (a.stats && b.stats) {
+      const ca = a.stats.captures || 0, cb = b.stats.captures || 0, sa = a.stats.sinBrillo || 0, sb = b.stats.sinBrillo || 0;
+      out.stats.sinBrillo = ca === cb ? Math.min(sa, sb) : ca > cb ? sa : sb;
     }
     if (out.stats && out.stats.shields != null) out.stats.shields = Math.max(0, Math.min(2, Math.floor(out.stats.shields)));
     const walks = {};
@@ -174,6 +187,20 @@
       const missions = mb.map((m, i) => { const o = ma[i]; return o && o.type === m.type && o.goal === m.goal ? Object.assign({}, m, { progress: Math.max(o.progress || 0, m.progress || 0), done: !!(o.done || m.done) }) : m; });
       out.daily = Object.assign({}, b.daily, { chest, chestReady: !chest && !!(a.daily.chestReady || b.daily.chestReady || (missions.length && missions.every((m) => m.done))), missions });
     }
+    // tesoros del día: los del día más reciente; del mismo día, los de quien más haya abierto (y abiertos si lo están en cualquiera):
+    // antes ganaba siempre la segunda partida y se podían volver a cobrar
+    if (a.tesoros && b.tesoros && Array.isArray(a.tesoros.items) && Array.isArray(b.tesoros.items)) {
+      const abre = (t) => t.items.filter((x) => x && x.ok).length;
+      if (a.tesoros.date !== b.tesoros.date) out.tesoros = a.tesoros.date > b.tesoros.date ? a.tesoros : b.tesoros;
+      else {
+        const g = abre(a.tesoros) > abre(b.tesoros) ? a.tesoros : b.tesoros, o = g === a.tesoros ? b.tesoros : a.tesoros;
+        const igual = (x, y) => x && y && Array.isArray(x.pos) && Array.isArray(y.pos) && x.pos[0] === y.pos[0] && x.pos[1] === y.pos[1];
+        out.tesoros = Object.assign({}, g, { items: g.items.map((x) => (x && !x.ok && o.items.some((y) => y && y.ok && igual(x, y)) ? Object.assign({}, x, { ok: 1 }) : x)) });
+      }
+    } else if (a.tesoros && !b.tesoros) out.tesoros = a.tesoros;
+    if (a.boostHasta || b.boostHasta) out.boostHasta = Math.max(a.boostHasta || 0, b.boostHasta || 0);   // (la pintura ×2 ganada en un móvil no la borra el otro)
+    // la guía del primer paseo, una vez cerrada, no vuelve desde la otra partida (la nube guardaba el paso en el que ibas)
+    if (out.guia && [a, b].some((s) => !s.guia && (s.xp || s.bienvenida))) delete out.guia;
     // foto de perfil: la más reciente (también si la quitaste)
     const newer = (a.avatarT || 0) > (b.avatarT || 0) ? a : b;
     if (newer.avatarT) { out.avatarT = newer.avatarT; if (newer.avatar) out.avatar = newer.avatar; else delete out.avatar; }

@@ -28,18 +28,28 @@ PM.tcg = (function () {
   const cssUrl = (u) => String(u).replace(/'/g, '%27').replace(/\\/g, '%5C');
 
   // "Tipos" según la clase de sitio: color de la carta y orbe
-  // (v0.9.15: colores vivos, «de dopamina»: t1/t2 = degradado del tipo; c1/c2 = el panel claro de abajo; ic = su símbolo)
+  // (t1/t2 = degradado vivo del tipo; p1/p2 = el panel oscuro del mismo tono donde se funde la foto —22-dic-2026—; ic = su símbolo; tr = su icono de línea)
   const TYPES = {
-    ayto:     { name: 'Gobierno',  ic: '🏛️', t1: '#ffb300', t2: '#ff5e00', c1: '#fff8e1', c2: '#ffe2a8', orb: '#e0a400', kinds: ['Ayuntamiento'] },
-    templo:   { name: 'Espíritu',  ic: '🕊️', t1: '#a855f7', t2: '#ec4899', c1: '#f7efff', c2: '#ecd6ff', orb: '#8b5cf6', kinds: ['Iglesia', 'Iglesia principal', 'Basílica', 'Catedral', 'Templo', 'Ermita / Monasterio'] },
-    historia: { name: 'Historia',  ic: '🏰', t1: '#f97316', t2: '#b45309', c1: '#fff3e6', c2: '#fbd9b4', orb: '#a16207', kinds: ['Castillo', 'Palacio', 'Patrimonio', 'Molino', 'Monumento', 'Torre / Puerta', 'Puente', 'Ruinas', 'Lugar histórico', 'Memorial'] },
-    cultura:  { name: 'Cultura',   ic: '🎭', t1: '#06b6d4', t2: '#3b5bf6', c1: '#eaf8ff', c2: '#c4e6ff', orb: '#2563eb', kinds: ['Museo', 'Teatro', 'Plaza de toros', 'Biblioteca', 'Universidad', 'Estudio de televisión'] },
-    deporte:  { name: 'Deporte',   ic: '⚽', t1: '#ff3d3d', t2: '#ff9a1f', c1: '#fff0ec', c2: '#ffd0c4', orb: '#e53e1f', kinds: ['Estadio', 'Campo de fútbol'] },
-    verde:    { name: 'Naturaleza', ic: '🌿', t1: '#22c55e', t2: '#0d9488', c1: '#ecfbf1', c2: '#c3f0d4', orb: '#16a34a', kinds: ['Parque', 'Mirador', 'Zoo / Acuario'] },
-    ciudad:   { name: 'Ciudad',    ic: '🏙️', t1: '#6366f1', t2: '#0ea5e9', c1: '#eef1ff', c2: '#d3dcff', orb: '#64748b', kinds: ['Parque temático', 'Rascacielos', 'Aeropuerto', 'Estación', 'Plaza', 'Mercado', 'Calle emblemática'] },
+    ayto:     { name: 'Gobierno',  ic: '🏛️', t1: '#ffb300', t2: '#ff5e00', p1: '#5a3206', p2: '#2b1703', tr: 'M4 9.5 12 4l8 5.5M5 20h14M6.5 17v-6M10.2 17v-6M13.8 17v-6M17.5 17v-6', orb: '#e0a400', kinds: ['Ayuntamiento'] },
+    templo:   { name: 'Espíritu',  ic: '🕊️', t1: '#a855f7', t2: '#ec4899', p1: '#47186f', p2: '#210a38', tr: 'M12 2.5v4M10.2 4.2h3.600M6 20.500V12.500a6 6 0 0 1 12 0v8zM12 20.500v-5', orb: '#8b5cf6', kinds: ['Iglesia', 'Iglesia principal', 'Basílica', 'Catedral', 'Templo', 'Ermita / Monasterio'] },
+    historia: { name: 'Historia',  ic: '🏰', t1: '#f97316', t2: '#b45309', p1: '#642a0d', p2: '#2e1205', tr: 'M5 20.500V5h3v2.500h2.500V5h3v2.500H16V5h3v15.500zM10 20.500v-4a2 2 0 0 1 4 0v4', orb: '#a16207', kinds: ['Castillo', 'Palacio', 'Patrimonio', 'Molino', 'Monumento', 'Torre / Puerta', 'Puente', 'Ruinas', 'Lugar histórico', 'Memorial'] },
+    cultura:  { name: 'Cultura',   ic: '🎭', t1: '#06b6d4', t2: '#3b5bf6', p1: '#0b3f74', p2: '#061d3b', tr: 'M4 5h16v14H4zM7.500 15.500l3-4 2.500 3 1.700-2 2.300 3zM15.500 8.800h.010', orb: '#2563eb', kinds: ['Museo', 'Teatro', 'Plaza de toros', 'Biblioteca', 'Universidad', 'Estudio de televisión'] },
+    deporte:  { name: 'Deporte',   ic: '⚽', t1: '#ff3d3d', t2: '#ff9a1f', p1: '#6e1a12', p2: '#330a06', tr: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8.200l3.600 2.600-1.400 4.200H9.800l-1.400-4.200zM12 3v5.200M20.500 9.500l-4.900 1.300M17.300 19.200 14.200 15M6.700 19.200 9.800 15M3.500 9.500l4.900 1.300', orb: '#e53e1f', kinds: ['Estadio', 'Campo de fútbol'] },
+    verde:    { name: 'Naturaleza', ic: '🌿', t1: '#22c55e', t2: '#0d9488', p1: '#0b5238', p2: '#04281b', tr: 'M5 19c0-9 5-14 15-14 0 10-5 15-14 14M5 20.500c1.500-5 4.500-8 9-10', orb: '#16a34a', kinds: ['Parque', 'Mirador', 'Zoo / Acuario'] },
+    ciudad:   { name: 'Ciudad',    ic: '🏙️', t1: '#6366f1', t2: '#0ea5e9', p1: '#232f86', p2: '#0f1545', tr: 'M3.500 20.500h17M5.500 20.500V9.500l5-2v13M10.500 20.500V4l7 2.500v14M8 12h.010M8 15.500h.010M14 9h.010M14 12.500h.010M14 16h.010', orb: '#64748b', kinds: ['Parque temático', 'Rascacielos', 'Aeropuerto', 'Estación', 'Plaza', 'Mercado', 'Calle emblemática'] },
   };
   const typeOf = (kind) => Object.entries(TYPES).find(([, t]) => t.kinds.includes(kind)) || ['ciudad', TYPES.ciudad];
   const RAR = { comun: { sym: '●', name: 'Común', holo: 0.15 }, raro: { sym: '◆', name: 'Rara', holo: 0.45 }, epico: { sym: '★', name: 'Épica', holo: 0.8 }, legendario: { sym: '★★', name: 'Legendaria', holo: 1 } };
+  const trazo = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  // la rareza, como rosa de los vientos: cuanto más rara, más puntas (4, 8, 16 y 16 con su aro graduado)
+  const rosas = {};
+  function rosa(r) {
+    if (rosas[r]) return rosas[r];
+    const pts = (n, R, q, giro) => { let p = ''; for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * 2 * Math.PI - Math.PI / 2 + (giro || 0), k = i % 2 ? q : R; p += (i ? 'L' : 'M') + (20 + Math.cos(a) * k).toFixed(2) + ' ' + (20 + Math.sin(a) * k).toFixed(2); } return p + 'Z'; };
+    const capas = { comun: [[4, 12.5, 3.4, 0]], raro: [[4, 9.5, 3.6, Math.PI / 4], [4, 13.5, 3.4, 0]], epico: [[8, 9, 4.4, Math.PI / 8], [4, 11.5, 3.6, Math.PI / 4], [4, 14.5, 3.4, 0]], legendario: [[8, 9.5, 4.6, Math.PI / 8], [4, 12, 3.8, Math.PI / 4], [4, 15, 3.4, 0]] }[r] || [[4, 12.5, 3.4, 0]];
+    const rayas = r === 'legendario' ? `<circle cx="20" cy="20" r="16.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="1 1.608" opacity=".75"/>` : '';
+    return (rosas[r] = `<svg viewBox="3 3 34 34" aria-hidden="true">${rayas}${capas.map((c, i) => `<path d="${pts(...c)}" fill="currentColor" opacity="${i === capas.length - 1 ? 1 : 0.55}"/>`).join('')}</svg>`);
+  }
   const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
 
   // Descripción del sitio: IGUAL PARA TODOS (sin datos personales) y SIEMPRE de ese lugar en concreto: el texto de
@@ -197,7 +207,7 @@ PM.tcg = (function () {
     // la foto del lugar dentro del sello, recortada en círculo por el centro y derecha aunque el sello vaya inclinado; debajo
     // queda el icono por si la foto tarda o no llega (las cartas pequeñas del álbum no enseñan el reverso: ahí no se carga)
     const foto = d.img && !mini ? `<image class="sf" href="${esc(d.img)}" x="33" y="33" width="134" height="134" preserveAspectRatio="xMidYMid slice"/>` : '';
-    const date = d.t ? new Date(d.t).toLocaleDateString(PM.LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+    const date = d.t ? new Date(d.t).toLocaleDateString(PM.LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }) : '—';   // (con el mes entero, la fecha salía cortada)
     const year = d.t ? new Date(d.t).getFullYear() : new Date().getFullYear();
     const base = d.points || 100, earned = base + Math.max(0, (d.visits || 1) - 1) * Math.round(base * 0.2);
     const color = d.color || '#2563eb';
@@ -252,30 +262,31 @@ PM.tcg = (function () {
     const pts = d.points || 100;
     const sitio = [d.barrio, d.city].filter(Boolean).join(', ');
     const marco = PM.marcoDe ? PM.marcoDe(d.visits) : 0, M = marco ? PM.MARCOS[marco - 1] : null;   // (aro por visitas: fase 3)
-    return `<div class="tcg r-${d.rarity || 'comun'} t-${tk} ${opts.mini ? 'mini' : ''} ${d.shiny ? 'shiny' : ''} ${d.must ? 'must' : ''} ${marco ? 'marco marco-' + marco : ''}" style="--orb:${T.orb};--t1:${T.t1};--t2:${T.t2};--c1:${T.c1};--c2:${T.c2};--holo:${R.holo}${M ? ';--marco:' + M.color : ''}" data-id="${esc(d.id)}">
+    return `<div class="tcg r-${d.rarity || 'comun'} t-${tk} ${opts.mini ? 'mini' : ''} ${d.shiny ? 'shiny' : ''} ${d.must ? 'must' : ''} ${marco ? 'marco marco-' + marco : ''}" style="--orb:${T.orb};--t1:${T.t1};--t2:${T.t2};--p1:${T.p1};--p2:${T.p2};--holo:${R.holo}${M ? ';--marco:' + M.color : ''}" data-id="${esc(d.id)}">
       <div class="tcg-rot">
         <div class="tcg-face tcg-front">
           <div class="tcg-inner">
             <div class="tcg-art">
-              <div class="tcg-photo" ${d.img ? `style="background-image:url('${esc(cssUrl(d.img))}')"` : ''}>${d.img ? '' : `<span>${esc(d.emoji || '📍')}</span>`}</div>
+              <div class="tcg-photo${d.img ? '' : ' sin'}" ${d.img ? `style="background-image:url('${esc(cssUrl(d.img))}')"` : ''}>${d.img ? '' : `<span>${esc(d.emoji || '📍')}</span>`}</div>
               <div class="tcg-holo"></div><div class="tcg-veil"></div>
               <div class="tcg-head">
-                <span class="tcg-gem" title="${esc(PM.t(R.name))}"><b>${R.sym}</b></span>
-                <span class="tcg-tipo">${T.ic} ${esc(PM.t(T.name))}</span>
-                <span class="tcg-hp"><small>PTS</small>${pts}</span>
+                <span class="tcg-gem" title="${esc(PM.t(R.name))}">${rosa(d.rarity || 'comun')}</span>
+                <span class="tcg-tipo">${trazo(T.tr)}${esc(PM.t(T.name))}</span>
+                <span class="tcg-hp">${pts}<small>pts</small></span>
               </div>
               <div class="tcg-name">
                 <div class="tcg-title"><b translate="no" style="--k: ${tamTitulo(d.name, 19)}">${esc(d.name)}</b></div>
-                <div class="tcg-sub" translate="no"><i class="tcg-orb">${esc(d.emoji || '📍')}</i><span>${esc(PM.t(d.kind || ''))}${sitio ? ' · ' + esc(sitio) : ''}</span></div>
+                <div class="tcg-sub" translate="no"><span>${esc(PM.t(d.kind || ''))}${sitio ? ' · ' + esc(sitio) : ''}</span></div>
               </div>
             </div>
-            <div class="tcg-panel" data-ic="${T.ic}">
-              ${d.must || d.shiny || M || d.noche ? `<div class="tcg-etiquetas">${M ? `<span class="tcg-shinytag marcotag">${M.ic} ${esc(PM.t('{n} visitas', { n: d.visits }))}</span>` : ''}${d.noche ? `<span class="tcg-shinytag nochetag">🌙 ${esc(PM.t('DE NOCHE'))}</span>` : ''}${d.must ? `<span class="tcg-shinytag musttag">★ ${esc(PM.t('IMPRESCINDIBLE'))}</span>` : ''}${d.shiny ? `<span class="tcg-shinytag">✨ ${esc(PM.t('BRILLANTE'))}</span>` : ''}</div>` : ''}
+            <div class="tcg-panel">
+              ${d.must || d.shiny || M || d.noche ? `<div class="tcg-etiquetas">${M ? `<span class="tcg-shinytag marcotag">${M.ic} ${esc(PM.t('{n} visitas', { n: d.visits }))}</span>` : ''}${d.noche ? `<span class="tcg-shinytag nochetag">🌙 ${esc(PM.t('DE NOCHE'))}</span>` : ''}${d.must ? `<span class="tcg-shinytag musttag">★ ${esc(PM.t('IMPRESCINDIBLE'))}</span>` : ''}${d.shiny ? `<span class="tcg-shinytag brillo">✨ ${esc(PM.t('BRILLANTE'))}</span>` : ''}</div>` : ''}
               ${(() => { const tx = descText(d); return `<div class="tcg-flavor ${fitClass(tx)}" translate="no">${esc(tx)}</div>`; })()}
               <div class="tcg-foot"><span class="tcg-num">Nº ${d.number || 1}<small>/${d.total || 1}</small></span>
-                <span class="tcg-credit">${esc(d.own ? PM.t('Foto propia') : (d.credit || 'Foto: Wikimedia Commons'))}</span>
-                <span class="tcg-set">Pinta<b>Mapa</b> <i>${R.sym}</i></span></div>
+                <span class="tcg-credit">${esc(d.own ? PM.t('Foto propia') : (d.img ? d.credit || 'Foto: Wikimedia Commons' : ''))}</span>
+                <span class="tcg-set" translate="no">PintaMapa</span></div>
             </div>
+            <div class="tcg-escala"></div>
           </div>
           <div class="tcg-foil"></div><div class="tcg-glitter"></div><div class="tcg-glare"></div>
         </div>
@@ -470,66 +481,65 @@ PM.tcg = (function () {
   .tcg-rot { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--rx)) rotateY(var(--ry)); will-change: transform; }
   .tcg-face { position: absolute; inset: 0; border-radius: 4.5% / 3.3%; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 1.4em 3em rgba(0,0,0,.35), 0 0 0 1px rgba(0,0,0,.15); }
   /* marco según la rareza (los mismos colores que en el mapa): gris, azul, violeta y dorado */
-  .tcg { --b1: #f1f3f6; --b2: #b9c1cc; --b3: #8e98a6; --b4: #e6e9ee; --bl: rgba(178,187,200,.75); --bl2: rgba(178,187,200,.35); }
-  .tcg.r-raro { --b1: #d9eeff; --b2: #63b7f6; --b3: #2b86d6; --b4: #d2e9ff; --bl: rgba(99,183,246,.75); --bl2: rgba(99,183,246,.35); }
-  .tcg.r-epico { --b1: #f0e0ff; --b2: #b97cf1; --b3: #8a3fd1; --b4: #e8d6ff; --bl: rgba(185,124,241,.75); --bl2: rgba(185,124,241,.35); }
+  /* (b1…b4: el metal del marco; e1/e2: los tramos claros y oscuros de la escala, como la de un mapa antiguo) */
+  .tcg { --b1: #fbfcfe; --b2: #a9b3c1; --b3: #5f6b7c; --b4: #dfe5ec; --e1: #eef2f7; --e2: #263145; --bl: rgba(178,187,200,.75); --bl2: rgba(178,187,200,.35); }
+  .tcg.r-raro { --b1: #e6f5ff; --b2: #4aa6ee; --b3: #12579f; --b4: #bfe2ff; --e1: #cfeaff; --e2: #0b3566; --bl: rgba(99,183,246,.75); --bl2: rgba(99,183,246,.35); }
+  .tcg.r-epico { --b1: #f7ebff; --b2: #b06cf0; --b3: #5a1aa6; --b4: #e3ccff; --e1: #ecd8ff; --e2: #37106b; --bl: rgba(185,124,241,.75); --bl2: rgba(185,124,241,.35); }
   /* aro por visitas (fase 3): por fuera del marco de rareza, del metal ganado */
   .tcg.marco .tcg-face { box-shadow: 0 1.4em 3em rgba(0,0,0,.35), 0 0 0 .32em var(--marco), 0 0 0 .5em rgba(255,255,255,.55); }
   .tcg.marco-3 .tcg-face { box-shadow: 0 1.4em 3em rgba(0,0,0,.35), 0 0 0 .32em var(--marco), 0 0 0 .5em rgba(255,255,255,.6), 0 0 1.6em rgba(232,121,249,.55); }
-  .tcg-shinytag.marcotag { background: var(--marco); color: #fff; }
-  .tcg-shinytag.nochetag { background: #1e1b4b; color: #e0e7ff; }
-  .tcg.r-legendario { --b1: #fff1a8; --b2: #f6d44c; --b3: #d4a52c; --b4: #fff3b0; --bl: rgba(212,175,106,.75); --bl2: rgba(212,175,106,.35); }
-  /* ===== Anverso (v0.9.15): marco de rareza · foto a sangre con el nombre encima · panel de cristal del color del tipo ===== */
-  .tcg { --ang: 0deg; }
-  .tcg-front { padding: 3.2%; background: linear-gradient(135deg, var(--b1), var(--b2) 30%, var(--b3) 60%, var(--b4)); }
+  
+  
+  .tcg.r-legendario { --b1: #fff6cf; --b2: #ecc65a; --b3: #96691a; --b4: #ffeeb0; --e1: #ffe9a8; --e2: #3d2905; --bl: rgba(212,175,106,.75); --bl2: rgba(212,175,106,.35); }
+  /* ===== Anverso (22-dic-2026, petición del usuario: «las cartas también con nuevo diseño y mejor acabado»): la foto llena la
+     carta y se funde con el tono del tipo; el marco es metal de la rareza con una escala graduada, como los mapas antiguos ===== */
+  .tcg { --ang: 0deg; --disp: 'PM Display', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .tcg-front { padding: 2.5%; background: linear-gradient(135deg, var(--b1), var(--b2) 22%, var(--b3) 48%, var(--b4) 66%, var(--b2) 82%, var(--b3)); }
   /* marco holográfico (rara y épica): arcoíris de metal que cambia de color al mover la carta */
   .r-raro .tcg-front, .r-epico .tcg-front { background: conic-gradient(from var(--ang) at 50% 50%, var(--b2), #7dd3fc, #c4b5fd, #f9a8d4, #fde68a, #86efac, var(--b2)); }
   .r-raro .tcg-front { background: conic-gradient(from var(--ang) at 50% 50%, #1e7fd6, #7dd3fc, #e0f2fe, #38bdf8, #a5b4fc, #1e7fd6); }
   .r-epico .tcg-front { background: conic-gradient(from var(--ang) at 50% 50%, #7c3aed, #f0abfc, #fde68a, #c084fc, #67e8f9, #a855f7, #7c3aed); }
   /* legendaria: oro de verdad, con una veta de luz que gira con la carta */
   .r-legendario .tcg-front { background: conic-gradient(from var(--ang) at 50% 50%, #b8860b, #ffe680, #fff8d6, #e6b422, #8a6100, #ffd84d, #fffbe6, #c99a24, #b8860b); }
-  .tcg-inner { position: relative; height: 100%; border-radius: 2.6% / 1.8%; overflow: hidden; display: flex; flex-direction: column; background: linear-gradient(170deg, var(--c1), var(--c2)); box-shadow: inset 0 0 0 .14em rgba(255,255,255,.55), 0 0 0 .1em rgba(0,0,0,.25); }
-  /* --- la foto, a sangre, con el degradado del tipo detrás (si no hay foto, el emoji grande sobre el color) --- */
-  .tcg-art { position: relative; flex: 0 0 60%; overflow: hidden; background: linear-gradient(150deg, var(--t1), var(--t2)); }
+  .tcg-inner { position: relative; height: 100%; border-radius: 3% / 2%; overflow: hidden; display: flex; flex-direction: column; background: linear-gradient(180deg, var(--p1), var(--p2)); box-shadow: 0 0 0 .1em rgba(6,12,28,.85), 0 0 0 .17em rgba(255,255,255,.35); }
+  /* la escala graduada: tramos claros y oscuros alrededor de toda la carta */
+  .tcg-escala { position: absolute; inset: 0; z-index: 4; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 0 .06em rgba(6,12,28,.9), inset 0 0 0 .34em transparent;
+    background: repeating-linear-gradient(90deg, var(--e1) 0 6.25%, var(--e2) 6.25% 12.5%) 0 0 / 100% .3em no-repeat, repeating-linear-gradient(90deg, var(--e2) 0 6.25%, var(--e1) 6.25% 12.5%) 0 100% / 100% .3em no-repeat,
+      repeating-linear-gradient(180deg, var(--e1) 0 4.1667%, var(--e2) 4.1667% 8.3333%) 0 0 / .3em 100% no-repeat, repeating-linear-gradient(180deg, var(--e2) 0 4.1667%, var(--e1) 4.1667% 8.3333%) 100% 0 / .3em 100% no-repeat; }
+  .tcg-escala::after { content: ''; position: absolute; inset: .3em; border: .055em solid rgba(6,12,28,.85); box-shadow: inset 0 0 0 .05em var(--e1); opacity: .8; border-radius: .35em; }
+  /* --- la foto, a sangre; sin foto, el emoji sobre una rosa de rumbos del color del tipo --- */
+  .tcg-art { position: relative; flex: 1 1 auto; min-height: 44%; }
   .tcg-photo { position: absolute; inset: 0; background: center / cover no-repeat; display: grid; place-items: center; }
-  .tcg-photo span { font-size: 6em; filter: drop-shadow(0 .15em .3em rgba(0,0,0,.35)); transform: translateY(-.1em); }
-  .tcg-veil { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 48%, rgba(0,0,0,.18) 62%, rgba(0,0,0,.78) 100%); }
-  /* arriba: gema de rareza · tipo · puntos */
-  .tcg-head { position: absolute; z-index: 3; left: 4%; right: 4%; top: 3.2%; display: flex; align-items: center; gap: .4em; }
-  .tcg-gem { display: grid; place-items: center; width: 1.9em; height: 1.9em; flex: none; border-radius: .55em; transform: rotate(45deg); font-size: .78em; font-weight: 900; color: #fff;
-    background: linear-gradient(135deg, var(--b2), var(--b3)); box-shadow: 0 0 0 .12em rgba(255,255,255,.85), 0 .15em .4em rgba(0,0,0,.35), 0 0 1em var(--bl); }
-  .tcg-gem { text-shadow: 0 1px 2px rgba(0,0,0,.4); }
-  .r-legendario .tcg-gem { background: linear-gradient(135deg, #fff1a8, #e6b422 50%, #a8790a); color: #3b2a00; text-shadow: none; }
-  .tcg-gem > * { transform: rotate(-45deg); }
-  .tcg-tipo { padding: .28em .7em; border-radius: 99px; font-size: .62em; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: #fff; white-space: nowrap;
-    background: linear-gradient(90deg, var(--t1), var(--t2)); box-shadow: 0 .1em .35em rgba(0,0,0,.3), inset 0 .08em 0 rgba(255,255,255,.4); }
-  .tcg-hp { margin-left: auto; display: flex; align-items: baseline; gap: .2em; padding: .18em .65em .22em; border-radius: 99px; font-size: 1.05em; font-weight: 900; line-height: 1; color: #fff; white-space: nowrap;
-    background: linear-gradient(180deg, #ff5f8f, #e11d48); box-shadow: 0 .12em .4em rgba(225,29,72,.55), inset 0 .1em 0 rgba(255,255,255,.45); text-shadow: 0 1px 1px rgba(0,0,0,.25); }
-  .tcg-hp small { font-size: .5em; letter-spacing: .06em; opacity: .9; }
-  /* abajo de la foto: el nombre, grande y blanco (nunca cortado: ver tamTitulo), y qué es y dónde */
-  .tcg-name { position: absolute; z-index: 3; left: 5%; right: 5%; bottom: 4%; }
-  .tcg-title b { display: block; font-size: calc(1.45em * var(--k, 1)); font-weight: 900; line-height: 1.04; letter-spacing: -.015em; color: #fff; min-width: 0; overflow-wrap: break-word;
-    text-shadow: 0 .06em .02em rgba(0,0,0,.35), 0 .1em .6em rgba(0,0,0,.55); }   /* (nunca cortado: ver tamTitulo) */
-  .tcg-sub { display: flex; align-items: center; gap: .4em; margin-top: .35em; font-size: .62em; font-weight: 700; color: rgba(255,255,255,.92); text-shadow: 0 1px 3px rgba(0,0,0,.6); }
-  .tcg-sub span { min-width: 0; overflow-wrap: anywhere; }
-  .tcg-orb { display: grid; place-items: center; width: 1.9em; height: 1.9em; flex: none; border-radius: 50%; font-style: normal; font-size: 1.05em;
-    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.75), transparent 45%), linear-gradient(135deg, var(--t1), var(--t2)); box-shadow: 0 0 0 .1em rgba(255,255,255,.8), 0 .1em .3em rgba(0,0,0,.4); }
-  /* --- panel de abajo: cristal del color del tipo --- */
-  .tcg-panel { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .4em; padding: .55em 5% .45em;
-    background: radial-gradient(120% 90% at 0% 0%, rgba(255,255,255,.9), rgba(255,255,255,0) 60%), linear-gradient(160deg, var(--c1), var(--c2)); }
-  .tcg-panel::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: .22em; background: linear-gradient(90deg, var(--t1), var(--t2)); }
-  .tcg-panel::after { content: attr(data-ic); position: absolute; right: -.08em; bottom: -.25em; font-size: 4.6em; line-height: 1; opacity: .09; pointer-events: none; transform: rotate(-12deg); }
-  .tcg-panel > * { position: relative; z-index: 1; }
-  /* descripción: alto que queda y letra que se ajusta para que quepa ENTERA (f1 corto … f4 largo; autofit la mide de verdad) */
-  .tcg-flavor { flex: 1; min-height: 0; box-sizing: border-box; font-size: .7em; line-height: 1.32; color: #27272a; overflow: hidden; hyphens: auto; font-weight: 500; }
-  .tcg-flavor.fx { font-size: 1em; line-height: 1.38; } .tcg-flavor.f0 { font-size: .86em; line-height: 1.36; } .tcg-flavor.f1 { font-size: .74em; } .tcg-flavor.f2 { font-size: .63em; } .tcg-flavor.f3 { font-size: .57em; } .tcg-flavor.f4 { font-size: .52em; }
-  .tcg-foot { display: flex; align-items: center; gap: .6em; font-size: .5em; color: rgba(0,0,0,.55); font-weight: 700; }
-  .tcg-num { font-weight: 900; color: #1b1b1b; } .tcg-num small { font-weight: 700; opacity: .55; }
-  .tcg-credit { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; opacity: .8; }
-  .tcg-set { font-weight: 900; font-style: italic; color: #1b1b1b; white-space: nowrap; } .tcg-set b { color: var(--t2); } .tcg-set i { font-style: normal; color: var(--b3); margin-left: .15em; }
+  .tcg-photo.sin { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-100 -100 200 200'%3E%3Cg fill='none' stroke='%23fff' stroke-width='.7' opacity='.32'%3E%3Ccircle r='34'/%3E%3Ccircle r='38' stroke-width='3' stroke-dasharray='.8 4.17'/%3E%3Ccircle r='74'/%3E%3Cpath d='M-150 0H150M0-150V150M-106-106 106 106M-106 106 106-106M-139-57 139 57M-57-139 57 139M-139 57 139-57M-57 139 57-139'/%3E%3C/g%3E%3C/svg%3E") 50% calc(50% - 1.4em) / 135% auto no-repeat, radial-gradient(70% 55% at 50% 40%, rgba(255,255,255,.3), transparent), linear-gradient(160deg, var(--t1), var(--t2) 60%, var(--p1)); }
+  .tcg-photo span { font-size: 6.4em; line-height: 1; filter: drop-shadow(0 .1em .18em rgba(0,0,0,.4)); transform: translateY(-.22em); }
+  .tcg-veil { position: absolute; z-index: 2; inset: 0 0 -1px; pointer-events: none; background: linear-gradient(0deg, var(--p1) 0%, var(--p1) 6%, transparent 62%), linear-gradient(0deg, var(--p1) 0%, transparent 34%), linear-gradient(180deg, rgba(4,9,22,.62) 0%, rgba(4,9,22,0) 20%); }
+  /* arriba: la rosa de la rareza · tipo · puntos */
+  .tcg-head { position: absolute; z-index: 3; left: 5%; right: 5.5%; top: 4.2%; display: flex; align-items: center; gap: .45em; color: #fff; }
+  .tcg-gem { display: grid; place-items: center; width: 2.05em; height: 2.05em; flex: none; border-radius: 50%; color: var(--e2);
+    background: radial-gradient(circle at 34% 28%, var(--b1), var(--b2) 48%, var(--b3) 100%); box-shadow: 0 0 0 .09em rgba(6,12,28,.75), 0 0 0 .17em var(--e1), 0 .12em .5em rgba(0,0,0,.5); }
+  .tcg-gem svg { width: 88%; height: 88%; display: block; }
+  .tcg-tipo { display: flex; align-items: center; gap: .32em; font: 700 .76em/1 var(--disp); white-space: nowrap; text-shadow: 0 .08em .35em rgba(0,0,0,.65); }
+  .tcg-tipo svg { width: 1.45em; height: 1.45em; filter: drop-shadow(0 .08em .2em rgba(0,0,0,.55)); }
+  .tcg-hp { margin-left: auto; font: 800 1.62em/1 var(--disp); letter-spacing: -.02em; white-space: nowrap; text-shadow: 0 .05em .3em rgba(0,0,0,.6); }
+  .tcg-hp small { font-size: .42em; font-weight: 600; letter-spacing: 0; margin-left: .18em; opacity: .9; }
+  /* el nombre, grande y blanco (nunca cortado: ver tamTitulo), y qué es y dónde */
+  .tcg-name { position: absolute; z-index: 3; left: 6.5%; right: 6.5%; bottom: .1em; }
+  .tcg-title b { display: block; font: 800 calc(1.62em * var(--k, 1))/1.02 var(--disp); letter-spacing: -.022em; color: #fff; min-width: 0; overflow-wrap: break-word; text-wrap: balance;
+    text-shadow: 0 .04em .02em rgba(0,0,0,.35), 0 .1em .5em rgba(0,0,0,.5); }   /* (nunca cortado: ver tamTitulo) */
+  .tcg-sub { margin-top: .42em; font-size: .68em; line-height: 1.25; font-weight: 600; color: rgba(255,255,255,.86); text-shadow: 0 1px 3px rgba(0,0,0,.55); }
+  .tcg-sub span { overflow-wrap: anywhere; }
+  /* --- abajo: el tono del tipo, donde se funde la foto. Ocupa lo que pida el texto (la foto se queda el resto) --- */
+  .tcg-panel { position: relative; z-index: 2; flex: 0 1 auto; max-height: 56%; min-height: 0; display: flex; flex-direction: column; gap: .5em; padding: .55em 6.5% .85em; background: linear-gradient(180deg, var(--p1), var(--p2)); }
+  /* descripción: letra que se ajusta para que quepa ENTERA (fx corto … f4 largo; autofit la mide de verdad) */
+  .tcg-flavor { flex: 0 1 auto; min-height: 0; box-sizing: border-box; font-size: .74em; line-height: 1.36; color: #f4efe3; overflow: hidden; hyphens: auto; font-weight: 450; }
+  .tcg-flavor.fx { font-size: .92em; line-height: 1.4; } .tcg-flavor.f0 { font-size: .86em; line-height: 1.38; } .tcg-flavor.f1 { font-size: .76em; } .tcg-flavor.f2 { font-size: .68em; } .tcg-flavor.f3 { font-size: .61em; } .tcg-flavor.f4 { font-size: .54em; }
+  .tcg-foot { flex: none; display: flex; align-items: baseline; gap: .7em; padding-top: .7em; border-top: 1px solid rgba(255,255,255,.16); font-size: .52em; color: rgba(255,255,255,.62); font-weight: 500; }
+  .tcg-num { font: 700 1.2em/1 var(--disp); color: #fff; white-space: nowrap; } .tcg-num small { font-weight: 500; font-size: .85em; opacity: .65; }
+  .tcg-credit { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .tcg-set { font: 800 1.2em/1 var(--disp); letter-spacing: -.01em; color: var(--e1); white-space: nowrap; }
   /* --- miniaturas (álbum, mazos): la foto y el nombre mandan; la historia se lee al abrirla --- */
-  .tcg.mini .tcg-art { flex-basis: 87%; } .tcg.mini .tcg-flavor, .tcg.mini .tcg-credit { display: none; }
-  .tcg.mini .tcg-panel { justify-content: center; padding-top: .45em; } .tcg.mini .tcg-foot { font-size: .62em; }
+  .tcg.mini .tcg-flavor, .tcg.mini .tcg-credit, .tcg.mini .tcg-tipo { display: none; }
+  .tcg.mini .tcg-panel { padding-top: .5em; } .tcg.mini .tcg-title b { font-size: calc(1.5em * var(--k, 1)); } .tcg.mini .tcg-foot { font-size: .68em; justify-content: space-between; border-top: 0; padding-top: 0; }
   /* ===== Holograma (por capas; cuanto más rara, más) ===== */
   .tcg-holo, .tcg-foil, .tcg-glitter, .tcg-glare { position: absolute; inset: 0; pointer-events: none; }
   .tcg-holo { z-index: 1; }
@@ -551,24 +561,27 @@ PM.tcg = (function () {
     background-size: 11em 11em; background-position: calc(var(--mx) * -.15) calc(var(--my) * -.15);
     -webkit-mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0%, rgba(0,0,0,.55) 18%, transparent 42%); mask-image: radial-gradient(circle at var(--mx) var(--my), #000 0%, rgba(0,0,0,.55) 18%, transparent 42%); }
   /* 5) reflejo de la luz */
-  .tcg-glare { mix-blend-mode: soft-light; opacity: calc(.2 + var(--hyp) * .65); background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.95) 0%, rgba(255,255,255,.35) 12%, rgba(255,255,255,0) 32%, rgba(0,0,0,.18) 100%); }
+  .tcg-glare { mix-blend-mode: soft-light; opacity: calc(.15 + var(--hyp) * .55); background: radial-gradient(circle at var(--mx) var(--my), rgba(255,255,255,.8) 0%, rgba(255,255,255,.42) 14%, rgba(255,255,255,.12) 32%, rgba(255,255,255,0) 52%, rgba(0,0,0,.18) 100%); }
   .tcg:not(.active) .tcg-glare { opacity: .15; }
   .tcg.flat .tcg-foil { opacity: .18; }
   /* BRILLANTE: lámina dorada siempre visible que recorre la carta y destellos a tope */
   .tcg.shiny .tcg-rot, .tcg.must .tcg-rot { border-radius: 4.5% / 3.3%; }   /* (el halo va en lo que gira: si no, era un rectángulo quieto detrás de la carta) */
-  .tcg.shiny .tcg-rot { box-shadow: 0 0 0 .18em #f5c542, 0 0 1.6em rgba(250,204,21,.7); }
+  .tcg.shiny .tcg-rot { box-shadow: 0 0 0 .12em #fff2c0, 0 0 1.7em rgba(250,204,21,.65); }
   .tcg.shiny .tcg-foil { opacity: calc(.3 + var(--hyp) * .5);
-    background-image: linear-gradient(115deg, rgba(255,215,0,0) 20%, rgba(255,223,90,.55) 35%, rgba(255,255,255,.65) 45%, rgba(255,190,60,.55) 55%, rgba(255,215,0,0) 72%); background-size: 260% 260%;
-    animation: shinysweep 3.2s linear infinite; }
-  @keyframes shinysweep { from { background-position: 120% 0; } to { background-position: -40% 0; } }
+    background-image: linear-gradient(115deg, rgba(255,215,0,0) 37%, rgba(255,223,90,.55) 44.5%, rgba(255,255,255,.65) 49.5%, rgba(255,190,60,.55) 54.5%, rgba(255,215,0,0) 63%); background-size: 500% 500%;
+    animation: shinysweep 4s linear infinite; }
+  /* (siempre entre 0 y 100 %: fuera de ahí la lámina se repetía y se veía la junta, una raya vertical; en los dos extremos la franja queda fuera de la carta) */
+  @keyframes shinysweep { from { background-position: 100% 50%; } to { background-position: 0% 50%; } }
   .tcg.shiny .tcg-glitter { opacity: .9 !important; }
-  /* IMPRESCINDIBLE: doble aro rojo y oro con resplandor, y su cinta */
-  .tcg.must .tcg-rot { box-shadow: 0 0 0 .22em #f59e0b, 0 0 0 .42em #b91c1c, 0 0 1.8em rgba(245,158,11,.6); }
+  /* IMPRESCINDIBLE: filete de oro por fuera con resplandor, y su etiqueta */
+  .tcg.must .tcg-rot { box-shadow: 0 0 0 .12em #08122a, 0 0 0 .3em #edc65c, 0 0 1.8em rgba(240,185,70,.55); }
   /* etiquetas (imprescindible, brillante): en una fila justo antes de la descripción, nunca encima de la foto */
   .tcg-etiquetas { display: flex; flex-wrap: wrap; gap: .35em; }
-  .tcg-shinytag { display: inline-block; background: linear-gradient(90deg, #b45309, #facc15, #b45309); color: #1a1200; font-weight: 900; font-size: .56em; letter-spacing: .1em; padding: .25em .8em; border-radius: 99px; box-shadow: 0 .1em .3em rgba(0,0,0,.2); white-space: nowrap; }
-  .tcg-shinytag.musttag { background: linear-gradient(90deg, #991b1b, #f59e0b, #991b1b); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.35); }
-  .tcg.mini .tcg-shinytag { font-size: .66em; }
+  .tcg-shinytag { display: inline-flex; align-items: center; background: #f4d47c; color: #2a1c02; font: 700 .6em/1 var(--disp); letter-spacing: .02em; padding: .42em .8em; border-radius: 99px; white-space: nowrap; }
+  .tcg-shinytag.musttag { background: linear-gradient(100deg, #ffe9ae, #ecc45a 55%, #d2a038); }
+  .tcg-shinytag.brillo { background: linear-gradient(100deg, #fff, #dff3ff 40%, #ffe6f4 70%, #fff6d6); color: #1b2440; }
+  .tcg-shinytag.marcotag { background: var(--marco); color: #fff; } .tcg-shinytag.nochetag { background: #c7d2fe; color: #1e1b4b; }
+  .tcg.mini .tcg-shinytag { font-size: .7em; }
   /* sin animaciones en las miniaturas (en el álbum hay decenas a la vez) ni si el sistema pide reducir el movimiento */
   .tcg.mini.shiny .tcg-foil { animation: none; }
   @media (prefers-reduced-motion: reduce) { .tcg.shiny .tcg-foil { animation: none !important; } }
@@ -597,10 +610,10 @@ PM.tcg = (function () {
     .tcg-back .tcg-glare { opacity: calc(var(--hyp) * .12) !important; }
   }
   /* --- reverso: sello de conquista --- */
-  .tcg-back { transform: rotateY(180deg); padding: 3.2%; background: linear-gradient(135deg, var(--b1), var(--b3) 30%, var(--b4) 50%, var(--b3) 72%, var(--b1)); }
-  .bk { position: relative; height: 100%; border-radius: 2.4% / 1.7%; overflow: hidden; color: #e9edf4; font-family: Inter, system-ui, sans-serif;
-    background: radial-gradient(120% 80% at 50% 30%, #1c2638 0%, #121a28 55%, #0b1019 100%);
-    box-shadow: inset 0 0 0 .14em #0b1019, inset 0 0 0 .26em var(--bl), inset 0 0 0 .42em #0b1019, inset 0 0 0 .48em var(--bl2);
+  .tcg-back { transform: rotateY(180deg); padding: 2.5%; background: linear-gradient(135deg, var(--b1), var(--b2) 22%, var(--b3) 48%, var(--b4) 66%, var(--b2) 82%, var(--b3)); }
+  .bk { position: relative; height: 100%; border-radius: 2.4% / 1.7%; overflow: hidden; color: #eaf0fb; font-family: Inter, system-ui, sans-serif;
+    background: radial-gradient(110% 62% at 50% 27%, #245aa8 0%, #14336d 48%, #0a1a3c 100%);
+    box-shadow: 0 0 0 .1em rgba(6,12,28,.85), 0 0 0 .17em rgba(255,255,255,.35), inset 0 0 0 .3em #0a1a3c, inset 0 0 0 .38em #d9ad48, inset 0 0 0 .55em #0a1a3c, inset 0 0 0 .6em rgba(217,173,72,.5);
     display: flex; flex-direction: column; align-items: center; padding: 7% 8% 5.5%; }
   .bk-guil { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-image: radial-gradient(ellipse 75% 42% at 50% 30%, #000 35%, transparent 78%); mask-image: radial-gradient(ellipse 75% 42% at 50% 30%, #000 35%, transparent 78%); }
   .bk-guil path { fill: none; stroke: #d4af6a; stroke-width: .16; opacity: .26; }
@@ -612,29 +625,29 @@ PM.tcg = (function () {
   .bk-map.real .st2 { stroke: rgba(212,175,106,.3); stroke-width: .4; stroke-dasharray: 1 1.4; }
   .bk-map.real .sp { fill: #f1dfb2; }
   .bk > *:not(.bk-guil) { position: relative; }
-  .bk-top { width: 100%; display: flex; align-items: center; gap: .6em; font-size: .52em; letter-spacing: .28em; text-transform: uppercase; color: #d4af6a; font-weight: 600; }
+  .bk-top { width: 100%; display: flex; align-items: center; gap: .6em; font: 700 .7em/1 var(--disp); color: #f1d385; }
   .bk-top i { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(212,175,106,.6), rgba(212,175,106,.1)); }
   .bk-seal { width: 62%; margin: 5% 0 2%; transform: rotate(-7deg); filter: drop-shadow(0 .4em .8em rgba(0,0,0,.45)); }
-  .bk-seal .s1 { fill: rgba(11,16,25,.55); stroke: #d4af6a; stroke-width: 1.6; }
-  .bk-seal .s2 { fill: none; stroke: #d4af6a; stroke-width: .7; stroke-dasharray: 1.5 3; opacity: .8; }
+  .bk-seal .s1 { fill: rgba(7,19,48,.82); stroke: #e2b955; stroke-width: 2.4; }
+  .bk-seal .s2 { fill: none; stroke: #e2b955; stroke-width: 5; stroke-dasharray: 1.2 6.567; opacity: .9; }
   .bk-seal .sf { clip-path: circle(50%); transform-box: fill-box; transform-origin: center; transform: rotate(7deg); }   /* (el sello va girado -7°: la foto, derecha) */
   .bk-seal .s3 { fill: none; stroke: #f1dfb2; stroke-width: 1.4; }
   .bk-seal .s4 { fill: none; stroke: rgba(255,255,255,.35); stroke-width: .6; stroke-dasharray: 2 2.5; }
-  .bk-seal .st { fill: #e3c88d; font: 600 10.5px Inter, system-ui, sans-serif; letter-spacing: 1.5px; }
+  .bk-seal .st { fill: #f6e3a1; font: 700 11px var(--disp); letter-spacing: 1.2px; }
   .bk-seal .se { text-anchor: middle; font-size: 46px; }
-  .bk-seal .sr { text-anchor: middle; fill: #fff4d6; font: 700 11px Inter, system-ui, sans-serif; letter-spacing: 3px; }
-  .bk-name { font-family: Georgia, "Times New Roman", serif; font-size: calc(1.32em * var(--k, 1)); line-height: 1.12; text-align: center; color: #fff; font-weight: 700; letter-spacing: -.01em;
+  .bk-seal .sr { text-anchor: middle; fill: #fff4d6; font: 700 11px var(--disp); letter-spacing: 3px; }
+  .bk-name { font: 800 calc(1.36em * var(--k, 1))/1.06 var(--disp); text-align: center; color: #fff; letter-spacing: -.02em; text-wrap: balance;
     max-width: 100%; overflow-wrap: break-word; }
-  .bk-sub { font-size: .66em; color: #9aa6ba; margin-top: .35em; letter-spacing: .04em; text-align: center; }
-  .bk-motto { margin-top: auto; margin-bottom: .9em; width: 100%; display: flex; align-items: center; gap: .6em; font-family: Georgia, serif; font-style: italic; font-size: .58em; color: #c9b27c; white-space: nowrap; }
+  .bk-sub { font-size: .68em; color: #b9c9e8; margin-top: .45em; text-align: center; }
+  .bk-motto { margin-top: auto; margin-bottom: .9em; width: 100%; display: flex; align-items: center; gap: .6em; font: 500 .58em/1.2 var(--disp); color: #e6cb8a; white-space: nowrap; }
   .bk-motto i { flex: 1; height: 1px; background: rgba(212,175,106,.35); }
   .bk-grid { width: 100%; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid rgba(212,175,106,.35); }
   .bk-grid div { padding: .5em .2em .45em; border-bottom: 1px solid rgba(212,175,106,.18); min-width: 0; }
   .bk-grid div:nth-child(odd) { border-right: 1px solid rgba(212,175,106,.18); padding-right: .6em; }
   .bk-grid div:nth-child(even) { padding-left: .7em; }
-  .bk-grid small { display: block; font-size: .5em; letter-spacing: .16em; text-transform: uppercase; color: #a08a5c; font-weight: 600; }
-  .bk-grid b { display: block; font-size: .78em; font-weight: 600; color: #f2f4f8; margin-top: .15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .bk-foot { width: 100%; display: flex; justify-content: space-between; margin-top: .7em; font-size: .5em; letter-spacing: .12em; color: #7f8aa0; font-family: ui-monospace, Consolas, monospace; }
+  .bk-grid small { display: block; font-size: .56em; color: #9fb2d8; font-weight: 500; }
+  .bk-grid b { display: block; font: 700 .84em/1.2 var(--disp); color: #fff; margin-top: .15em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bk-foot { width: 100%; display: flex; justify-content: space-between; margin-top: .7em; font-size: .5em; color: #9fb2d8; font-variant-numeric: tabular-nums; }
   @media (hover: hover) { .tcg-back .tcg-glare { opacity: .1 !important; } }
   .tcg.flat .tcg-rot { transform: none; } .tcg.flat .tcg-face { box-shadow: none; }
   /* --- mazos por ciudad --- */

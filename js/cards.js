@@ -304,13 +304,20 @@ PM.cards = (function () {
     }
     return new Promise((res, rej) => {   // web: selector de archivo / cámara del navegador
       const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.capture = 'environment';
-      inp.onchange = () => { const f = inp.files[0]; if (!f) return rej(new Error('cancelado')); const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(f); };
+      inp.onchange = () => { const f = inp.files[0]; if (!f) return rej(new Error('cancelado')); const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => rej(fr.error || new Error('foto')); fr.readAsDataURL(f); };
       inp.click();
     });
   }
 
   // ---------------- Vista del cromo ----------------
   function recOf(id) { return S().landmarks[id]; }
+  // El identificador vigente de una carta: al llegar el catálogo de la ciudad, el motor puede pasarla a otro (lmGone). Si pasaba con
+  // su sobre abierto o esperando turno, el sobre se rasgaba y la carta no salía nunca (auditoría forense, 22-dic-2026)
+  function vigente(id) {
+    const G = S().lmGone || {}, visto = new Set();
+    while (!recOf(id) && typeof G[id] === 'string' && !visto.has(id)) { visto.add(id); id = G[id]; }
+    return id;
+  }
   function number(id) { return Object.keys(S().landmarks).sort((a, b) => S().landmarks[a].t - S().landmarks[b].t).indexOf(id) + 1; }
   async function imageFor(id) {
     const mine = await getPhoto(id);
@@ -363,21 +370,24 @@ PM.cards = (function () {
     return out.length ? out.map((x) => `<small class="tcg-col">${PM.esc(x)}</small>`).join('') : '';
   }
   async function open(id, opts = {}) {
+    id = vigente(id);
     if (!recOf(id)) return;
     let primera = !!opts.isNew;   // (carta recién conquistada: antes de verla, se abre su sobre —sobre.js—)
     const show = async () => {
+      id = vigente(id);
+      const rec = recOf(id); if (!rec) return;
       const d = await dataFor(id);
-      if (primera) { primera = false; try { await PM.need('js/sobre.js'); return PM.sobre.abrir(d, show); } catch (e) { /* sin el sobre: la carta directamente */ } }
+      if (primera) { primera = false; try { await PM.need('js/sobre3d.js', 'js/sobre.js'); return PM.sobre.abrir(d, show); } catch (e) { /* sin el sobre: la carta directamente */ } }
       PM.tcg.open(d, {
-        badge: opts.isNew ? `${PM.t(recOf(id).shiny ? '✨ ¡CARTA BRILLANTE! ✨' : recOf(id).must ? '⭐ ¡IMPRESCINDIBLE! ⭐' : '¡Nueva carta!')} ${opts.pts ? '+' + opts.pts + ' pts' : ''}${coleccion(id)}` : '',   // (traducido antes de juntarlo: BUG-07)
-        actions: [{ ico: 'camara', label: d.own ? PM.t('Cambiar foto') : d.img ? PM.t('Tu foto') : PM.t('Hazle la foto'), primary: !d.img, on: () => editPhoto(id, show) }],
+        badge: opts.isNew ? `${PM.t(rec.shiny ? '✨ ¡CARTA BRILLANTE! ✨' : rec.must ? '⭐ ¡IMPRESCINDIBLE! ⭐' : '¡Nueva carta!')} ${opts.pts ? '+' + opts.pts + ' pts' : ''}${coleccion(id)}` : '',   // (traducido antes de juntarlo: BUG-07)
+        actions: [{ ico: 'camara', label: d.own ? PM.t('Cambiar foto') : d.img ? PM.t('Tu foto') : PM.t('Hazle la foto'), primary: !d.img, on: () => editPhoto(vigente(id), show) }],
         onText: (t) => { const ci = S().cardInfo[id] || (S().cardInfo[id] = { v: 3, t: Date.now(), lang: LANG() }); ci.text = t; ci.lang = LANG(); ci.v = 3; ci.t = Date.now(); delete ci.none; PM.state.save(); },
       });
     };
     await show();
     if (caduca(S().cardInfo[id])) {
       const rec = recOf(id);
-      fetchInfo(id, PM.world.landmarks[id] || Object.assign({ id, pos: rec.pos }, rec)).then((inf) => {
+      if (rec) fetchInfo(id, PM.world.landmarks[id] || Object.assign({ id, pos: rec.pos }, rec)).then((inf) => {
         const ov = document.getElementById('tcg-view');
         const qId = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/["\\]/g, '\\$&');
         if (inf && !inf.none && ov && ov.classList.contains('show') && ov.querySelector(`.tcg[data-id="${qId}"]`)) show();
@@ -390,7 +400,8 @@ PM.cards = (function () {
   async function editPhoto(id, after) {
     let data;
     try { data = await takePhoto(); } catch (e) { return; }
-    const img = await loadImg(data);
+    let img;
+    try { img = await loadImg(data); } catch (e) { alert(PM.t('No se pudo leer esa foto. Prueba con otra.')); return; }   // (un formato que el móvil no abre: antes no pasaba nada al elegirla)
     const crop = cropCard(img);
     let cur = 'holo';
     const ov = document.createElement('div');
@@ -487,7 +498,7 @@ PM.cards = (function () {
         }
         if (enProg.length) {
           html += `<h4 class="ab-sec-h">${PM.t('En progreso')}</h4>` + enProg.slice(0, 12).map((b) =>
-            `<button class="mission bar-prog" data-bpos="${b.pos ? b.pos.join(',') : ''}" data-bname="${esc(b.name)}"><div class="mt"><span translate="no">${esc(b.name)}</span><span>${b.pct.toFixed(1).replace('.', ',')} %</span></div>
+            `<button class="mission bar-prog" data-bpos="${b.pos ? b.pos.join(',') : ''}" data-bname="${esc(b.name)}"><div class="mt"><span translate="no">${esc(b.name)}</span><span>${PM.dec(b.pct, 1)} %</span></div>
             <div class="bar"><i style="width:${Math.min(100, b.pct)}%"></i></div></button>`).join('');
         }
         const cities = Object.entries(s.cityCards || {});

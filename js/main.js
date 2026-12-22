@@ -3342,7 +3342,7 @@
         // número. El nombre entero y los km de calles, en el título)
         setT('#city', `${S().citiesWon[t.city] ? '👑 ' : '🏙️ '}${ciudadCorta(t.city)} · ` + (cp.real ? `${PM.dec(cp.pct * 100, cp.pct < 0.01 ? 2 : 1)} %` : PM.t('midiendo…')));
         hudSet('cityT', '#city', (e, x) => { e.title = x; }, `${t.city}${cp.real ? ` · ${PM.dec(cp.pct * 100, 2)} % de ${PM.fmtDist(cp.total)} de calles` : ''}`);
-      } else setT('#city', '🏙️ Localizando ciudad…');
+      } else { document.getElementById('city').classList.remove('meta'); setT('#city', '🏙️ Localizando ciudad…'); }
     } else {
       setT('#barrio-name', 'Cargando calles…');
       setT('#barrio-pct', '');
