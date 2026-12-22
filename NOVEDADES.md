@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.75 · 22 de diciembre de 2026
+- Motor de lugares rehecho: cada carta con su nivel y su rareza, lo que sale en todas las guías siempre es imprescindible, y mapa, carta y álbum iguales
+
 ## v0.9.74 · 22 de diciembre de 2026
 - Sobre nuevo en 3D: lámina metalizada con reflejos, tus calles en oro y la tira que se rasga con el dedo. Cartas rediseñadas. Corregido: una carta que a veces no salía de su sobre, puntos de temporada y brillantes de más al juntar el móvil con la nube, tesoros que se cobraban dos veces y la guía del primer paseo que volvía
 

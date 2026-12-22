@@ -1,10 +1,10 @@
 {
-  "version": "0.9.74",
-  "notes": "Sobre nuevo en 3D: lámina metalizada con reflejos, tus calles en oro y la tira que se rasga con el dedo. Cartas rediseñadas. Corregido: una carta que a veces no salía de su sobre, puntos de temporada y brillantes de más al juntar el móvil con la nube, tesoros que se cobraban dos veces y la guía del primer paseo que volvía",
+  "version": "0.9.75",
+  "notes": "Motor de lugares rehecho: cada carta con su nivel y su rareza, lo que sale en todas las guías siempre es imprescindible, y mapa, carta y álbum iguales",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.74/pintamapa-web-0.9.74.zip",
-  "checksum": "d9e8810e46a1cd1c4e8a7401d73bbe71b7fd247220ec62599169451cb6eb45e1",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.74/PintaMapa-v0.9.74.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.75/pintamapa-web-0.9.75.zip",
+  "checksum": "6db336cd70a4be9553313328266bb425b30dfb10dc34446c5aa99490b48560f1",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.75/PintaMapa-v0.9.75.apk"
 }
