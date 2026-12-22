@@ -1,10 +1,10 @@
 {
-  "version": "0.9.73",
-  "notes": "Análisis forense: lo recorrido en autobús ya no cuenta como andado, un pico de velocidad no corta el pintado, el repaso final no pinta rodeos y una zona con datos rotos ya no se queda sin lugares",
+  "version": "0.9.74",
+  "notes": "Sobre nuevo en 3D: lámina metalizada con reflejos, tus calles en oro y la tira que se rasga con el dedo. Cartas rediseñadas. Corregido: una carta que a veces no salía de su sobre, puntos de temporada y brillantes de más al juntar el móvil con la nube, tesoros que se cobraban dos veces y la guía del primer paseo que volvía",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.73/pintamapa-web-0.9.73.zip",
-  "checksum": "aaf9a278e7830dadc1845902643f874b009867a1a7873c7d4063777dffc8f5e3",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.73/PintaMapa-v0.9.73.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.74/pintamapa-web-0.9.74.zip",
+  "checksum": "d9e8810e46a1cd1c4e8a7401d73bbe71b7fd247220ec62599169451cb6eb45e1",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.74/PintaMapa-v0.9.74.apk"
 }
