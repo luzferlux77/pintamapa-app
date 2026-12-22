@@ -1,10 +1,10 @@
 {
-  "version": "0.9.75",
-  "notes": "Motor de lugares rehecho: cada carta con su nivel y su rareza, lo que sale en todas las guías siempre es imprescindible, y mapa, carta y álbum iguales",
+  "version": "0.9.76",
+  "notes": "Barrios y conquistas más fiables: la conquista salta en cuanto el barrio está completo, ningún rango pierde sus puntos y 761 barrios más se pueden conquistar. Y un salto del GPS ya no pinta calles que no pisas",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.75/pintamapa-web-0.9.75.zip",
-  "checksum": "6db336cd70a4be9553313328266bb425b30dfb10dc34446c5aa99490b48560f1",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.75/PintaMapa-v0.9.75.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.76/pintamapa-web-0.9.76.zip",
+  "checksum": "37c2722431bf548b5c2c51589376e570be6f04e922fc35dd1a941491350a7c5d",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.76/PintaMapa-v0.9.76.apk"
 }

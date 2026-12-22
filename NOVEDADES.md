@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.76 · 22 de diciembre de 2026
+- Barrios y conquistas más fiables: la conquista salta en cuanto el barrio está completo, ningún rango pierde sus puntos y 761 barrios más se pueden conquistar. Y un salto del GPS ya no pinta calles que no pisas
+
 ## v0.9.75 · 22 de diciembre de 2026
 - Motor de lugares rehecho: cada carta con su nivel y su rareza, lo que sale en todas las guías siempre es imprescindible, y mapa, carta y álbum iguales
 
