@@ -31,7 +31,10 @@
   // Como una buena guía: lo que de verdad merece la visita, bien repartido por cada barrio, sin saturar.
   const CONF = {
     MIN_GAP: 60, TOWNHALL_GAP: 100, SHOP_GAP: 25, FAMOUS_GAP: 35,   // separaciones (m)
-    RAREZA: { legendario: 135, epico: 110, raro: 90 },               // puntos: en los álbumes, 7 % legendarios, 18 % épicos, 29 % raros (en España, 4, 14 y 28)
+    // la IMPORTANCIA de cada carta (valorDe, 0-120) se reparte en 10 niveles, y la rareza son tramos de esos niveles:
+    // común 1-3 · raro 4-5 · épico 6-7 · legendario 8-10 (cortes: desde qué valor empieza el nivel 2, 3, 4…)
+    NIVELES: [8, 14, 20, 33, 46, 58, 70, 80, 92],
+    PRIMERA: 60,                                                     // desde este valor, un sitio es «de primera»: la lista de imprescindibles se alarga por ellos
     ZONE_QUOTA: 12, KIND_QUOTA: 4, SERVICE_QUOTA: 1, SHOP_QUOTA: 2,  // cupo por zona de ~1 km², por tipo, por servicio y de comercios (sin icónicos)
     RELLENO: 60, RELLENO_HASTA: 6,                                   // lo flojo (< 60 puntos) solo si la zona tiene menos de 6 lugares
     SIN_SEPARACION: 75, IMPORTANTE: 110,                             // lo que importa sale aunque tenga otro al lado; lo muy importante, sin cupos
@@ -286,6 +289,70 @@
     Faro: 60, Rascacielos: 60, Plaza: 60, Puente: 64, Aeropuerto: 60, 'Calle emblemática': 62, Patrimonio: 58, Teatro: 58, 'Parque temático': 58, Parque: 55, Mercado: 55, Molino: 55,
     'Comercio emblemático': 52, Atracción: 45, 'Estudio de televisión': 45, Fuente: 40, Hospital: 35, Memorial: 35,
     Biblioteca: 32, Bomberos: 30, 'Campo de fútbol': 30, 'Arte urbano': 50, 'Lugar histórico': 30 };
+  // ---------------- Importancia de cada carta: nivel y rareza ----------------
+  // (rehecho el 22-dic-2026, petición del usuario: «dale a cada carta su clasificación e importancia debida, tanto en niveles como en
+  // rarezas»). Antes la rareza salía de la misma puntuación que decide qué cabe en el mapa, donde el TIPO pesa hasta 100 puntos:
+  // cualquier palacio desconocido era «raro», Barcelona tenía 69 legendarios, y había imprescindibles comunes. Ahora la importancia
+  // es lo conocido y recomendado que es el sitio, y el tipo solo matiza:
+  //   fama (idiomas con artículo, logarítmica: 1 → 6, 7 → 17, 31 → 28, 127 → 39; en lo que Wikipedia infla —estadios,
+  //   aeropuertos, rascacielos, estaciones…— solo una parte) + guías de viaje (de 9 con una a 24 con cinco) + lecturas (≤ 34: lo que la gente busca de verdad) + visitantes (≤ 10)
+  //   + fotos (≤ 9) + protección (local 2, nacional 3-6, mundial 7-14: entera solo en lo conocido, que la de la UNESCO la heredan
+  //   todas las casas de un casco antiguo) + antigüedad (≤ 5) + tipo (de −8 a +9) − usos que no se visitan, trampas y portales
+  const FAMA_TIPO = { Estadio: 0.6, Aeropuerto: 0.5, 'Estudio de televisión': 0.5, Estación: 0.65, Rascacielos: 0.7, Biblioteca: 0.7, 'Zoo / Acuario': 0.8,
+    'Plaza de toros': 0.85, 'Parque temático': 0.85, Teatro: 0.85, 'Calle emblemática': 0.9 };
+  const VALOR_TIPO = { Catedral: 9, Castillo: 7, Basílica: 6, Ruinas: 5, 'Ermita / Monasterio': 4, Palacio: 3, Museo: 3, Ayuntamiento: 3, 'Torre / Puerta': 3, Mirador: 3,
+    Monumento: 2, Plaza: 2, Puente: 2, Mercado: 2, Templo: 2, Iglesia: 1, Molino: 1, Faro: 1, 'Calle emblemática': 1, 'Zoo / Acuario': 1,
+    'Arte urbano': -2, 'Comercio emblemático': -2, 'Lugar histórico': -2, Memorial: -3, Estación: -3, Estadio: -4, Biblioteca: -4, Rascacielos: -5,
+    Aeropuerto: -6, 'Estudio de televisión': -6, 'Campo de fútbol': -8 };
+  function valorDe(x) {
+    // (fuera de las ciudades preparadas nadie ha medido las lecturas: con 10 idiomas o más siempre las hay, y se toman las que
+    // tiene de media un sitio igual de conocido —medido en 12.900 lugares—; si no, nada famoso llegaría a legendario allí)
+    const lect = x.sinLect ? Math.min(18, Math.max(0, 4.5 * Math.log2(1 + x.wp) - 12)) : x.D.lecturas;
+    const wp = x.wp, guia = [0, 9, 15, 19, 22, 24][x.guias], conocido = wp >= 8 || x.guia > 0;
+    const fama = (wp ? 5.5 * Math.log2(1 + wp) : x.wiki ? 3 : 0) * (FAMA_TIPO[x.kind] || 1);
+    const prot = x.her === 3 ? (conocido ? 14 : 7) : x.her === 2 ? (wp >= 4 || x.guia > 0 ? 6 : 3) : x.her === 1 ? 2 : 0;
+    const D = x.D;
+    return Math.max(0, Math.round(fama + guia + 1.7 * lect + 0.5 * D.visitantes + 0.9 * D.fotos + prot + D.antiguedad / 2 + (VALOR_TIPO[x.kind] || 0)
+      + (D.atraccion ? 2 : 0) + (D.uso ? -10 : 0) + (D.trampa ? -20 : 0) + (D.direccion ? -6 : 0)));
+  }
+  const nivelDe = (valor) => { let n = 1; for (const c of CONF.NIVELES) if (valor >= c) n++; return n; };
+  const rarezaDeNivel = (n) => (n >= 8 ? 'legendario' : n >= 6 ? 'epico' : n >= 4 ? 'raro' : 'comun');
+  const NIVEL_MIN = { comun: 1, raro: 4, epico: 6, legendario: 8 };
+  // pone el nivel (y con él la rareza y los puntos) de un lugar
+  function ponerNivel(lm, n) { lm.nivel = n; lm.rarity = rarezaDeNivel(n); lm.points = 100 * RARITY[lm.rarity].mult; return lm; }
+  // Lo importante lo es también para SU ciudad: un imprescindible nunca es una carta común (raro como poco) y el primero de la
+  // ciudad es épico como poco (el Castillo de Cornellà, el Museo Episcopal de Vic). Legendario, solo lo que lo es en el mundo.
+  // Se puede repetir y deshacer: guarda el nivel propio en _nv
+  function realzar(lm, puesto) {
+    const propio = lm._nv || lm.nivel || NIVEL_MIN[lm.rarity] || 1, min = puesto === 1 ? 6 : puesto > 1 ? 4 : 1;
+    if (propio >= min) { if (lm._nv) { ponerNivel(lm, lm._nv); delete lm._nv; } return lm; }
+    lm._nv = propio;
+    return ponerNivel(lm, min);
+  }
+  // Ciudades casi vacías: hasta cuántas cartas se completan con lo de un solo artículo en Wikipedia, y de qué tipos
+  const POCOS = 15, FLOJO_NO = /^(Parque|Patrimonio|Estadio|Plaza de toros|Estación|Aeropuerto|Rascacielos|Comercio emblemático|Biblioteca|Atracción|Memorial|Campo de fútbol|Estudio de televisión|Lugar histórico)$/;
+  const flojoVale = (lm) => !FLOJO_NO.test(lm.kind) && !lm.desglose.uso && !lm.desglose.trampa;
+  // ---------------- Lugar del catálogo ----------------
+  // Una línea del álbum de una ciudad ([id, nombre, emoji, tipo, lat, lon, cuaderno, rareza, imprescindible, extra, fuera, nivel]) → lo
+  // que el catálogo FIJA de ese lugar: se decidió una vez en el PC con todos los datos (catastro, direcciones, fotos, guías) y es
+  // igual para todos. Lo demás (artículo, patrimonio, año, visitas) lo pone el candidato en directo, si ya ha llegado.
+  const deAlbum = (x) => { const rarity = RARITY[x[7]] ? x[7] : 'comun'; return { id: /^[QM]\d/.test(x[0]) ? 'n' + x[0] : String(x[0]), wd: /^Q\d/.test(x[0]) ? x[0] : null, name: x[1], emoji: x[2], kind: x[3], pos: [x[4], x[5]], rarity, must: !!x[8],
+    nivel: Math.max(NIVEL_MIN[rarity], Math.min(10, Math.round(+x[11]) || 1)) }; };
+  // pone en un lugar lo que fija el catálogo
+  function fijar(lm, f) {
+    if (lm.pos !== f.pos) lm.pos = f.pos;
+    lm.name = f.name; lm.emoji = f.emoji; lm.kind = f.kind; lm.must = f.must; delete lm._nv; delete lm._main; delete lm._spec;
+    lm.rarity = f.rarity; lm.nivel = f.nivel; lm.points = 100 * RARITY[f.rarity].mult;
+    return lm;
+  }
+  // el lugar entero: una COPIA del candidato en directo con lo del catálogo encima (el candidato no se toca) o, si no ha llegado (su
+  // zona sin cargar, o un lugar que solo el catálogo conoce), uno hecho con lo que dice el catálogo
+  function deCatalogo(f, base) {
+    const lm = base ? Object.assign({}, base) : { id: f.id, prio: 0, valor: 0, fromWd: !!f.wd, wp: 0, her: 0, wd: f.wd, wiki: null, texto: null, fuente: null, vis: 0, anio: 0, arq: false, guia: 0, guias: 0, pv: 0, osm: null, soloCatalogo: true,
+      desglose: {}, inst: false, oblig: false, townhall: f.kind === 'Ayuntamiento', church: /^(Iglesia|Iglesia principal|Basílica|Catedral)$/.test(f.kind), revisado: false, principal: false, capR: capRadius(f.kind) };
+    lm.cat = true; lm.capR = Math.max(lm.capR || 0, capRadius(f.kind));
+    return fijar(lm, f);
+  }
   const SERVICIO = /^(Hospital|Bomberos|Biblioteca|Campo de fútbol|Estudio de televisión)$/;
   // trampas para turistas (museos del cannabis, eróticos, de ilusiones, de selfies…): puntúan menos y nunca son icónicas
   // nombres que son una dirección («House in carrer Rubió i Ors, 24», «Major 33», «Katharinenstraße 9»): un portal
@@ -294,7 +361,7 @@
   const PORTAL_FIN = /^[\p{L}\s.'’-]{3,40}\s+\d{1,4}(?:[-–]\d{1,4})?(?:\s*\([^)]*\))?$/u;
   const NO_PORTAL = /\b(siglo|segle|s\.|nº|n\.|km|l[ií]nea|pabell[oó]n|pavell[oó]|torre|puerta|porta|puente|pont|plaza|pla[çc]a|parque|parc|teatr|muse|estadi|iglesia|esgl[eé]sia|castillo|castell|palacio|palau|estaci[oó]n|fort|bunker|gate|house no\.?|engine|mission)\b/i;
   const esDireccion = (n, kind) => DIRECCION.test(n) || (kind === 'Patrimonio' && PORTAL_FIN.test(n) && !NO_PORTAL.test(n));
-  const TRAMPA = /(^|[^a-z])hash([^a-z]|$)|marihuana|marijuana|cannabis|er[oó]ti[ck]|sex museum|museo del sexo|selfie|museo de (la )?ilusi[oó]n|museum of illusions|upside ?down|museo de cera|wax museum|instagram/i;
+  const TRAMPA = /(^|[^a-z])hash([^a-z]|$)|marihuana|marijuana|cannabis|er[oó]ti[ck]|sex museum|m[aá]quinas? sexual|sex machines|museo del sexo|selfie|museo de (la )?ilusi[oó]n|museum of illusions|upside ?down|museo de cera|wax museum|instagram/i;
 
   // ---------------- Uso e interés turístico ----------------
   // Usos que no son para visitar, por la clase de Wikidata (tags._uso) o por el nombre en varios idiomas: hoteles,
@@ -307,11 +374,8 @@
   const usoNoTuristico = (tags) => (!!tags._uso || USO_RE.test(tags.name || '')) && !((+tags._her || 0) >= 2 || (+tags._wp || 0) >= 15);
   // antigüedad (año de fundación de Wikidata): lo medieval o anterior a 1800 tiene más interés
   const antiguedad = (tags) => { const y = +tags.start_date; return !y ? 0 : y < 1500 ? 10 : y < 1800 ? 6 : 0; };
-  // Interés turístico de un tipo de lugar (para los imprescindibles): lo que de verdad se visita, arriba
-  const INTERES_TIPO = { Catedral: 25, Basílica: 20, Castillo: 20, Ruinas: 15, 'Ermita / Monasterio': 12, Palacio: 12, Museo: 10, Monumento: 10,
-    'Torre / Puerta': 8, 'Zoo / Acuario': 8, Iglesia: 6, Templo: 6, Estadio: -15, 'Plaza de toros': 4, Plaza: 12, Puente: 8, Mercado: 8, 'Calle emblemática': 8, 'Parque temático': 5, Teatro: 3, Faro: 3, Molino: 3,
-    Parque: 2, Patrimonio: 0, Mirador: 0, Rascacielos: -10 };
-  // Interés de un lugar como IMPRESCINDIBLE de su ciudad: fama (sitelinks) + protección + tipo + antigüedad.
+  // Interés de un lugar como IMPRESCINDIBLE de su ciudad: su misma importancia (valorDe), una sola escala para la estrella, el
+  // nivel y la rareza (antes eran dos fórmulas distintas y se contradecían: la Catedral de Granada, legendaria y sin estrella).
   // Devuelve null si no puede ser imprescindible (uso no turístico, hospitales, estaciones, cementerios…).
   const MUST_NO = /^(Aeropuerto|Parada de tranvía|Hospital|Bomberos|Arte urbano|Memorial|Comercio emblemático|Biblioteca|Campo de fútbol)$/;
   const CEMENTERIO = /納骨|霊園|墓地|columbari|tanatori|crematori|cementeri|cementiri|cemetery|friedhof|cimeti[eè]re|cimitero|panteó|panteón/i;
@@ -336,18 +400,15 @@
     if (c.kind === 'Plaza de toros' && !(guiaN(tags) > 0 || sl >= 20 || (her >= 2 && +tags.start_date > 0 && +tags.start_date < 1900))) return null;
     if (usoNoTuristico(tags) && c.kind !== 'Estadio') return null;
     if (TRAMPA.test(nm)) return null;   // (las trampas para turistas, nunca)
-    const vis = +tags._vis > 10000 ? Math.min(20, Math.round(4 * Math.log2(+tags._vis / 10000))) : 0;   // visitantes al año
-    // (una catedral pequeña —de otro rito, casi sin artículos— no suma como la catedral de la ciudad)
-    const tipo = (c.kind === 'Catedral' || c.kind === 'Basílica') && sl < 10 ? 6 : (INTERES_TIPO[c.kind] || 0);
-    // (la protección nacional pesa entera solo en lo conocido: en El Cairo, una madrasa de 8 Wikipedias dentro del sitio
-    // UNESCO no puede quitarle el sitio a la mezquita de Muhammad Alí)
-    const prot = her === 2 && sl < 15 ? 6 : [0, 4, 15, 30][Math.max(0, Math.min(3, her))];
-    return { c, puntos: Math.round(10 * Math.log2(1 + sl)) + prot + tipo + antiguedad(tags) + vis + (tags._atr ? 6 : 0) + guiaPuntos(tags) };
+    if (/^(archivo|arxiu|arquivo)\b.*\b(provincial|comarcal|municipal)\b/i.test(nm) && !tags._guia) return null;   // (un archivo administrativo no se visita; el de Indias, sí)
+    // (lo que una ciudad tiene de visita obligada lo dicen las guías —el usuario, 22-dic-2026: «lo que sale en todas las guías»—: además
+    // de contar en su importancia, cuántas lo citan pesa aquí por segunda vez. Con 3 guías basta ser una carta épica para entrar
+    // aunque la lista esté llena; con 4 o 5, casi eso. La Catedral de Granada, las Casas Colgadas, media Siena se quedaban sin estrella)
+    return { c, puntos: valorDe(datosDe(tags, c.kind)) + GUIA_MUST[Math.min(5, Math.max(0, +tags._guia || 0))] };
   }
-  const ESTADIO_MUST = 60;
+  const ESTADIO_MUST = 60, GUIA_MUST = [0, 3, 8, 14, 20, 22];
   // lo recomiendan las guías de viaje (Wikivoyage, de 1 a 3 idiomas o más): la mejor señal de «merece la visita»
   const guiaN = (tags) => Math.max(0, Math.min(3, +tags._guia || 0));
-  const guiaPuntos = (tags) => 8 * guiaN(tags);
   // visitas al año a su artículo de Wikipedia, inglés + español (solo la precarga las sabe): 1 000 → +2 · 10 000 → +7 · 100 000 → +13 · 1 millón o más → +20
   const lecturasPuntos = (tags) => (+tags._pv > 0 ? Math.min(20, Math.round(2 * Math.log2(1 + tags._pv / 1000))) : 0);
   // fotos en Wikimedia Commons (scripts/pois/fotos.mjs, 7-dic-2026): cuánta gente va a fotografiarlo. Pesa poco —como mucho
@@ -356,15 +417,21 @@
   // como mucho tantos imprescindibles de un mismo tipo (una lista de guía es variada: no cinco rascacielos ni tres estadios)
   // y ningún tipo pasa del 30 % de la lista (Montevideo tenía once «palacios», casi todos edificios de viviendas)
   const MUST_TOPE = { Estadio: 1, 'Plaza de toros': 1,Rascacielos: 3, Teatro: 3, 'Zoo / Acuario': 2, Parque: 4, 'Parque temático': 1, Mercado: 2, Puente: 3, Catedral: 3, 'Calle emblemática': 2 };
-  const topeMust = (list, kind, N) => {
+  // (lo grandioso —nivel 9 o más— entra aunque su tipo ya esté lleno: el Observatorio de Greenwich se caía por «demasiados museos»)
+  const topeMust = (list, kind, N, puntos) => {
+    if (puntos >= CONF.NIVELES[7] && MUST_TOPE[kind] !== 1) return false;
     const n = list.filter((x) => x.kind === kind).length;
     return (MUST_TOPE[kind] != null && n >= MUST_TOPE[kind]) || n >= Math.max(3, Math.ceil((N || list.length + 1) * 0.3));
   };
   // ¿ya está en la lista? El mismo sitio dos veces (no lo que está al lado), y una ficha de conjunto junto a lo que contiene
   // («Conjunto arqueológico de Tarraco» y su anfiteatro, «Centre històric d'Split i Palau de Dioclecià» y el palacio)
   const CONJUNTO = /^(conjunto|conjunt|ensemble|complejo|centre hist[oò]ric|centro hist[oó]rico|casco (antiguo|hist[oó]rico)|historic cent(er|re))\b/i;
-  function repetidoMust(list, pos, nm) {
-    return list.some((x) => { const d = geo().dist(x.pos, pos); return d < 40 || (sameName(x.name, nm) && d < 400) || (norm(x.name) === norm(nm) && d < 1000) || (d < 150 && (CONJUNTO.test(x.name) || CONJUNTO.test(nm))); });
+  // (el Palacio y el Museo del Louvre comparten nombre propio: son el mismo sitio)
+  // (la palabra «casa» no es nombre propio: la Casa Amatller y la Casa Batlló, pegadas, son dos)
+  const comparten = (a, b) => { const B = new Set(palabras(b)); return palabras(a).some((w) => B.has(w) && !/^(casas?|house|maison|haus|huis)$/.test(w)); };
+  // (dos sitios de primera pueden estar pegados: la Catedral de Granada y su Capilla Real, a 35 m, y se caía la catedral)
+  function repetidoMust(list, pos, nm, puntos) {
+    return list.some((x) => { const d = geo().dist(x.pos, pos); return (d < 40 && !(puntos >= CONF.PRIMERA && x.interes >= CONF.PRIMERA && !comparten(x.name, nm))) || (sameName(x.name, nm) && d < 400) || (norm(x.name) === norm(nm) && d < 1000) || (d < 150 && (CONJUNTO.test(x.name) || CONJUNTO.test(nm))); });
   }
   // Los imprescindibles de una ciudad: los N lugares de más interés dentro de su término (sin repetir el mismo sitio)
   function elegirImprescindibles(els, N) {
@@ -377,12 +444,24 @@
     const list = [];
     for (const { el, r } of sc) {
       const pos = [el.lat, el.lon], nm = el.tags.name;
-      if (!(el.tags && el.tags._must === 1) && topeMust(list, r.c.kind, N)) continue;
-      if (repetidoMust(list, pos, nm)) continue;
+      if (!(el.tags && el.tags._must === 1) && topeMust(list, r.c.kind, N, r.puntos)) continue;
+      if (repetidoMust(list, pos, nm, r.puntos)) continue;
       list.push({ q: el.id, name: nm, pos, kind: r.c.kind, emoji: r.c.emoji, sl: el.tags._wp || 0, interes: r.puntos });
       if (list.length >= N) break;
     }
     return list;
+  }
+
+  // lo que se sabe de un lugar, en puntos: lo usan la selección (prio) y la importancia (valorDe)
+  function datosDe(tags, kind) {
+    const wp = Math.max(0, Math.min(400, +tags._wp || 0)), her = tags._her != null ? Math.max(0, Math.min(3, Math.round(+tags._her) || 0)) : tags.heritage ? 1 : 0;
+    // (visitantes, guías, lecturas y fotos no cuentan en los servicios: una biblioteca muy visitada sigue siéndolo. Una biblioteca
+    // protegida se visita como el monumento que es: no es un servicio de barrio)
+    const bibHist = kind === 'Biblioteca' && her >= 1, serv = SERVICIO.test(kind) && !bibHist;
+    return { kind, wp, her, wiki: !!(tags.wikipedia || tags.wikidata), bibHist, serv, guia: serv ? 0 : guiaN(tags), guias: serv ? 0 : Math.max(0, Math.min(5, Math.round(+tags._guia) || 0)), sinLect: !serv && tags._pv == null && wp >= 10, D: {
+      visitantes: !serv && +tags._vis > 10000 ? Math.min(20, Math.round(4 * Math.log2(+tags._vis / 10000))) : 0,
+      lecturas: serv ? 0 : lecturasPuntos(tags), fotos: serv ? 0 : fotosPuntos(tags), antiguedad: antiguedad(tags), atraccion: !serv && tags._atr ? 8 : 0,
+      uso: usoNoTuristico(tags) ? -25 : 0, trampa: TRAMPA.test(tags.name) ? -30 : 0, direccion: esDireccion(tags.name, kind) ? -10 : 0 } };
   }
 
   // ---------------- Candidato: un elemento del mapa o de Wikidata → lugar con su puntuación (o por qué no) ----------------
@@ -431,25 +510,19 @@
     // ---- Puntuación de calidad (prio): decide qué se queda cuando hay que elegir. Solo depende de los datos ----
     //  tipo de lugar (clasificar) + fama (idiomas con artículo en Wikipedia, en escala logarítmica: 1 → +10, 3 → +20,
     //  7 → +30, 15 → +40, 31 → +50) + nivel de protección (Patrimonio de la Humanidad +30, nacional +12, local +4)
-    const wiki = !!(tags.wikipedia || tags.wikidata);
-    const wp = Math.max(0, Math.min(400, +tags._wp || 0));
-    const her = tags._her != null ? Math.max(0, Math.min(3, Math.round(+tags._her) || 0)) : tags.heritage ? 1 : 0;
+    const X = datosDe(tags, c.kind), { wiki, wp, her, bibHist, D } = X;
     const fame = wp ? Math.round(10 * Math.log2(1 + wp)) : wiki ? 6 : 0;
     // parques y plazas: solo los emblemáticos (con artículo) compiten con monumentos; el resto, al final de la cola
     const green = c.kind === 'Parque' || c.kind === 'Plaza', ajuste = green && !wiki ? -28 : 0;
-    // uso no turístico (hotel, residencia, escuela…): resta; lo antiguo: suma; visitantes al año y «atracción
-    // turística» (de Wikidata): suman, como en una guía (no en los servicios: una biblioteca muy visitada sigue siéndolo)
-    // (una biblioteca protegida se visita como el monumento que es: no es un servicio de barrio)
-    const uso = usoNoTuristico(tags) ? -25 : 0, edad = antiguedad(tags), bibHist = c.kind === 'Biblioteca' && her >= 1, serv = SERVICIO.test(c.kind) && !bibHist;
-    const vis = !serv && +tags._vis > 10000 ? Math.min(20, Math.round(4 * Math.log2(+tags._vis / 10000))) : 0, atr = !serv && tags._atr ? 8 : 0;
-    const tipo = bibHist ? TIPO_GUIA.Patrimonio : TIPO_GUIA[c.kind] != null ? TIPO_GUIA[c.kind] : c.prio, trampa = TRAMPA.test(tags.name) ? -30 : 0, dir = esDireccion(tags.name, c.kind) ? -10 : 0;
-    const guia = serv ? 0 : guiaPuntos(tags), lect = serv ? 0 : lecturasPuntos(tags), fot = serv ? 0 : fotosPuntos(tags), prot = [0, 4, 12, 30][her], prio = tipo + fame + prot + ajuste + uso + edad + vis + atr + trampa + dir + guia + lect + fot;
-    // La rareza sale de esa misma puntuación, con cortes fijos: es lo que hace que cada nivel signifique algo. Antes iba por tipo
-    // de lugar y subía un nivel por tener ficha en Wikidata: en el mundo salían legendarios 6 de cada 10 lugares
-    const rarity = her === 3 || prio >= CONF.RAREZA.legendario ? 'legendario' : prio >= CONF.RAREZA.epico ? 'epico' : prio >= CONF.RAREZA.raro ? 'raro' : 'comun';
-    const lm = { id: el.type[0] + el.id, name: tags.name, kind: c.kind, emoji: c.emoji, rarity, pos, prio, fromWd: !!tags._wp, wp, her, wiki: tags.wikipedia, wd: tags.wikidata,
-      texto: tags._txt || null, fuente: tags._fte || null, vis: +tags._vis || 0, anio: +tags.start_date || 0, arq: !!tags._arq, guia: guiaN(tags), pv: +tags._pv || 0, osm: tags._osm ? String(tags._osm).split(',') : null,
-      desglose: { tipo, fama: fame, proteccion: prot, ajuste, uso, antiguedad: edad, visitantes: vis, atraccion: atr, trampa, direccion: dir, guia, lecturas: lect, fotos: fot },
+    // uso no turístico (hotel, residencia, escuela…): resta; lo antiguo, las visitas y las guías: suman
+    const tipo = bibHist ? TIPO_GUIA.Patrimonio : TIPO_GUIA[c.kind] != null ? TIPO_GUIA[c.kind] : c.prio, trampa = D.trampa;
+    const guia = 8 * X.guia, prot = [0, 4, 12, 30][her];
+    const prio = tipo + fame + prot + ajuste + D.uso + D.antiguedad + D.visitantes + D.atraccion + trampa + D.direccion + guia + D.lecturas + D.fotos;
+    // La prio decide qué CABE en el mapa (variado, repartido). Lo que VALE la carta es otra cosa: su importancia, el nivel y la rareza
+    const valor = valorDe(X), nivel = nivelDe(valor), rarity = rarezaDeNivel(nivel);
+    const lm = { id: el.type[0] + el.id, name: tags.name, kind: c.kind, emoji: c.emoji, rarity, nivel, valor, pos, prio, fromWd: !!tags._wp, wp, her, wiki: tags.wikipedia, wd: tags.wikidata,
+      texto: tags._txt || null, fuente: tags._fte || null, vis: +tags._vis || 0, anio: +tags.start_date || 0, arq: !!tags._arq, guia: guiaN(tags), guias: Math.max(0, Math.min(5, Math.round(+tags._guia) || 0)), pv: +tags._pv || 0, osm: tags._osm ? String(tags._osm).split(',') : null,
+      desglose: Object.assign({ tipo, fama: fame, proteccion: prot, ajuste, guia }, D),
       inst: tags.amenity === 'university',   // (la institución, no un edificio: ver edificioDe)
       oblig: !!tags._oblig,   // (añadido a mano, scripts/pois/obligatorios.json: sale siempre; y must —imprescindible de su ciudad, lo marca quien lo sabe—, también)
       townhall: c.kind === 'Ayuntamiento', church: /^(Iglesia|Basílica|Catedral)$/.test(c.kind), points: 100 * RARITY[rarity].mult,
@@ -519,10 +592,9 @@
       let best = null, bd = CONF.MAIN_CHURCH_M;
       for (const c of churches) { const d = geo().dist(th.pos, c.pos); if (d < bd || (d === bd && best && c.id < best.id)) { bd = d; best = c; } }
       if (best && !best.principal) {
-        best._main = { principal: best.principal, kind: best.kind, rarity: best.rarity, points: best.points };   // (para deshacerlo)
+        best._main = { principal: best.principal, kind: best.kind, rarity: best.rarity, points: best.points, nivel: best.nivel };   // (para deshacerlo)
         best.principal = true; best.mainChurch = true; best.kind = 'Iglesia principal';
-        if (RANK[best.rarity] < RANK.epico) best.rarity = 'epico';
-        best.points = 100 * RARITY[best.rarity].mult;
+        ponerNivel(best, Math.max(best.nivel || 1, NIVEL_MIN.raro));   // (la iglesia del pueblo es una carta rara; épica, solo si lo merece)
       }
     }
   }
@@ -664,7 +736,7 @@
       const icon = lm.oblig || lm.must || (lm.principal && (((iconN[zk] || 0) < C.ICON_MAX && (iconKindN[kk] || 0) < C.ICON_KIND_MAX) || lm.wp >= C.WORLD_FAMOUS));   // (lo añadido a mano, sin cupos)
       const shop = lm.kind === 'Comercio emblemático';
       // lo importante aparece siempre: desde 110 puntos, sin cupos ni separación (como los icónicos, pero contando cupo)
-      const imp = icon || lm.revisado || lm.prio >= C.IMPORTANTE;
+      const imp = icon || lm.revisado || lm.prio >= C.IMPORTANTE || lm.nivel >= NIVEL_MIN.epico;   // (y toda carta épica o legendaria)
       // (lo de guía no se queda fuera por cupos: «no te dejes nada importante», el usuario, 20-nov-2026. Los servicios —una
       // biblioteca, un mercado de barrio— siguen con su cupo)
       // (una biblioteca protegida es un monumento: la Casanatense. Y con techo: en el km² más denso del mundo —las tumbas
@@ -735,7 +807,7 @@
   // iglesia evangélica, hotel, metro, trampa para turistas…): se quita del álbum (los puntos ganados no se tocan).
   // Devuelve 'quitar', unos cambios (una universidad histórica pasa a «Patrimonio») o null si sigue vigente.
   function vigencia(r) {
-    if (!r || !r.name) return null;
+    if (!r || !r.name || r.cat) return null;   // (r.cat: está en el catálogo fijo de su ciudad, revisado)
     const n = r.name;
     // (lo que no depende de si es patrimonio: siempre)
     if (/^(Iglesia|Iglesia principal|Templo)$/.test(r.kind || '') && nombreEvangelico(n)) return 'quitar';
@@ -809,5 +881,5 @@
     return best || null;
   }
 
-  PM.lugares = { RARITY, RANK, CONF, MUST_NO, TIPO_GUIA, SERVICIO, nombreCorto, edificioDe, porQue, revisarRegistro, vigencia, mismoSitio, mismaCarta, esMust, matchMust, clasificar, candidato, evangelica, seleccionar, interes, elegirImprescindibles, topeMust, repetidoMust, otraCiudad, esUniversidad, usoNoTuristico, sameName, norm, capRadius };
+  PM.lugares = { RARITY, RANK, CONF, NIVEL_MIN, valorDe, nivelDe, rarezaDeNivel, ponerNivel, realzar, POCOS, flojoVale, deAlbum, fijar, deCatalogo, MUST_NO, TIPO_GUIA, SERVICIO, nombreCorto, edificioDe, porQue, revisarRegistro, vigencia, mismoSitio, mismaCarta, esMust, matchMust, clasificar, candidato, evangelica, seleccionar, interes, elegirImprescindibles, topeMust, repetidoMust, otraCiudad, esUniversidad, usoNoTuristico, sameName, norm, capRadius };
 })(typeof window !== 'undefined' ? window : globalThis);

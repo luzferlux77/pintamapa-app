@@ -150,6 +150,7 @@ PM.limpiarPartida = function (d) {
       const r = o[id];
       if (!r || typeof r !== 'object') { delete o[id]; continue; }   // registro roto (null, número…): fuera
       for (const f of ['name', 'city', 'barrio', 'kind', 'addr', 'ctx', 'desc', 'credit', 'porque', 'texto', 'fuente', 'emoji', 'rarity', 'color']) if (typeof r[f] === 'string') r[f] = L(r[f]);
+      if (r.nivel != null) r.nivel = Math.max(0, Math.min(10, Math.round(+r.nivel) || 0));
       if (r.pos != null && !PM.puntoOk(r.pos)) delete r.pos;   // (una posición imposible no se lleva al mapa)
     }
   }

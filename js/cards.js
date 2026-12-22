@@ -344,7 +344,7 @@ PM.cards = (function () {
         if (rec.barrio !== barrio) { rec.barrio = barrio; PM.state.save(); }
       }
     }
-    return { id, capR: lm.capR, shiny: !!rec.shiny, must: !!rec.must, noche: !!rec.noche, name: rec.name, kind: rec.kind, emoji: rec.emoji, rarity: rec.rarity, city: rec.city, barrio, t: rec.t, visits: rec.visits, pos, color: S().color,
+    return { id, capR: lm.capR, shiny: !!rec.shiny, must: !!rec.must, noche: !!rec.noche, name: rec.name, kind: rec.kind, emoji: rec.emoji, rarity: rec.rarity, nivel: rec.nivel || lm.nivel || 0, city: rec.city, barrio, t: rec.t, visits: rec.visits, pos, color: S().color,
       wiki: rec.wiki || lm.wiki, wd: rec.wd || lm.wd, desc: info.desc, addr: info.addr, ctx: info.ctx,
       her: rec.her != null ? rec.her : lm.her, anio: rec.anio || lm.anio, vis: rec.vis || lm.vis, wp: rec.wp || lm.wp,
       img: img && img.src, own: !!(img && img.own), text: info.text || rec.texto || '', credit: img && img.own ? 'Foto: ' + (PM.player ? PM.player.name : 'tuya') : (info.credit || rec.fuente),

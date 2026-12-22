@@ -398,6 +398,7 @@
     'Raro': ['Rar', 'Rare', 'Rare'],
     'Épico': ['Èpic', 'Epic', 'Épique'],
     'Legendario': ['Llegendari', 'Legendary', 'Légendaire'],
+    'Nivel {n}': ['Nivell {n}', 'Level {n}', 'Niveau {n}'],
     'Gobierno': ['Govern', 'Government', 'Gouvernement'],
     'Espíritu': ['Esperit', 'Spirit', 'Esprit'],
     'Historia': ['Història', 'History', 'Histoire'],

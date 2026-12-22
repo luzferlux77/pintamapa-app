@@ -271,7 +271,7 @@ PM.tcg = (function () {
               <div class="tcg-holo"></div><div class="tcg-veil"></div>
               <div class="tcg-head">
                 <span class="tcg-gem" title="${esc(PM.t(R.name))}">${rosa(d.rarity || 'comun')}</span>
-                <span class="tcg-tipo">${trazo(T.tr)}${esc(PM.t(T.name))}</span>
+                <span class="tcg-tipo">${trazo(T.tr)}<span>${esc(PM.t(T.name))}${d.nivel ? `<small>${esc(PM.t('Nivel {n}', { n: +d.nivel }))}</small>` : ''}</span></span>
                 <span class="tcg-hp">${pts}<small>pts</small></span>
               </div>
               <div class="tcg-name">
@@ -520,6 +520,7 @@ PM.tcg = (function () {
   .tcg-gem svg { width: 88%; height: 88%; display: block; }
   .tcg-tipo { display: flex; align-items: center; gap: .32em; font: 700 .76em/1 var(--disp); white-space: nowrap; text-shadow: 0 .08em .35em rgba(0,0,0,.65); }
   .tcg-tipo svg { width: 1.45em; height: 1.45em; filter: drop-shadow(0 .08em .2em rgba(0,0,0,.55)); }
+  .tcg-tipo small { display: block; margin-top: .28em; font-size: .86em; font-weight: 600; opacity: .92; }
   .tcg-hp { margin-left: auto; font: 800 1.62em/1 var(--disp); letter-spacing: -.02em; white-space: nowrap; text-shadow: 0 .05em .3em rgba(0,0,0,.6); }
   .tcg-hp small { font-size: .42em; font-weight: 600; letter-spacing: 0; margin-left: .18em; opacity: .9; }
   /* el nombre, grande y blanco (nunca cortado: ver tamTitulo), y qué es y dónde */

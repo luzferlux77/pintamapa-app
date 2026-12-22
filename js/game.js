@@ -434,7 +434,7 @@ PM.game = (function () {
     const now = Number.isFinite(at) ? at : Date.now();
     if (!rec) {
       // se guarda la posición: el monumento conquistado se dibuja para siempre, aunque esa zona no esté cargada
-      s.landmarks[lm.id] = { t: now, last: now, visits: 1, name: lm.name, kind: lm.kind, emoji: lm.emoji, rarity: lm.rarity,
+      s.landmarks[lm.id] = { t: now, last: now, visits: 1, name: lm.name, kind: lm.kind, emoji: lm.emoji, rarity: lm.rarity, nivel: lm.nivel || 1, ...(lm.cat ? { cat: 1 } : {}),
         pos: [+lm.pos[0].toFixed(6), +lm.pos[1].toFixed(6)], wiki: lm.wiki || null, wd: lm.wd || null,
         ...(lm.texto ? { texto: lm.texto, fuente: lm.fuente } : {}),   // (lugar añadido a mano: su texto va con la carta, sin artículo donde buscarlo)
         her: lm.her || 0, anio: lm.anio || 0, vis: lm.vis || 0, wp: lm.wp || 0, ...(lm.arq ? { arq: 1 } : {}),      // (para la descripción y vigencia de la carta)

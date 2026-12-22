@@ -277,10 +277,18 @@ PM.world = (function () {
       const lm = landmarks[id], city = api.cityAt(lm.pos);
       if (city && cityInfo[city] && cityInfo[city].must) (allBy[city] = allBy[city] || []).push(lm);
     }
-    const must = new Set();
-    for (const city in allBy) for (const e of cityInfo[city].must) { const lm = matchMust(e, allBy[city]); if (lm) must.add(lm.id); }
+    // (id → su puesto en la lista: el primero de la ciudad es una carta épica como poco, y los demás, raras —L.realzar—)
+    const must = new Map();
+    for (const city in allBy) cityInfo[city].must.forEach((e, i) => { const lm = matchMust(e, allBy[city]); if (lm && !(must.get(lm.id) <= i + 1)) must.set(lm.id, i + 1); });
     let changed = false;
-    for (const id in landmarks) { const m = must.has(id); if (!!landmarks[id].must !== m) { landmarks[id].must = m; changed = true; } }
+    for (const id in landmarks) {
+      const lm = landmarks[id], f = fijo(id);
+      if (f) { if (lm.must !== f.must) { L.fijar(lm, f); changed = true; } continue; }   // (en una ciudad con catálogo, lo dice el catálogo)
+      const m = must.has(id), antes = lm.rarity;
+      if (!!lm.must !== m) { lm.must = m; changed = true; }
+      L.realzar(lm, must.get(id));
+      if (lm.rarity !== antes) changed = true;
+    }
     return changed;
   }
   // Selección de lugares DETERMINISTA: se guardan todos los candidatos que llegan (aceptados o no) y en cada carga se
@@ -288,6 +296,25 @@ PM.world = (function () {
   // Así el resultado depende solo de los datos y no del orden en que llegan (antes, en un móvil llegaba antes lo de
   // OpenStreetMap y en otro lo de Wikidata, y a cada uno le salían lugares distintos: la Font dels Nens de la Ciutadella).
   const pool = {};   // id -> candidato
+  // Lo que VALE para la app: en una ciudad con catálogo, la ficha del catálogo (posición corregida con el catastro, nombre, tipo, nivel,
+  // rareza y estrella) sobre los datos en directo. Antes el catálogo solo decía QUÉ lugares salen y todo lo demás era del
+  // candidato sin corregir: 3.584 lugares estaban en el mapa fuera de su sitio (el Ángel Caído, a 1.199 m) y 5.221 con otra
+  // rareza que en su álbum (auditoría v0.9.74, MAP-01 y MAP-02). El candidato (pool) nunca se toca: se hace una copia
+  const catLm = new Map();
+  const fijo = (id) => { const q = enCatalogo && enCatalogo.get(id); return q ? catalogos.get(q).lugares.get(id) : null; };
+  function lugar(id) {
+    const f = fijo(id), base = pool[id];
+    if (!f) return base;
+    let c = catLm.get(id);
+    if (!c || c.base !== base || c.f !== f) { c = { base, f, lm: L.deCatalogo(f, base) }; catLm.set(id, c); }
+    return c.lm;
+  }
+  // todos los que hay: los candidatos y los del catálogo aunque su zona no haya cargado
+  function lugares() {
+    const ids = new Set(Object.keys(pool));
+    if (enCatalogo) for (const id of enCatalogo.keys()) ids.add(id);
+    return [...ids].map(lugar);
+  }
   // Un edificio grande sale en varias teselas del mapa con posiciones distintas (cada una mide su trozo): de todas las
   // copias con el mismo id se queda SIEMPRE la misma (la más al sur y al oeste), lleguen en el orden que lleguen.
   // Antes se quedaba la primera que llegaba: según el orden de carga caía en una zona u otra y cambiaba la selección.
@@ -312,7 +339,7 @@ PM.world = (function () {
       if (!o) pool[lm.id] = lm;
       // (una versión mejor del mismo sitio sustituye también a la que está en el mapa, conquistada o no: antes la
       // conquistada se quedaba con los datos viejos porque no se puede quitar)
-      else if (o !== lm && before(lm, o)) { pool[lm.id] = lm; if (landmarks[lm.id]) landmarks[lm.id] = lm; }
+      else if (o !== lm && before(lm, o)) { pool[lm.id] = lm; if (landmarks[lm.id]) landmarks[lm.id] = lugar(lm.id); }
     }
     selectLandmarks();
   }
@@ -333,12 +360,12 @@ PM.world = (function () {
   function trasladar(s, oldId, newId, lm) {
     const r = s.landmarks[oldId];
     if (!r || oldId === newId) return;
-    s.landmarks[newId] = Object.assign({}, r, lm ? { name: lm.name, kind: lm.kind, emoji: lm.emoji, rarity: lm.rarity,
+    s.landmarks[newId] = Object.assign({}, r, lm ? { name: lm.name, kind: lm.kind, emoji: lm.emoji, rarity: lm.rarity, nivel: lm.nivel || 1,
       pos: [+lm.pos[0].toFixed(6), +lm.pos[1].toFixed(6)], wiki: lm.wiki || r.wiki || null, wd: lm.wd || r.wd || null,
       // (y lo que se sabe del sitio: patrimonio, año, visitantes, idiomas y el texto propio de un lugar añadido a mano. Antes
       // se quedaban atrás y la carta trasladada seguía «dudosa» y sin su descripción —informe de Gemini (2)—)
       her: lm.her != null ? lm.her : r.her, anio: lm.anio || r.anio || 0, vis: lm.vis || r.vis || 0, wp: lm.wp || r.wp || 0 } : {},
-    lm && lm.arq ? { arq: 1 } : {},
+    lm && lm.arq ? { arq: 1 } : {}, lm && lm.cat ? { cat: 1 } : {},
     lm && lm.texto ? { texto: lm.texto, fuente: lm.fuente } : {});
     delete s.landmarks[oldId];
     for (const k of ['cardInfo', 'cardPhotos']) if (s[k] && s[k][oldId]) { if (!s[k][newId]) s[k][newId] = s[k][oldId]; delete s[k][oldId]; }
@@ -362,10 +389,10 @@ PM.world = (function () {
   function migrarConquistas() {
     const s = PM.state && PM.state.data;
     if (!s || !s.landmarks) return 0;
-    const sueltas = Object.entries(s.landmarks).filter(([id, r]) => r.pos && !pool[id]);
+    const sueltas = Object.entries(s.landmarks).filter(([id, r]) => r.pos && !lugar(id));
     if (!sueltas.length) return 0;
     const cel = (p) => Math.floor(p[0] / 0.005) + '_' + Math.floor(p[1] / 0.005), grid = new Map();
-    for (const lm of Object.values(pool)) if (lm.pos && !s.landmarks[lm.id]) { const k = cel(lm.pos); (grid.get(k) || grid.set(k, []).get(k)).push(lm); }
+    for (const lm of lugares()) if (lm.pos && !s.landmarks[lm.id]) { const k = cel(lm.pos); (grid.get(k) || grid.set(k, []).get(k)).push(lm); }
     let n = 0;
     for (const [id, r] of sueltas) {
       // de los lugares de ahora que son el mismo sitio, el mejor: el del mismo nombre y, si no, el más cercano
@@ -390,18 +417,22 @@ PM.world = (function () {
     migrarConquistas();
     // La selección es COMÚN: no sabe qué has conquistado (antes lo conquistado iba primero y ocupaba cupo: a quien tenía
     // la Biblioteca Sofia Barat le desaparecía el Taller Masriera, y a quien no, no)
-    const { keep, why, dup } = L.seleccionar(Object.values(pool), { zona: (p) => tileKeyOf(p[0], p[1]) });
+    const { keep, why, dup } = L.seleccionar(lugares(), { zona: (p) => tileKeyOf(p[0], p[1]) });
     // dentro de una ciudad con catálogo fijo, sus lugares de Wikidata y los añadidos a mano son los de su álbum y solo esos (ver
     // cargarCatalogo). Los de OpenStreetMap sin Wikidata no están en los álbumes: siguen con el motor de siempre —parroquias,
     // mercados, bibliotecas, campos de fútbol, comercios—, que ya salen de una sola fuente igual para todos (auditoría v0.9.27,
     // CAT-01). Y solo se quita un lugar si cae DENTRO del contorno oficial de una ciudad con su catálogo ya cargado: lo que queda
     // fuera de todos —la Cripta de la Colonia Güell, en un pueblo sin álbum— no se toca (CAT-02)
     if (catalogos && catalogos.size) {
+      // (la selección retoca lo que recibe —iglesia principal, tipo heredado del mapa—: en lo del catálogo manda el catálogo)
+      for (const [id, q] of enCatalogo) { keep.add(id); why.set(id, 'del catálogo de ' + catalogos.get(q).nombre); L.fijar(lugar(id), fijo(id)); }
       for (const id in pool) {
-        const q = enCatalogo.get(id);
-        if (q) { if (!keep.has(id)) keep.add(id); why.set(id, 'del catálogo de ' + catalogos.get(q).nombre); continue; }
+        if (enCatalogo.has(id)) continue;
         const lm = pool[id];
         if (!(lm.wd || /^nM/.test(id)) || !lm.pos) continue;
+        // (una zona de la que aún no hay datos preparados no está en el catálogo: ahí sigue el motor en directo. Puebla se quedaba con
+        // 9 lugares porque el catálogo, hecho sin sus zonas, quitaba todo lo demás —auditoría v0.9.74, DAT-01—)
+        if (zonasHechas && zonasHechas.size && PM.precargaFormato && !zonasHechas.has(PM.precargaFormato.celda(tileKeyOf(lm.pos[0], lm.pos[1])))) continue;
         const cat = catalogoDe(lm.pos);
         if (cat) { keep.delete(id); why.set(id, 'fuera del catálogo de ' + cat.nombre + ' (la lista fija de la ciudad, igual para todos)'); }
       }
@@ -409,7 +440,7 @@ PM.world = (function () {
       // saldrían los dos en el mismo sitio; y se invierte el enlace dup para migrar tu carta del mapa al catálogo aunque cambie de idioma)
       if (dup) {
         const inv = [];
-        for (const [a, b] of dup) if (enCatalogo.has(a) && !enCatalogo.has(b) && keep.has(b)) { keep.delete(b); why.set(b, 'duplicado de ' + (pool[a] ? pool[a].name : a) + ' (del catálogo de la ciudad)'); inv.push([b, a]); }
+        for (const [a, b] of dup) if (enCatalogo.has(a) && !enCatalogo.has(b) && keep.has(b)) { keep.delete(b); why.set(b, 'duplicado de ' + (lugar(a) ? lugar(a).name : a) + ' (del catálogo de la ciudad)'); inv.push([b, a]); }
         for (const [b, a] of inv) dup.set(b, a);
       }
     }
@@ -419,10 +450,10 @@ PM.world = (function () {
     // el mismo, se queda como está. Preferencia: el que la selección da por su duplicado, el del mismo nombre, el más cerca
     if (s) {
       const G = 0.003, gk = (p) => Math.floor(p[0] / G) + '_' + Math.floor(p[1] / G), grid = new Map();
-      for (const id of keep) { const lm = pool[id]; if (lm.pos && !s.landmarks[id]) { const k = gk(lm.pos); (grid.get(k) || grid.set(k, []).get(k)).push(lm); } }
+      for (const id of keep) { const lm = lugar(id); if (lm.pos && !s.landmarks[id]) { const k = gk(lm.pos); (grid.get(k) || grid.set(k, []).get(k)).push(lm); } }
       let n = 0;
       for (const id of Object.keys(s.landmarks)) {
-        const yo = pool[id];
+        const yo = lugar(id);
         if (!yo || !yo.pos || keep.has(id)) continue;
         const pref = dup && dup.get(id), i = Math.floor(yo.pos[0] / G), j = Math.floor(yo.pos[1] / G);
         let best = null, bs = Infinity;
@@ -440,9 +471,9 @@ PM.world = (function () {
     lastWhy = why; lastKeep = keep;
     // se aplica: fuera los que ya no tocan (nunca lo conquistado) y dentro los nuevos
     for (const id of Object.keys(landmarks)) if (!keep.has(id) && pool[id]) removeLandmark(id);
-    for (const id of keep) if (!landmarks[id]) accept(pool[id]);
+    for (const id of keep) if (!landmarks[id] || (enCatalogo && enCatalogo.has(id) && landmarks[id] !== lugar(id))) accept(lugar(id));
     // lo tuyo, aparte: lo conquistado sigue en el mapa aunque no esté en la selección común, sin quitarle sitio a nada
-    if (s) for (const id in s.landmarks) if (pool[id] && !keep.has(id)) { if (!landmarks[id]) accept(pool[id]); why.set(id, 'conquistado (fuera de la selección común: ' + (why.get(id) || '—') + ')'); }
+    if (s) for (const id in s.landmarks) if (pool[id] && !keep.has(id)) { if (!landmarks[id]) accept(lugar(id)); why.set(id, 'conquistado (fuera de la selección común: ' + (why.get(id) || '—') + ')'); }
   }
   // Diagnóstico de lugares (Perfil → Ayuda): para comparar dos móviles en el mismo sitio. b = [s, w, n, e] de lo que se ve.
   // «huella»: un código de la lista COMÚN de lugares en pantalla (sin lo tuyo conquistado): si dos móviles dan la misma, ven
@@ -480,9 +511,9 @@ PM.world = (function () {
   }
   // por qué un lugar está (o no) en el mapa y cómo se calcula su puntuación
   function porque(id) {
-    const lm = pool[id] || landmarks[id];
+    const lm = lugar(id) || landmarks[id];
     if (!lm) return null;
-    return { nombre: lm.name, tipo: lm.kind, puntos: lm.prio, desglose: lm.desglose, idiomas: lm.wp, proteccion: lm.her, iconico: !!lm.principal, enMapa: !!landmarks[id], motivo: lastWhy.get(id) || (landmarks[id] ? 'conquistado' : '—') };
+    return { nombre: lm.name, tipo: lm.kind, nivel: lm.nivel, rareza: lm.rarity, imprescindible: !!lm.must, importancia: lm.valor, puntos: lm.prio, desglose: lm.desglose, idiomas: lm.wp, proteccion: lm.her, iconico: !!lm.principal, enMapa: !!landmarks[id], motivo: lastWhy.get(id) || (landmarks[id] ? 'conquistado' : '—') };
   }
 
   // ---------------- Trocear calles ----------------
@@ -1376,6 +1407,7 @@ PM.world = (function () {
   // por zona a Wikidata, sin depender de que responda. Si no hay, o no se puede bajar, se le pregunta a Wikidata como siempre.
   const ZONAS_CDN = 'https://luzferlux77.github.io/pintamapa-app/zonas/';
   let zonasIdx = null;
+  var zonasHechas = null;   // (var: la mira selectLandmarks) celdas con datos preparados
   const zonasData = new Map();   // (las últimas, ya leídas: un paseo pide muchas celdas de la misma)
   // (si no se puede leer, vacío por ahora y se vuelve a intentar al cabo de 30 s: antes un corte al abrir dejaba la sesión
   // entera sin las zonas preparadas)
@@ -1383,7 +1415,7 @@ PM.world = (function () {
   function zonasIndice() {
     if (zonasIdx && zonasFallo && Date.now() - zonasFallo > 30000) { zonasIdx = null; zonasFallo = 0; }
     if (!zonasIdx) zonasIdx = (typeof fetch === 'undefined' ? Promise.resolve(null) : fetch('data/zonas.json').then((r) => (r.ok ? r.json() : null)).catch(() => null))
-      .then((j) => { if (j && j.k) return { t: j.t, k: new Set(j.k) }; zonasFallo = Date.now(); return { k: new Set() }; });
+      .then((j) => { if (j && j.k) return { t: j.t, k: (zonasHechas = new Set(j.k)) }; zonasFallo = Date.now(); return { k: new Set() }; });
     return zonasIdx;
   }
   async function zonaPreparada(k) {
@@ -1774,8 +1806,10 @@ PM.world = (function () {
     if (demoMode || catalogos.has(c.q)) return;
     const d = await albumArchivo(c.q, c.t);
     if (!d || !Array.isArray(d.l) || catalogos.has(c.q)) return;   // (sin álbum: se intentará con la próxima carga de la ciudad)
-    const ids = new Set();
-    for (const x of d.l) { if (d.contorno && x[10]) continue; ids.add(/^[QM]\d/.test(x[0]) ? 'n' + x[0] : String(x[0])); }
+    await zonasIndice().catch(() => null);   // (qué zonas tienen datos: ver selectLandmarks)
+    if (catalogos.has(c.q)) return;
+    const ids = new Map();
+    for (const x of d.l) { if (d.contorno && x[10]) continue; const f = L.deAlbum(x); ids.set(f.id, f); }
     // (sin contorno oficial, sin catálogo: la caja de su radio se pisaba con las de las vecinas —13 en el Baix Llobregat— y
     // quitaba monumentos de otros pueblos. Mejor el motor de siempre que quitar lugares —auditoría v0.9.27, CAT-02—)
     const ct = Array.isArray(d.ct) && d.ct.length ? d.ct : null;
@@ -1783,11 +1817,50 @@ PM.world = (function () {
     let s = 90, w = 180, n = -90, e = -180;
     for (const seg of ct) for (const p of seg) { if (p[0] < s) s = p[0]; if (p[0] > n) n = p[0]; if (p[1] < w) w = p[1]; if (p[1] > e) e = p[1]; }
     const bbox = [s, w, n, e];
-    catalogos.set(c.q, { q: c.q, nombre: d.name || c.name, ids, ct, bbox, area: (n - s) * (e - w) });
+    catalogos.set(c.q, { q: c.q, nombre: d.name || c.name, lugares: ids, ct, bbox, area: (n - s) * (e - w) });
     // (un lugar en dos catálogos —en la frontera, o con un contorno que contiene al otro, como Mascate, que es la gobernación entera,
     // y Sib—: manda el más pequeño, no el que se cargó antes; si no, dependía del orden de carga y dos móviles veían cosas distintas)
-    for (const id of ids) { const ya = enCatalogo.get(id); if (!ya || masConcreto(catalogos.get(c.q), catalogos.get(ya))) enCatalogo.set(id, c.q); }
+    for (const id of ids.keys()) { const ya = enCatalogo.get(id); if (!ya || masConcreto(catalogos.get(c.q), catalogos.get(ya))) enCatalogo.set(id, c.q); }
+    if (cartasDeAlbum(d) && PM.state) PM.state.save();
     if (!diferir) { selectLandmarks(); emit('loaded', { tiles: [] }); }
+  }
+  // Tus cartas de esta ciudad, como las tiene su álbum: nivel, rareza, tipo, nombre, estrella y posición. Los puntos que ganaste con
+  // ellas no se tocan. Devuelve cuántas ha cambiado
+  function cartasDeAlbum(d) {
+    const s = PM.state && PM.state.data;
+    if (!s || !s.landmarks || !d || !Array.isArray(d.l)) return 0;
+    let n = 0;
+    for (const x of d.l) {
+      if (d.contorno && x[10]) continue;   // (de la ciudad de al lado: lo dice su álbum)
+      const f = L.deAlbum(x), r = s.landmarks[f.id];
+      if (!r || !f.name) continue;
+      const nuevo = { name: f.name, kind: f.kind, emoji: f.emoji, rarity: f.rarity, nivel: f.nivel, must: f.must ? 1 : 0, cat: 1 };
+      let cambia = false;
+      for (const k in nuevo) if ((r[k] || 0) !== (nuevo[k] || 0)) { r[k] = nuevo[k]; cambia = true; }
+      if (!r.pos || PM.geo.dist(r.pos, f.pos) > 3) { r.pos = f.pos.slice(); cambia = true; }
+      if (cambia) { delete r.porque; n++; }
+    }
+    return n;
+  }
+  // …y las de las ciudades por las que hoy no pasas: una vez por cada tanda de álbumes, con los álbumes de donde tienes cartas
+  async function cartasAlDia() {
+    const s = PM.state && PM.state.data;
+    if (demoMode || !s || !s.landmarks) return 0;
+    const tanda = String(await tandaAlbumes() || '');
+    let hecho = {}; try { hecho = JSON.parse(localStorage.getItem('pintamapa_cartas_tanda') || '{}'); } catch (e) { hecho = {}; }
+    if (!hecho || hecho.t !== tanda) hecho = { t: tanda, q: [] };
+    const ps = Object.values(s.landmarks).map((r) => r && r.pos).filter(Boolean);
+    let n = 0, vistas = 0;
+    for (const c of await preIdx()) {
+      if (hecho.q.includes(c.q) || !ps.some((p) => (Array.isArray(c.b) ? p[0] >= c.b[0] && p[0] <= c.b[2] && p[1] >= c.b[1] && p[1] <= c.b[3] : PM.geo.dist(p, c.c) <= c.r * 1000))) continue;
+      const d = await albumArchivo(c.q, c.t);
+      if (!d || String(d.tanda || '') !== tanda) continue;   // (sin conexión: otro día)
+      n += cartasDeAlbum(d); hecho.q.push(c.q);
+      if (++vistas >= 40) break;   // (de 40 en 40 ciudades por sesión)
+    }
+    if (vistas) try { localStorage.setItem('pintamapa_cartas_tanda', JSON.stringify(hecho)); } catch (e) { /* sin sitio: se repetirá */ }
+    if (n) { PM.state.save(); emit('lmMigrated', { n }); }
+    return n;
   }
   // el catálogo cuyo contorno oficial contiene este punto (los contornos de dos municipios no se pisan: no depende del orden)
   // (si dos contornos se pisan —Mascate contiene Sib—, el más pequeño; con el mismo tamaño, el de identificador menor: nunca el orden de carga)
@@ -1841,11 +1914,13 @@ PM.world = (function () {
         if (!d) continue;
         if (c.q === ci.q) out.portada = d.portada;
         out.parcial = false; if (d.oficial) out.oficial = true;
-        for (const x of d.l) if (c.q === ci.q && d.contorno ? !x[10] : inCity([x[4], x[5]], ci)) poner({ q: x[0], name: x[1], emoji: x[2], kind: x[3], pos: [x[4], x[5]], bi: barrio(d.b[x[6]], (d.d || [])[x[6]]), rarity: x[7], must: !!x[8], extra: !!x[9] });
+        for (const x of d.l) if (c.q === ci.q && d.contorno ? !x[10] : inCity([x[4], x[5]], ci)) poner({ q: x[0], name: x[1], emoji: x[2], kind: x[3], pos: [x[4], x[5]], bi: barrio(d.b[x[6]], (d.d || [])[x[6]]), rarity: x[7], must: !!x[8], extra: !!x[9], nivel: L.deAlbum(x).nivel });
       }
-      const fijos = new Set((ci.must || []).map((m) => m.q));
-      for (const e2 of out.l) { e2.must = fijos.size ? fijos.has(e2.q) : e2.must; if (e2.must) e2.extra = false; }
-      for (const m of ci.must || []) poner({ q: m.q, name: m.name, emoji: m.emoji, kind: m.kind, pos: m.pos, bi: barrio(''), must: true });
+      // (con álbum propio, las estrellas son las suyas: las mismas del mapa y de las cartas. La lista guardada en el móvil, que podía
+      // ser de otra semana, solo cuenta donde no hay álbum)
+      const fijos = new Set((ci.must || []).map((m) => m.q)), suyo = !out.parcial && !!propia;
+      for (const e2 of out.l) { e2.must = !suyo && fijos.size ? fijos.has(e2.q) : e2.must; if (e2.must) e2.extra = false; }
+      if (!suyo) for (const m of ci.must || []) poner({ q: m.q, name: m.name, emoji: m.emoji, kind: m.kind, pos: m.pos, bi: barrio(''), must: true });
     } else {
       // sin el contorno guardado (aún no pedido en este móvil, o se quitó para hacer sitio): el archivo de la ciudad por su nombre,
       // si alguna carta tuya de esa ciudad cae dentro de su radio (dos ciudades con el mismo nombre no se confunden)
@@ -1858,14 +1933,14 @@ PM.world = (function () {
       const d = c && await albumArchivo(c.q, c.t);
       if (d) {
         out.portada = d.portada; out.parcial = false; if (d.oficial) out.oficial = true;
-        for (const x of d.l) if (!d.contorno || !x[10]) poner({ q: x[0], name: x[1], emoji: x[2], kind: x[3], pos: [x[4], x[5]], bi: barrio(d.b[x[6]], (d.d || [])[x[6]]), rarity: x[7], must: !!x[8], extra: !!x[9] });
+        for (const x of d.l) if (!d.contorno || !x[10]) poner({ q: x[0], name: x[1], emoji: x[2], kind: x[3], pos: [x[4], x[5]], bi: barrio(d.b[x[6]], (d.d || [])[x[6]]), rarity: x[7], must: !!x[8], extra: !!x[9], nivel: L.deAlbum(x).nivel });
       }
       if (mias.length) ensureCity(mias[0].pos[0], mias[0].pos[1]);   // (y se pide el contorno: el álbum se rehace al llegar)
     }
     // sin archivo, o con uno que casi no trae nada (un pueblo con un solo lugar con artículo: Pozuelo de Calatrava): también lo que
     // ya se conoce de la ciudad, por los nombres de barrio del mapa
     if (out.l.length < 12) out.parcial = true;
-    if (out.parcial) for (const lm of Object.values(landmarks)) if (api.cityAt(lm.pos) === city) poner({ q: lm.wd || lm.id.replace(/^n(?=M\d)/, ''), name: lm.name, emoji: lm.emoji, kind: lm.kind, pos: lm.pos, bi: barrio(barrioSoloNombre(lm.pos)), rarity: lm.rarity, must: !!lm.must });
+    if (out.parcial) for (const lm of Object.values(landmarks)) if (api.cityAt(lm.pos) === city) poner({ q: lm.wd || lm.id.replace(/^n(?=M\d)/, ''), name: lm.name, emoji: lm.emoji, kind: lm.kind, pos: lm.pos, bi: barrio(barrioSoloNombre(lm.pos)), rarity: lm.rarity, nivel: lm.nivel, must: !!lm.must });
     // cuadernos de 1 solo lugar que el recorte ha dejado sueltos: juntos (nunca se tocan barrios con ≥2 lugares ni barrios oficiales)
     const cuenta = {}; out.l.forEach((e2) => (cuenta[e2.bi] = (cuenta[e2.bi] || 0) + 1));
     if (!out.oficial) for (const e2 of out.l) if (cuenta[e2.bi] < 2) { const dist = out.d[e2.bi]; e2.bi = barrio(dist, dist); }   // (un barrio oficial nunca se junta con otro)
@@ -2140,7 +2215,7 @@ PM.world = (function () {
   }
 
   const api = {
-    TILE, RARITY, tiles, pieces, landmarks, updateMustSee,
+    TILE, RARITY, tiles, pieces, landmarks, updateMustSee, cartasAlDia,
     tileKeyOf, tileBounds, ensureAround, piecesNear, gemelasDe, callesCerca, reclasificarCaminos, onChange,
     barrios, barrioAt: barrioOf, barrioComplete, route, joinsOf, addLegacyGeo, diagnostico, ensureKeys, unloadTiles,
     cityAt(p) { const c = shapeCity(p); if (c) return c; const t = tiles[tileKeyOf(p[0], p[1])]; return (t && t.city) || (PM.state && (PM.state.data.tileNames[tileKeyOf(p[0], p[1])] || {}).city) || null; },
@@ -2178,19 +2253,21 @@ PM.world = (function () {
       // cartas de lo que el motor ya no pone (universidades, hospitales, bomberos que no son patrimonio, iglesias
       // evangélicas, hoteles, metro…): fuera del álbum (los puntos ganados se quedan)
       for (const [id, r] of Object.entries(s.landmarks || {})) {
-        if (pool[id] && r.rarity !== pool[id].rarity) { r.rarity = pool[id].rarity; n++; }
+        const L0 = lugar(id);
+        if (L0 && (r.rarity !== L0.rarity || (r.nivel || 0) !== L0.nivel)) { r.rarity = L0.rarity; r.nivel = L0.nivel; n++; }
+        if (r.cat && !L0 && r.pos && catalogoDe(r.pos)) { delete r.cat; n++; }   // (su catálogo ya no lo tiene: vuelve a las reglas de siempre)
         let v = L.vigencia(r);
         if (v === 'dudosa') {
           // carta antigua sin el dato de patrimonio: si el lugar sigue en el motor, se toman de ahí su tipo y protección;
           // si los datos de su zona están completos y ya no aparece, ya no existe; si no, se espera
-          const lm = pool[id];
+          const lm = lugar(id);
           if (lm) { r.her = lm.her || 0; r.wp = lm.wp || r.wp || 0; r.anio = lm.anio || r.anio || 0; if (lm.arq) r.arq = 1; if (r.kind !== lm.kind) { r.kind = lm.kind; r.emoji = lm.emoji; r.rarity = lm.rarity; } n++; v = null; }
           // (una carta de Wikidata solo se quita si la respuesta de Wikidata de su zona llegó entera —zonaCompleta—, nunca solo
           // porque la zona se revisara: si Wikidata falló o tardó, se quitaban cartas buenas —informe de Gemini (2)—)
           else v = zonaCompleta(r.pos, id) || (zonaVista && !/^n?Q\d+$/.test(id) && r.pos && tileKeyOf(r.pos[0], r.pos[1]) === zonaVista) ? 'quitar' : null;
         }
-        if (v === 'quitar' && (pool[id] || enCatalogo.has(id))) {   // nunca borrar una carta que sigue viva en el motor o catálogo; además sanea sus metadatos para que sobreviva fuera de su ciudad
-          const lm = pool[id];
+        if (v === 'quitar' && lugar(id)) {   // nunca borrar una carta que sigue viva en el motor o catálogo; además sanea sus metadatos para que sobreviva fuera de su ciudad
+          const lm = lugar(id);
           if (lm) {
             if (lm.arq && !r.arq) { r.arq = 1; n++; }
             if (lm.her != null && (r.her == null || lm.her > r.her)) { r.her = lm.her; n++; }
@@ -2236,14 +2313,14 @@ PM.world = (function () {
       }
       for (const [id, r] of Object.entries(s.landmarks || {})) {
         // (cartas de antes de corregir la tabla de tipos: el nombre con su mayúscula y los puentes que salían como monumento)
-        const vivo = landmarks[id] || pool[id];   // (también si aún no se ha colocado en el mapa)
+        const vivo = lugar(id) || landmarks[id];   // (también si aún no se ha colocado en el mapa)
         // tipo que el nombre contradice (conquistas antiguas: el «Hotel Catalonia Catedral» era una catedral legendaria).
         // Si el lugar sigue vivo en el motor actual, manda el tipo del motor (evita bucle infinito revisarRegistro <-> vivo.kind)
         if (!vivo) {
           const fix = L.revisarRegistro(r);
           if (fix) { Object.assign(r, fix); delete r.porque; n++; }
         }
-        if (vivo && r.name !== vivo.name && r.name && r.name.toLowerCase() === vivo.name.toLowerCase()) { r.name = vivo.name; n++; }
+        if (vivo && r.name !== vivo.name && r.name && (vivo.cat || r.name.toLowerCase() === vivo.name.toLowerCase())) { r.name = vivo.name; n++; }
         // (y el tipo: la carta del Partenón ganada cuando salía como «Patrimonio» pasa a «Ruinas»; los puntos no se tocan)
         if (vivo && r.kind && r.kind.replace(' principal', '') !== vivo.kind.replace(' principal', '')) { r.kind = vivo.kind; r.emoji = vivo.emoji; n++; }
         if (!r.pos) continue;
@@ -2332,7 +2409,7 @@ PM.world = (function () {
     barrioGrande,
     albumDe, purgarCache, completado: () => completeChain,   // (cuando acabe la cola: Wikidata de las zonas pedidas ya ha llegado)
     formaDe: fetchCityShape, conForma: (city) => !!(cityInfo[city] && cityInfo[city].polys),   // («Mi progreso»: el contorno de una ciudad sin pasear por ella)
-    _graph: () => gnodes, _pool: () => pool, _classify: classify, _usoNoTuristico: L.usoNoTuristico, _revisar: (r) => { const f = L.revisarRegistro(r); if (f) Object.assign(r, f); return f; }, _conf: L.CONF, porque, _why: () => lastWhy, precargaCerca, _precarga: () => preData, _zonaPreparada: zonaPreparada, _reselect: () => selectLandmarks(), _barriosFijos: barriosFijos, _cargarCatalogo: cargarCatalogo, proteger: (fn) => { protegido = fn; }, _ingest: (els, keys) => { keys.forEach((k) => ensureTile(k)); ingest(els, new Set(keys)); }, _ingestTurnos: (els, keys) => { keys.forEach((k) => ensureTile(k)); return ingestPorTurnos(els, new Set(keys)); }, _measureCity: (c) => measureCityVT(c),   // (pruebas)
+    _graph: () => gnodes, _pool: () => pool, _lugar: lugar, _cartasDeAlbum: cartasDeAlbum, _classify: classify, _usoNoTuristico: L.usoNoTuristico, _revisar: (r) => { const f = L.revisarRegistro(r); if (f) Object.assign(r, f); return f; }, _conf: L.CONF, porque, _why: () => lastWhy, precargaCerca, _precarga: () => preData, _zonaPreparada: zonaPreparada, _reselect: () => selectLandmarks(), _barriosFijos: barriosFijos, _cargarCatalogo: cargarCatalogo, proteger: (fn) => { protegido = fn; }, _ingest: (els, keys) => { keys.forEach((k) => ensureTile(k)); ingest(els, new Set(keys)); }, _ingestTurnos: (els, keys) => { keys.forEach((k) => ensureTile(k)); return ingestPorTurnos(els, new Set(keys)); }, _measureCity: (c) => measureCityVT(c),   // (pruebas)
     isDemo: () => demoMode,
     setDemo: (v) => { demoMode = v; },
   };

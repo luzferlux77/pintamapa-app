@@ -3838,7 +3838,7 @@
     openSheet(esc(lm.emoji || '📍') + ' Lugar por descubrir', `<div class="lm-myst">
       <div class="lm-myst-ic" style="--lm-c:${r.color}">${esc(lm.emoji || '📍')}</div>
       ${lm.must ? `<p class="must-pill">⭐ <b>Imprescindible</b> de ${PM.esc(W.cityAt(lm.pos) || 'esta ciudad')} · vale el doble</p>` : ''}
-      <p><span class="pill" style="background:${r.color}">${r.label}</span> ${PM.esc(lm.kind)} · <b>${lm.points * (lm.must ? 2 : 1)} pts</b></p>
+      <p><span class="pill" style="background:${r.color}">${r.label}${lm.nivel ? ' · ' + PM.t('Nivel {n}', { n: +lm.nivel }) : ''}</span> ${PM.esc(lm.kind)} · <b>${lm.points * (lm.must ? 2 : 1)} pts</b></p>
       <p class="lm-myst-hint">${PM.esc(lm.name.replace(/[^\s]/g, (ch, i) => (i % 3 === 0 ? ch : '•')))}</p>
       <p class="muted">Está a <b>${PM.fmtDist(d)}</b>. Acércate a menos de ${lm.capR || CAPTURE_RADIUS} m y quédate ${CAPTURE_SECONDS} s para capturarlo.</p>
       <button class="btn ${esObj ? '' : 'primary'}" id="lm-hunt" style="width:100%;margin-top:8px">${esObj ? '✕ Quitar objetivo del radar' : '🎯 Ir a por él (activar radar)'}</button>
@@ -5099,6 +5099,7 @@
     W.migrarCiudades();   // (cada ciudad, ligada a su Q; lo de una homónima guardado con su nombre se separa)
     if (PM.fillLandmarkCities(S()) + W.fixRecords(S())) PM.state.save();   // lugares conquistados sin ciudad (o con la de la celda vecina): se corrige
     if (!PM.cloud.allowed() && Object.keys(S().pendingGeo || {}).length) { S().pendingGeo = {}; PM.state.save(); }   // sin nube: no hay nada que subir
+    setTimeout(() => { W.cartasAlDia().then((n) => { if (n) renderLandmarks(); }).catch(() => {}); }, 15000);   // (tus cartas, con el nivel y la rareza del catálogo de cada ciudad)
     recolorAll();
     teleport(pos);
     // la app se cerró a mitad de paseo (Android, en el bolsillo): el hueco desde tu última posición se rellena
