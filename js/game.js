@@ -303,10 +303,13 @@ PM.game = (function () {
 
   // La otra mitad de la calle que pintas (la otra calzada, la acera de enfrente: world.gemelasDe). Cuenta como pintada —metros, % del
   // barrio y de la ciudad, la nube— pero sin puntos ni combo: has andado la calle una vez, no dos
-  function pintarGemela(piece) {
+  // (de: el tramo por el que vas. Si acabas de pasar por él, también por su otra mitad: si no, al tocarla la lectura siguiente contaba
+  // como «otra pasada» —y para la misión de repasar— segundos después de pintarla)
+  function pintarGemela(piece, de) {
     const s = S();
     if (!piece || s.painted[piece.id] || piece.trail) return false;
     s.painted[piece.id] = 1;
+    if (de && lastPass[de.id]) lastPass[piece.id] = lastPass[de.id];
     if (PM.profile === 'real' && PM.cloud && PM.cloud.allowed()) s.pendingGeo[piece.id] = piece.pts.map((q) => [+q[0].toFixed(6), +q[1].toFixed(6)]);
     s.paintedByTile[piece.tile] = (s.paintedByTile[piece.tile] || 0) + piece.len;
     s.stats.paintedM += piece.len;
@@ -354,11 +357,39 @@ PM.game = (function () {
     for (const pc of B.pieces) if (!pc.trail && s.painted[pc.id]) m += pc.len;
     return Math.min(1, m / B.total);
   }
+  // Todos los barrios cargados con algo pintado (22-dic-2026): un barrio solo se miraba al pintar una calle suya. Si llegabas al 60 % con
+  // alguna de sus zonas sin cargar (o su contorno sin llegar), no se conquistaba al completarse: salía «63 %» sin conquistar hasta
+  // pintar otra calle allí. Devuelve los ids de los que están enteros y son tuyos (para mirar su rango)
+  function revisarBarrios() {
+    const s = S(), tuyos = [];
+    for (const [id, B] of Object.entries(PM.world.barrios)) {
+      if (!B.pieces.some((pc) => !pc.trail && s.painted[pc.id]) || !PM.world.barrioComplete(id)) continue;
+      checkBarrio(id);
+      if (s.conqueredB[id]) tuyos.push(id);
+    }
+    return tuyos;
+  }
+  // Los metros pintados de una zona, contados otra vez con sus calles delante: solo suben. Al juntar dos móviles se quedaba el mayor de
+  // los dos números aunque cada uno hubiera pintado calles distintas, y el % de la ciudad salía corto (22-dic-2026)
+  function recontarZona(key) {
+    const s = S(), t = PM.world.tiles[key];
+    if (!t || !t.loaded || !t.pieces) return 0;
+    let m = 0;
+    for (const pc of t.pieces) if (!pc.trail && s.painted[pc.id]) m += pc.len;
+    const antes = s.paintedByTile[key] || 0;
+    if (m <= antes + 1) return 0;
+    s.paintedByTile[key] = m;
+    checkTile(key);
+    return m - antes;
+  }
   function checkBarrio(id) {
     const B = PM.world.barrios[id];
     if (!B || B.total < 150 || !PM.world.barrioComplete(id)) return;   // incompleto o sin apenas calles: no cuenta
     const p = barrioProgress(id);
     const s = S();
+    // (¿lo tenías ya con otro identificador —por su punto en el mapa, antes de llegar su contorno—? Pasa a este, con su fecha y su
+    // rango, sin volver a dar los puntos)
+    if (p >= PM.CONQ.barrio && !s.conqueredB[id] && PM.world.barrioYaTuyo && PM.world.barrioYaTuyo(s, id)) PM.state.save();
     if (p >= PM.CONQ.barrio && !s.conqueredB[id]) {
       s.conqueredB[id] = Date.now();
       s.barrioNames[id] = B.name;
@@ -419,8 +450,8 @@ PM.game = (function () {
       const want = PM.rankFor('city', cp.pct), cur = (s.cityRank || {})[city] == null ? 0 : s.cityRank[city];
       if (want > cur) {
         (s.cityRank = s.cityRank || {})[city] = want;
-        addXP(want === 1 ? 10000 : 15000, 'rank');
-        emit('cityRank', { city, rank: want });
+        for (let i = cur + 1; i <= want; i++) addXP(i === 1 ? 10000 : 15000, 'rank');   // (si se salta la plata, sus puntos también)
+        emit('cityRank', { city, rank: want, pts: (cur < 1 ? 10000 : 0) + (want === 2 ? 15000 : 0) });
       }
     }
   }
@@ -720,7 +751,7 @@ PM.game = (function () {
   return {
     on: (fn) => { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; },
     level, levelProgress, COLORS, POINTERS, currentPointer, ACHIEVEMENTS, checkAchievements: checkAll, REVISIT_MS, addXP,
-    paintPiece, pintarGemela, enCalma, repass, tileProgress, cityProgress, barrioProgress, checkBarrio, checkSets, photoTaken, visitLandmark, ensureDaily, openChest, addWalk, tickCombo, comboLeftMs,
+    paintPiece, pintarGemela, enCalma, repass, tileProgress, cityProgress, barrioProgress, checkBarrio, revisarBarrios, recontarZona, checkSets, photoTaken, visitLandmark, ensureDaily, openChest, addWalk, tickCombo, comboLeftMs,
     get combo() { return combo; },
     comboMult,
     // el texto de una misión escrito ahora (las guardadas llevan el de su día: «Camina 4,00 km» antes del 7-dic-2026)

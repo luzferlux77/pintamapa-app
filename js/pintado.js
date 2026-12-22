@@ -268,6 +268,15 @@ const motor = (function () {
     const deriva = !salto && v != null && v < SEG.DERIVA_V && d < SEG.DERIVA_D;
     return { v, salto, deriva };
   }
+  // Tras un salto del GPS (la lectura «salto», imposible a pie desde «antes»), ¿la lectura l vuelve al sitio de antes? Entonces la mala
+  // era la del salto y se sigue desde «antes». Al seguir desde la mala, si la buena tardaba ~10 s en llegar, el camino entre las dos
+  // parecía andado: se pintaba una calle que no pisaste y se cortaba la tuya (22-dic-2026: de más 1,4 → 10 %, cobertura 99,8 → 91 %).
+  // Todas: { t: ms, p }
+  function vuelveDelSalto(antes, salto, l) {
+    if (!antes || !salto || !l) return false;
+    const dt = (l.t - antes.t) / 1000, d = PM.geo.dist(antes.p, l.p);
+    return dt > 0 && d / dt <= SEG.VMAX && d < PM.geo.dist(salto.p, l.p);
+  }
   // ¿este paso sirve para medir tu paso andando? (tramos de 3-30 s a velocidad de persona)
   const muestraDePaso = (dt, v) => dt >= 3 && dt <= 30 && v >= 0.5 && v <= SEG.VMAX;
   // tu paso: con tus muestras del paseo (velocidades), el tope a partir del cual un hueco largo no fue a pie
@@ -536,13 +545,16 @@ const motor = (function () {
       const cerca = mundo.piecesNear(q, R.AVENIDA).map((pc) => [pc, PM.geo.distToPolyline(q, pc.pts)]);
       for (const pc of tramosEn(q, heading, cerca).lista) marcar(pc);
     };
-    let prev = null, vel = 0, vels = [], rapido = null;
+    let prev = null, vel = 0, vels = [], rapido = null, antesSalto = null;   // (antesSalto: la última lectura antes de un salto del GPS)
     const cerrar = () => { if (emp) emp.vaciar().forEach(marcar); };
     for (const l of lecturas) {
       if (!l || !posOk(l.p) || (l.acc != null && l.acc > 35)) continue;   // (imposibles y flojas: no pintan, como en directo)
       if (!prev) { if (emp) emp.leer(l.p, null).forEach(marcar); else pintar(l.p, null); prev = l; continue; }
+      if (antesSalto && vuelveDelSalto(antesSalto, prev, l)) prev = antesSalto;
+      antesSalto = null;
       const d = PM.geo.dist(prev.p, l.p), dt = (l.t - prev.t) / 1000, ps = paso(d, dt);
       const a = prev; prev = l;
+      if (dt > 0 && ps.salto) antesSalto = a;
       if (!(dt > 0) || ps.salto || ps.deriva) continue;
       vel = vel * 0.6 + ps.v * 0.4;
       // (más rápido que a pie, o un hueco largo más rápido que tu paso —el autobús—: como en directo, lo de antes se cierra y no se pinta)
@@ -571,7 +583,7 @@ const motor = (function () {
   }
 
   return { R, SEG, posOk, cercano, dir, aceraDe, esquinaDe, trozosDeCamino, esAceraTramo, gemelas, tramosEn,
-    paso, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, rodeo, rodeoCorto, demasiadoRapido, decidirHueco, vehiculo, simular, emparejador, EMP, VERSION: 7 };
+    paso, vuelveDelSalto, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, rodeo, rodeoCorto, demasiadoRapido, decidirHueco, vehiculo, simular, emparejador, EMP, VERSION: 8 };
 })();
 PM.pintado = motor;
 if (typeof module !== 'undefined' && module.exports) module.exports = motor;

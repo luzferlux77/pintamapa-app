@@ -989,12 +989,12 @@ PM.world = (function () {
   // los nombres sueltos del mapa y en la misma calle le salía otro barrio, con otro % de conquista (a Clelia y al usuario,
   // 21-nov-2026). Estos mandan: lo que llegue después de Overpass con el mismo id ya no los cambia
   const BARRIOS_CDN = 'https://luzferlux77.github.io/pintamapa-app/barrios/';
-  let barriosIdx = null, barriosFallo = 0;
+  let barriosIdx = null, barriosFallo = 0, barriosQ = null;   // (barriosQ: las ciudades con barrios oficiales, ya leídas)
   const barriosHechos = new Set();
   function barriosIndice() {
     if (barriosIdx && barriosFallo && Date.now() - barriosFallo > 30000) { barriosIdx = null; barriosFallo = 0; }
     if (!barriosIdx) barriosIdx = (typeof fetch === 'undefined' ? Promise.resolve(null) : fetch('data/barrios.json').then((r) => (r.ok ? r.json() : null)).catch(() => null))
-      .then((j) => { if (j && j.q) return { t: j.t, q: new Set(j.q) }; barriosFallo = Date.now(); return { q: new Set() }; });
+      .then((j) => { if (j && j.q) return { t: j.t, q: (barriosQ = new Set(j.q)) }; barriosFallo = Date.now(); return { q: new Set() }; });
     return barriosIdx;
   }
   async function barriosFijos(q) {
@@ -1106,26 +1106,65 @@ PM.world = (function () {
   // nombre de barrio comparable: sin mayúsculas, acentos, artículo delante ni guiones/espacios («la Gavarra» = «Gavarra»)
   const nomBarrio = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^(l['’]|el |la |els |les |los |las )/, '').replace(/[^a-z0-9]+/g, '');
   // el contorno oficial (nivel 10) con ese nombre, a menos de 3 km de p (para no mezclar barrios homónimos de otras ciudades)
-  function contornoDeNombre(name, p, cache) {
+  // suya(q): ¿q es de la misma ciudad? «les Planes» de Sant Joan Despí y «les Planes» de L'Hospitalet están a 3 km: las calles del primero
+  // se apuntaban al segundo, que así no podía llegar al 60 % (22-dic-2026)
+  function contornoDeNombre(name, p, cache, suya) {
     const k = 'nm:' + nomBarrio(name);
     let L = cache && cache.get(k);
     if (!L) { L = Object.values(barrioRels).filter((r) => r.lvl === 10 && r.segs && r.bounds && nomBarrio(r.name) === k.slice(3)); if (cache) cache.set(k, L); }
     let mejor = null, md = 3000;
-    for (const r of L) { const d = PM.geo.dist(p, [(r.bounds[0] + r.bounds[2]) / 2, (r.bounds[1] + r.bounds[3]) / 2]); if (d < md) { md = d; mejor = r; } }
+    for (const r of L) { const q = [(r.bounds[0] + r.bounds[2]) / 2, (r.bounds[1] + r.bounds[3]) / 2], d = PM.geo.dist(p, q); if (d < md && (!suya || suya(q))) { md = d; mejor = r; } }
     return mejor;
   }
   // Barrios conquistados dos veces con distinto identificador (el de antes, por punto de barrio, y el del contorno oficial): uno
   // solo. Se queda el vigente (el que está en el mapa o el del contorno), con la fecha de la PRIMERA conquista, el mejor rango y su
   // cromo. Antes salían dos cromos de «la Gavarra» y contaba como dos barrios (2-dic-2026)
+  // (22-dic-2026: ojo con los que se llaman igual y NO son el mismo —el distrito y el barrio «Batununggal», dos «Centro» de pueblos sin
+  // ciudad guardada; hay 1.632 casos en las ciudades con barrios oficiales—: se borraba la conquista de uno y, al pintar otra vez en él,
+  // volvía a conquistarse y a dar los 2.000 puntos. Ver mismoBarrio)
+  const relDe = (id) => (id[0] === 'r' ? barrioRels[id.slice(1)] : null), nodoDe = (id) => (id[0] === 'n' && typeof barrioNodes !== 'undefined' ? barrioNodes[id.slice(1)] : null);
+  function sitioBarrio(s, id) {
+    const r = relDe(id), n = nodoDe(id), B = barrios[id];
+    if (r && r.bounds) return [(r.bounds[0] + r.bounds[2]) / 2, (r.bounds[1] + r.bounds[3]) / 2];
+    if (n && n.pos) return n.pos;
+    if (B && B.pos) return B.pos;
+    const L = ((s.barrioCards || {})[id] || {}).lines;   // (el centro de las calles de su cromo)
+    let a = 90, b = -90, c = 180, d = -180;
+    for (const l of Array.isArray(L) ? L : []) for (const q of l || []) { if (!q || !Number.isFinite(q[0]) || !Number.isFinite(q[1])) continue; a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); }
+    return b >= a ? [(a + b) / 2, (c + d) / 2] : null;
+  }
+  // dos identificadores con el mismo nombre, ¿son el mismo barrio? No si los dos existen ahora en el mapa (son dos), ni si están lejos,
+  // ni si son de ciudades distintas, ni si no se sabe ni la ciudad ni el sitio
+  function mismoBarrio(s, x, y) {
+    const rx = relDe(x), ry = relDe(y), nx = nodoDe(x), ny = nodoDe(y);
+    if ((barrios[x] && barrios[y]) || (rx && ry) || (nx && ny)) return false;
+    // (un distrito y el punto de un barrio que se llama como él: dos. Con el contorno del barrio, el punto y el contorno son el mismo)
+    if ((rx && rx.lvl === 9 && y[0] === 'n') || (ry && ry.lvl === 9 && x[0] === 'n')) return false;
+    const cx = ((s.barrioCards || {})[x] || {}).city || '', cy = ((s.barrioCards || {})[y] || {}).city || '';
+    if (cx && cy && cx !== cy) return false;
+    const px = sitioBarrio(s, x), py = sitioBarrio(s, y);
+    return px && py ? PM.geo.dist(px, py) < 3000 : !!cx && cx === cy;
+  }
+  // al llegar al 60 % de un barrio que ya era tuyo con otro identificador: pasa a este. true si lo era
+  function barrioYaTuyo(s, id) {
+    const B = barrios[id];
+    if (!B || !B.name) return false;
+    const nom = nomBarrio(B.name), otros = Object.keys(s.conqueredB || {}).filter((x) => x !== id && nomBarrio(((s.barrioCards || {})[x] || {}).name || (s.barrioNames || {})[x]) === nom);
+    if (!otros.some((x) => mismoBarrio(s, x, id))) return false;
+    s.conqueredB[id] = Date.now(); (s.barrioNames = s.barrioNames || {})[id] = B.name;
+    fusionarBarriosRepetidos(s);
+    return true;
+  }
   function fusionarBarriosRepetidos(s) {
     const cards = s.barrioCards || {}, conq = s.conqueredB || {};
-    const grupos = {};
+    const grupos = {}, porNombre = {};
     for (const id of new Set([...Object.keys(conq), ...Object.keys(cards)])) {
-      const c = cards[id], name = (c && c.name) || (s.barrioNames || {})[id];
-      if (!name) continue;
-      const k = nomBarrio(name) + '|' + ((c && c.city) || '');
-      (grupos[k] = grupos[k] || []).push(id);
+      const c = cards[id], name = (c && c.name) || (s.barrioNames || {})[id], nom = name && nomBarrio(name);
+      if (!nom) continue;   // (sin nombre, o en otro alfabeto: no se comparan)
+      const L = porNombre[nom] = porNombre[nom] || [], g = L.find((ids) => ids.every((x) => mismoBarrio(s, x, id)));
+      if (g) g.push(id); else L.push([id]);
     }
+    for (const [nom, L] of Object.entries(porNombre)) L.forEach((ids, i) => { grupos[nom + '|' + i] = ids; });
     let n = 0;
     for (const ids of Object.values(grupos)) {
       if (ids.length < 2) continue;
@@ -1135,9 +1174,12 @@ PM.world = (function () {
       const t0 = min(conq), p0 = min(s.perfectB);
       const rk = ids.map((id) => (s.barrioRank || {})[id]).filter((x) => x != null);
       const carta = cards[keep] || ids.map((id) => cards[id]).find(Boolean);
+      const RT = s.barrioRankT || {}, rt = {};   // (y las fechas de cada rango, la primera de cada uno)
+      for (const id of ids) for (const [k, t] of Object.entries(RT[id] || {})) if (typeof t === 'number') rt[k] = rt[k] ? Math.min(rt[k], t) : t;
+      if (Object.keys(rt).length) RT[keep] = rt;
       const tCarta = Math.min(...ids.map((id) => (cards[id] || {}).t).filter((x) => typeof x === 'number'));
       for (const id of ids) if (id !== keep) {
-        for (const k of ['conqueredB', 'perfectB', 'barrioRank', 'barrioCards', 'barrioNames']) if (s[k]) delete s[k][id];
+        for (const k of ['conqueredB', 'perfectB', 'barrioRank', 'barrioRankT', 'barrioCards', 'barrioNames']) if (s[k]) delete s[k][id];
         n++;
       }
       if (t0 != null) conq[keep] = t0;
@@ -1185,7 +1227,7 @@ PM.world = (function () {
     if (!best && bestSub) best = bestSub;
     const k = tileKeyOf(p[0], p[1]);
     if (best) {
-      const mismo = contornoDeNombre(best.name, p, cacheNodos);
+      const mismo = contornoDeNombre(best.name, p, cacheNodos, usarCi ? (q) => inCity(q, ci) : usarCat ? (q) => inBox(q, cat.bbox) && pip(q, cat.ct) : null);
       if (mismo) return { id: 'r' + mismo.id, name: mismo.name, kind: 'poly', rel: mismo, fiable: true };
       return { id: 'n' + best.id, name: best.name, kind: 'node', node: best, fiable: zonaBarrioFiable(p) };
     }
@@ -1225,22 +1267,52 @@ PM.world = (function () {
     }
     emit('barrios', {});
   }
-  // ¿Están cargadas todas las calles del barrio? (para dar por bueno su %)
-  function barrioGrande(id) {
+  // Las zonas del mapa que hacen falta para tener entero un barrio: con contorno, solo las que toca (22-dic-2026: antes, todas las de su
+  // caja; en 761 barrios alargados o en diagonal —San Sebastián, Hamburgo…— eso pasaba de 30 y salían como «enormes», imposibles de
+  // conquistar, y en los demás se bajaba un 33 % de zonas de otros barrios). Sin contorno, las de su caja. null: demasiado grande
+  const ZONAS_MAX = 30;
+  const zonasDeSegs = new WeakMap();   // (contorno → sus zonas: los barrios se rehacen con cada carga, los contornos no)
+  function zonasDeBarrio(id) {
     const B = barrios[id];
-    if (!B) return false;
+    if (!B || !B.bbox) return null;
     const [i0, j0] = tileIJ(tileKeyOf(B.bbox[0], B.bbox[1])), [i1, j1] = tileIJ(tileKeyOf(B.bbox[2], B.bbox[3]));
-    return (i1 - i0 + 1) * (j1 - j0 + 1) > 30;
+    const caja = (i1 - i0 + 1) * (j1 - j0 + 1), out = [];
+    if (!B.segs) {
+      if (caja > ZONAS_MAX) return null;
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) out.push(i + '_' + j);
+      return out;
+    }
+    if (zonasDeSegs.has(B.segs)) return zonasDeSegs.get(B.segs);
+    let r = null;
+    if (caja <= 600) {
+      const toca = new Set();
+      for (const s of B.segs) for (let i = 0; i < s.length - 1; i++) {
+        const a = s[i], b = s[i + 1], n = Math.max(1, Math.ceil(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) / (TILE / 40)));
+        for (let k = 0; k <= n; k++) toca.add(tileKeyOf(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n));
+      }
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + '_' + j; if (toca.has(k) || pip(centroZona(k), B.segs)) out.push(k); }
+      if (out.length <= ZONAS_MAX) r = out;
+    }
+    zonasDeSegs.set(B.segs, r);
+    return r;
   }
+  const barrioGrande = (id) => !!barrios[id] && !zonasDeBarrio(id);     // (un distrito entero: demasiado para cargarlo)
+  // ¿Están cargadas todas las calles del barrio? (para dar por bueno su %)
   function barrioComplete(id) {
     const B = barrios[id];
     if (!B) return false;
-    const [i0, j0] = tileIJ(tileKeyOf(B.bbox[0], B.bbox[1])), [i1, j1] = tileIJ(tileKeyOf(B.bbox[2], B.bbox[3]));
-    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 30) return false;     // barrio enorme (distrito): demasiado para cargarlo entero
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const k = i + '_' + j, t = tiles[k];
+    const zonas = zonasDeBarrio(id);
+    if (!zonas) return false;     // barrio enorme (distrito): demasiado para cargarlo entero
+    // (sin contorno, el barrio es provisional hasta que llegan los oficiales de la ciudad y los nombres de barrio de sus zonas: antes se
+    // podía conquistar un «Zona 4135·207» de los primeros segundos, que luego no existía)
+    if (B.kind !== 'poly' && !demoMode) {
+      const cat = B.pos && catalogoDe(B.pos);
+      if (cat && barriosQ && barriosQ.has(cat.q) && !barriosHechos.has(cat.q)) return false;
+    }
+    for (const k of zonas) {
+      const t = tiles[k];
       if (!t || !t.loaded) return false;
-      if (B.kind === 'node' && !demoMode && !zonaVt.has(k)) return false;
+      if (B.kind !== 'poly' && !demoMode && !zonaVt.has(k)) return false;
     }
     return true;
   }
@@ -2399,14 +2471,14 @@ PM.world = (function () {
     ensureBarrio(id) {
       const B = barrios[id];
       if (!B || barrioComplete(id) || barrioGrande(id)) return;
-      const [i0, j0] = tileIJ(tileKeyOf(B.bbox[0], B.bbox[1])), [i1, j1] = tileIJ(tileKeyOf(B.bbox[2], B.bbox[3]));
-      const ci = (i0 + i1) / 2, cj = (j0 + j1) / 2, need = [];
-      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + '_' + j, t = ensureTile(k); if (!t.loaded && !loading.has(k)) need.push(k); }
+      const zonas = zonasDeBarrio(id), ij = zonas.map(tileIJ), need = [];
+      const ci = ij.reduce((x, z) => x + z[0], 0) / ij.length, cj = ij.reduce((x, z) => x + z[1], 0) / ij.length;
+      for (const k of zonas) { const t = ensureTile(k); if (!t.loaded && !loading.has(k)) need.push(k); }
       need.sort((a, b) => { const [ai, aj] = tileIJ(a), [bi, bj] = tileIJ(b); return Math.hypot(ai - ci, aj - cj) - Math.hypot(bi - ci, bj - cj) || (a < b ? -1 : 1); });
       if (need.length) loadTiles(need.slice(0, 12)).catch(() => {});
     },
     // barrio enorme (un distrito entero): no se carga entero ni se puede conquistar
-    barrioGrande,
+    barrioGrande, zonasDeBarrio, barrioYaTuyo, _fusionarBarrios: fusionarBarriosRepetidos,
     albumDe, purgarCache, completado: () => completeChain,   // (cuando acabe la cola: Wikidata de las zonas pedidas ya ha llegado)
     formaDe: fetchCityShape, conForma: (city) => !!(cityInfo[city] && cityInfo[city].polys),   // («Mi progreso»: el contorno de una ciudad sin pasear por ella)
     _graph: () => gnodes, _pool: () => pool, _lugar: lugar, _cartasDeAlbum: cartasDeAlbum, _classify: classify, _usoNoTuristico: L.usoNoTuristico, _revisar: (r) => { const f = L.revisarRegistro(r); if (f) Object.assign(r, f); return f; }, _conf: L.CONF, porque, _why: () => lastWhy, precargaCerca, _precarga: () => preData, _zonaPreparada: zonaPreparada, _reselect: () => selectLandmarks(), _barriosFijos: barriosFijos, _cargarCatalogo: cargarCatalogo, proteger: (fn) => { protegido = fn; }, _ingest: (els, keys) => { keys.forEach((k) => ensureTile(k)); ingest(els, new Set(keys)); }, _ingestTurnos: (els, keys) => { keys.forEach((k) => ensureTile(k)); return ingestPorTurnos(els, new Set(keys)); }, _measureCity: (c) => measureCityVT(c),   // (pruebas)

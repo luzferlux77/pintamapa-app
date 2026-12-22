@@ -401,6 +401,16 @@
     return (s.perfectB || {})[id] ? 2 : 0;   // partidas de antes: conquistado = bronce; al 100 % = oro (se recalcula al pasar por él)
   }
   let legendT = 0;
+  // Conquistas y rangos de los barrios cargados, aunque no estés pintando en ellos ni tengas la pantalla encendida (22-dic-2026): antes la
+  // conquista solo se miraba al pintar una calle del barrio con todas sus zonas ya cargadas, y el rango, solo del barrio donde estabas
+  // con la pantalla encendida. Se mira tras cargar calles o pintar, como mucho cada 4 s
+  let barriosPorVer = false, barriosT = 0;
+  function verBarrios() {
+    if (!barriosPorVer || !begun || Date.now() - barriosT < 4000) return;
+    barriosPorVer = false; barriosT = Date.now();
+    for (const id of G.revisarBarrios()) checkRank(id, G.barrioProgress(id), W.barrios[id]);
+  }
+  setInterval(verBarrios, 2000);
   function barrioPlacesDone(id) {   // ¿tienes todos los lugares de este barrio?
     const ids = Object.keys(W.landmarks).filter((k) => { const b = W.barrioAt(W.landmarks[k].pos); return b && b.id === id; });
     return ids.length > 0 && ids.every((k) => S().landmarks[k]);
@@ -416,11 +426,12 @@
     (s.barrioRank = s.barrioRank || {})[id] = want;
     const rt = (s.barrioRankT = s.barrioRankT || {})[id] = s.barrioRankT[id] || {}; for (let i = cur + 1; i <= want; i++) rt[i] = rt[i] || Date.now();
     const R = RANKS[want];
-    if (R.pts) G.addXP(R.pts, 'rank');
+    let pts = 0; for (let i = cur + 1; i <= want; i++) pts += RANKS[i].pts;   // (si se salta un rango —de bronce a oro con el móvil en el bolsillo—, los puntos de los dos)
+    if (pts) G.addXP(pts, 'rank');
     PM.state.save();
     renderBarrios();
     conquestFX(id);
-    setTimeout(() => celebrate(B && B.name ? B.name : PM.t('Este barrio'), want === 3 ? `100 % pintado y todos sus lugares capturados. Eres leyenda del barrio. +${R.pts}` : `Has pintado el ${Math.round(R.min * 100)} % de sus calles. +${R.pts}`, R.ic, { conq: { kick: PM.t('¡Rango {b}!', { b: PM.t(R.name) }), col: R.color } }), 1900);
+    setTimeout(() => celebrate(B && B.name ? B.name : PM.t('Este barrio'), want === 3 ? `100 % pintado y todos sus lugares capturados. Eres leyenda del barrio. +${pts}` : `Has pintado el ${Math.round(R.min * 100)} % de sus calles. +${pts}`, R.ic, { conq: { kick: PM.t('¡Rango {b}!', { b: PM.t(R.name) }), col: R.color } }), 1900);
     G.checkAchievements();
   }
 
@@ -758,7 +769,7 @@
   // ---------------- Movimiento y lógica de pintura ----------------
   let mode = PM.profile === 'real' ? 'gps' : 'sim';   // perfil real = GPS; perfil prueba = simulación
   let follow = true;
-  let lastP = null, lastT = 0, speed = 0, tooFast = false, avisoRapidoT = 0, rapidoDesde = null;   // (rapidoDesde: { t, p } la última lectura a pie antes de ir rápido)
+  let lastP = null, lastT = 0, speed = 0, tooFast = false, avisoRapidoT = 0, antesSalto = null, rapidoDesde = null;   // (rapidoDesde: { t, p } la última lectura a pie antes de ir rápido)
   let curTile = null;
   let walkAnchor = null;
   let turbo = false;
@@ -829,6 +840,11 @@
     }
     fixNow = now;
     if (isTeleport) cortarUnion();
+    // (la lectura anterior fue un salto del GPS y esta vuelve al sitio de antes: se sigue desde antes del salto, no desde el punto malo)
+    if (antesSalto) {
+      if (!isTeleport && mode === 'gps' && lastP && PM.pintado.vuelveDelSalto(antesSalto, { t: lastT, p: lastP }, { t: now, p })) { lastP = antesSalto.p; lastT = antesSalto.t; }
+      antesSalto = null;
+    }
     const visible = !document.hidden;
     if (visible && !noShow) showAt(p, mode === 'gps' && !isTeleport);
     if (visible && haloOn && Date.now() - fxT > 5000) fxSync();   // pintando: ondas en los conquistados que tienes cerca
@@ -852,6 +868,7 @@
       const deriva = mode === 'gps' && pso.deriva;
       if (mode === 'gps' && dt > 0 && dt < 3600) { const g = gpsSt(); g.t += dt; if (dt > 60 && d > 40) { g.cortes++; g.corte += dt; } if (jump) g.saltos++; }
       if (jump) {
+        antesSalto = { t: lastT, p: lastP.slice() };
         if (visible) toast('📡 Salto del GPS ignorado (no se pinta)', 'warn', 2500);
       } else if (implied != null) speed = speed * 0.6 + implied * 0.4;
       else if (fixSpeed != null && fixSpeed > 0) speed = speed * 0.5 + fixSpeed * 0.5;
@@ -1093,8 +1110,7 @@
     const c = map.getCenter(); around([c.lat, c.lng], 2);
     const B = curBarrio && W.barrios[curBarrio];
     if (B && B.bbox) {
-      const i0 = Math.floor(B.bbox[0] / T), i1 = Math.floor(B.bbox[2] / T), j0 = Math.floor(B.bbox[1] / T), j1 = Math.floor(B.bbox[3] / T);
-      if ((i1 - i0 + 1) * (j1 - j0 + 1) <= 30) for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) keep.add(i + '_' + j);
+      for (const k of W.zonasDeBarrio(curBarrio) || []) keep.add(k);
     }
     for (const g of pendingGaps) { around(g.a, 1); around(g.b, 1); g.via.forEach((q) => around(q, 0)); }
     repZonas.forEach((k) => keep.add(k));
@@ -1229,7 +1245,7 @@
   // Devuelve los metros añadidos
   function pintarGemelas(piece) {
     let m = 0;
-    for (const g of W.gemelasDe(piece)) if (!S().painted[g.id] && G.pintarGemela(g)) m += g.len;
+    for (const g of W.gemelasDe(piece)) if (!S().painted[g.id] && G.pintarGemela(g, piece)) m += g.len;
     return m;
   }
   // Lo que ya tenías pintado de antes: al cargar una zona, la otra mitad de cada calle pintada (las 6,5 km que faltaban en el
@@ -3578,6 +3594,7 @@
         for (const j of W.joinsOf(d.piece, (id) => !!S().painted[id])) paintedF.push(lineF(j, { h: 0 }));
         geoAdd(d.piece);
         if (session) anotarPintado(d.piece, d.gemela);
+        barriosPorVer = true;   // (verBarrios)
         if (session && session.bPint && d.piece.barrio && !d.piece.trail) session.bPint[d.piece.barrio] = (session.bPint[d.piece.barrio] || 0) + d.piece.len;
         if (session) { session.st.painted += d.piece.len; session.st.pieces++; session.st.bestCombo = Math.max(session.st.bestCombo, d.combo); }
         const now = performance.now();
@@ -3628,7 +3645,7 @@
         celebrate('¡CIUDAD CONQUISTADA! 🥉', `Has pintado el 70 % de las calles de ${d.city}. Rango Bronce. +25000 · Plata al 80 %, Oro al 90 %`, '👑');
         break;
       case 'cityRank':
-        celebrate(`¡${d.city}: ciudad de ${PM.RANKS[d.rank].name}! ${PM.RANKS[d.rank].ic}`, `Has pintado el ${d.rank === 1 ? 80 : 90} % de sus calles. +${d.rank === 1 ? '10000' : '15000'}`, PM.RANKS[d.rank].ic);
+        celebrate(`¡${d.city}: ciudad de ${PM.RANKS[d.rank].name}! ${PM.RANKS[d.rank].ic}`, `Has pintado el ${d.rank === 1 ? 80 : 90} % de sus calles. +${d.pts || (d.rank === 1 ? 10000 : 15000)}`, PM.RANKS[d.rank].ic);
         break;
       case 'levelup': {
         // cada 10 niveles y al cambiar de rango: fiesta a pantalla completa (fiesta.js); el resto, el aviso de siempre
@@ -3696,7 +3713,7 @@
   };
   W.onChange((ev, d) => {
     if (ev === 'barrios') {
-      hudB.dirty = true; renderBarrios(); wakeLoop();
+      hudB.dirty = true; barriosPorVer = true; renderBarrios(); wakeLoop();
       programarFix();
       return;
     }
@@ -3730,7 +3747,7 @@
       return;
     }
     if (ev === 'loaded' || ev === 'partial') {
-      if (ev === 'loaded') { retryGaps(); geoHarvest(d.tiles); rellenarGemelas(d.tiles); rellenarAceras(d.tiles); }
+      if (ev === 'loaded') { retryGaps(); geoHarvest(d.tiles); rellenarGemelas(d.tiles); rellenarAceras(d.tiles); let mas = 0; for (const k of d.tiles) mas += G.recontarZona(k); if (mas) PM.state.save(); barriosPorVer = true; }
       d.tiles.forEach((k) => renderTile(k, true));
       renderLandmarks();
       if (ev === 'loaded') $('#loading').classList.remove('show');
