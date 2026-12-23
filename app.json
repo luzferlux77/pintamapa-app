@@ -1,10 +1,10 @@
 {
-  "version": "0.9.76",
-  "notes": "Barrios y conquistas más fiables: la conquista salta en cuanto el barrio está completo, ningún rango pierde sus puntos y 761 barrios más se pueden conquistar. Y un salto del GPS ya no pinta calles que no pisas",
+  "version": "0.9.77",
+  "notes": "Los sobres se abren sin tirones: se preparan mientras corre la cuenta atrás. Y más lugares, empezando por los alrededores de Barcelona, Cornellà y Málaga.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.76/pintamapa-web-0.9.76.zip",
-  "checksum": "37c2722431bf548b5c2c51589376e570be6f04e922fc35dd1a941491350a7c5d",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.76/PintaMapa-v0.9.76.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.77/pintamapa-web-0.9.77.zip",
+  "checksum": "6f104b1d816f563aae5d899b3304fa471e83486ad1d7ce2587dec1c267924728",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.77/PintaMapa-v0.9.77.apk"
 }

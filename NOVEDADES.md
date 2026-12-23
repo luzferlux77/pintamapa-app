@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.77 · 23 de diciembre de 2026
+- Los sobres se abren sin tirones: se preparan mientras corre la cuenta atrás. Y más lugares, empezando por los alrededores de Barcelona, Cornellà y Málaga.
+
 ## v0.9.76 · 22 de diciembre de 2026
 - Barrios y conquistas más fiables: la conquista salta en cuanto el barrio está completo, ningún rango pierde sus puntos y 761 barrios más se pueden conquistar. Y un salto del GPS ya no pinta calles que no pisas
 
