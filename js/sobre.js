@@ -9,6 +9,9 @@
 // 3) Rasgado: la tira sale volando, la boca se abre, la carta asoma y sale; el sobre vacío cae.
 // 4) La carta queda boca abajo flotando, con un aura de su rareza (épica: rayos; legendaria: además una columna de luz).
 // 5) Se da la vuelta sola con su explosión. 6) Viaja a la vista normal de la carta.
+// Fluidez (23-dic-2026, «los sobres se atascan un poco en el móvil»): se prepara durante la cuenta atrás de la captura
+// (PM.cards.preparaSobre) y por pasos; no llega volando hasta que está todo listo, así que nada pesado coincide con la animación.
+// Las luces de la carta son sombras fijas (no filtros, que se recalculaban en cada fotograma) y debajo el mapa descansa.
 // Se carga solo al conquistar (cards.js). Al terminar no queda nada en pantalla (ni animaciones, ni WebGL gastando).
 PM.sobre = (function () {
   const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
@@ -69,7 +72,7 @@ PM.sobre = (function () {
 
   // ---------- chispas (lienzo, solo mientras se ven) ----------
   function chispas(cv) {
-    const dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    const dpr = Math.min(1.5, devicePixelRatio || 1), W = innerWidth, H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr;
     const x = cv.getContext('2d'); x.scale(dpr, dpr);
     const P = []; let vivo = true, pide = 0, last = 0;
@@ -103,6 +106,7 @@ PM.sobre = (function () {
   // ---------- lo que va impreso ----------
   // Dos lienzos del tamaño del sobre: «tinta» (los colores) y «capa» (rojo: oro; verde: oro holográfico; azul: relieve)
   const DISP = '"PM Display", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const respira = () => new Promise((ok) => setTimeout(ok, 0));   // (suelta el hilo entre paso y paso)
   const lienzo = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   // letras que caben: baja el tamaño hasta que entren en «ancho»
   const cabe = (x, txt, peso, px, ancho) => { let t = px; do { x.font = `${peso} ${t}px ${DISP}`; if (x.measureText(txt).width <= ancho) break; t -= 2; } while (t > 18); return t; };
@@ -213,21 +217,25 @@ PM.sobre = (function () {
     x.fillStyle = g; x.fillRect(0, 0, W, H);
   }
   // Devuelve { tinta, capa, dorso, calles } (calles: si ya estaban cargadas)
-  function arte(d) {
+  async function arte(d) {
     const E = PM.sobre3d, W = E.TW, H = E.TH, tinta = lienzo(W, H), capa = lienzo(W, H), x = tinta.getContext('2d'), m = capa.getContext('2d');
     const cx = W / 2, cy = H * 0.505, R = W * 0.315;
     fondoAzul(x, W, H, cx, cy); m.fillStyle = '#000'; m.fillRect(0, 0, W, H);
     rumbos(x, W, H, cx, cy, true);
+    await respira();
     const calles = plano(x, m, W, H, cy, d.pos);
+    await respira();
     // (arriba y abajo el plano se apaga: ahí van las letras)
     const v = x.createLinearGradient(0, 0, 0, H); v.addColorStop(0, 'rgba(8,22,56,1)'); v.addColorStop(0.17, 'rgba(8,22,56,.88)'); v.addColorStop(0.30, 'rgba(8,22,56,0)'); v.addColorStop(0.70, 'rgba(8,22,56,0)'); v.addColorStop(0.80, 'rgba(8,22,56,.85)'); v.addColorStop(1, 'rgba(8,22,56,1)');
     x.fillStyle = v; x.fillRect(0, 0, W, H);
     const vm = m.createLinearGradient(0, 0, 0, H); for (const [s, a] of [[0, 1], [0.19, 1], [0.29, 0], [0.70, 0], [0.79, 1], [1, 1]]) vm.addColorStop(s, `rgba(0,0,0,${a})`);
     m.fillStyle = vm; m.fillRect(0, 0, W, H);
     rosa(x, m, cx, cy, R, d.color);
+    await respira();
     // la marca
     x.textAlign = 'center'; x.textBaseline = 'alphabetic';
     cabe(x, 'PintaMapa', 800, 184, W * 0.80); dorado(x, m, 'PintaMapa', cx, H * 0.232, 14);
+    await respira();
     // abajo, la ciudad y lo que lleva dentro
     if (d.city) { cabe(x, d.city, 700, 92, W * 0.78); x.save(); x.shadowColor = 'rgba(3,9,26,.8)'; x.shadowBlur = 10; x.shadowOffsetY = 4; x.fillStyle = '#f7f2e6'; x.fillText(d.city, cx, H * 0.852); x.restore(); m.save(); m.globalCompositeOperation = 'lighter'; m.font = x.font; m.textAlign = 'center'; m.filter = 'blur(2px)'; m.fillStyle = 'rgba(0,0,255,.6)'; m.fillText(d.city, cx, H * 0.852); m.restore(); }
     const pie = PM.t('Contiene 1 carta') + (d.number ? '  ·  Nº ' + d.number : '');
@@ -238,11 +246,13 @@ PM.sobre = (function () {
     return { tinta, capa, calles };
   }
   // el dorso de la carta: el mismo dibujo, sin el nombre del sitio (no se ve qué te ha tocado hasta que se da la vuelta)
-  function dorso(d) {
+  async function dorso(d) {
     const W = 860, H = 1338, c = lienzo(W, H), x = c.getContext('2d'), cx = W / 2, cy = H * 0.46;
     fondoAzul(x, W, H, cx, cy); rumbos(x, W, H, cx, cy, true);
     x.fillStyle = 'rgba(7,18,46,.42)'; x.fillRect(0, 0, W, H);
+    await respira();
     rosa(x, null, cx, cy, W * 0.33, d.color);
+    await respira();
     x.textAlign = 'center'; cabe(x, 'PintaMapa', 800, 118, W * 0.62); dorado(x, null, 'PintaMapa', cx, H * 0.835, 8);
     // marco: borde azul noche, filete de oro
     x.strokeStyle = '#0a1a3c'; x.lineWidth = 56; x.strokeRect(0, 0, W, H);
@@ -252,32 +262,37 @@ PM.sobre = (function () {
     return c;
   }
 
+  // los rayos de detrás: un lienzo pequeño que se estira (el degradado de antes ocupaba el doble de la pantalla y pesaba lo suyo)
+  function rayos(cv, color) {
+    const N = cv.width = cv.height = 640, x = cv.getContext('2d'), c = N / 2, [r, g, b] = rgb(color), G = x.createRadialGradient(c, c, 0, c, c, c * Math.SQRT2 * 0.55);
+    G.addColorStop(0, `rgb(${r},${g},${b})`); G.addColorStop(0.09, `rgb(${r},${g},${b})`); G.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    x.fillStyle = G; x.beginPath();
+    for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9 - Math.PI / 2, a2 = a + Math.PI / 30; x.moveTo(c, c); x.lineTo(c + Math.cos(a) * N, c + Math.sin(a) * N); x.lineTo(c + Math.cos(a2) * N, c + Math.sin(a2) * N); x.closePath(); }
+    x.fill();
+  }
+
   // ---------- el sobre ----------
   const cl = (v, a, b) => Math.max(a, Math.min(b, v)), sua = (v) => { v = cl(v, 0, 1); return v * v * (3 - 2 * v); }, tramo = (t, a, d) => cl((t - a) / d, 0, 1), mezcla = (a, b, k) => a + (b - a) * k;
-  function abrir(d, alFinal) {
+  // (devuelve una promesa: falla si no hay WebGL2, y entonces cards.js enseña la carta directamente)
+  async function abrir(d, alFinal) {
     const viejo = document.getElementById('sobre'); if (viejo) { if (viejo._cancelar) viejo._cancelar(); viejo.remove(); }
     const r = COL[d.rarity] ? d.rarity : 'comun', k = NIVEL[r], [c1, c2, c3] = COL[r];
     const ov = document.createElement('div');
     ov.id = 'sobre'; ov.className = 'r-' + r + (d.shiny ? ' shiny' : '');
     ov.style.setProperty('--l1', c1); ov.style.setProperty('--l2', c2); ov.style.setProperty('--l3', c3);
-    ov.innerHTML = `<div class="sb-rayos"></div><div class="sb-haz"></div><div class="sb-chorro"></div><canvas class="sb-gl"></canvas><canvas class="sb-cv"></canvas>
+    ov.innerHTML = `<canvas class="sb-rayos"></canvas><div class="sb-haz"></div><div class="sb-chorro"></div><canvas class="sb-cv"></canvas>
       <div class="sb-onda"></div><div class="sb-flash"></div><div class="sb-destello"></div>
       <button class="sb-saltar">${PM.t('Saltar')}</button>
       <div class="sb-escena">
         <div class="sb-aura"></div>
-        <div class="sb-carta" style="--w: calc(var(--cw) * .86)"><div class="sb-flota2">${PM.tcg.html(d)}<div class="sb-dorso"></div></div></div>
+        <div class="sb-carta" style="--w: calc(var(--cw) * .86)"><div class="sb-flota2"><div class="sb-halo"></div><div class="sb-recorte">${PM.tcg.html(d)}</div><div class="sb-dorso"></div></div></div>
         <div class="sb-pack"></div>
         <div class="sb-mano"><i></i><svg viewBox="0 0 48 48" width="46" height="46" fill="rgba(10,22,48,.55)" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 27V9.5a3.5 3.5 0 0 1 7 0V21l10.6 2.2a5 5 0 0 1 4 5.6l-1.1 8.2a7 7 0 0 1-6.9 6h-6.4a8 8 0 0 1-6.2-3l-7.6-9.4a3.3 3.3 0 0 1 4.9-4.4z"/></svg></div>
       </div>
       <div class="sb-guia"><p class="g1">${PM.t('Desliza el dedo por arriba para rasgarlo')}</p></div>`;
     document.body.appendChild(ov);
-    const $ = (s) => ov.querySelector(s), pack = $('.sb-pack'), cv = $('.sb-gl');
-    let motor = null, hoja, dor;
-    try {
-      const b = pack.getBoundingClientRect(); hoja = arte(d); dor = dorso(d);
-      motor = PM.sobre3d.crear(cv, { tinta: hoja.tinta, capa: hoja.capa, dorso: dor }, b.width, b.height);
-    } catch (e) { ov.remove(); throw e; }   // (sin WebGL2: cards.js enseña la carta directamente)
-    $('.sb-dorso').appendChild(dor);
+    const $ = (s) => ov.querySelector(s), pack = $('.sb-pack'), chorro = $('.sb-chorro');
+    let motor = null, cv = null;
 
     // fase: 0 sobre cerrado · 1 abriéndose · 2 carta boca abajo · 3 carta vuelta
     let fase = 0, terminado = false, autoGiro = 0, pide = 0;
@@ -291,7 +306,7 @@ PM.sobre = (function () {
     const cancelar = () => {
       if (terminado) return; terminado = true;
       clearTimeout(autoGiro); timers.forEach(clearTimeout); brillos.parar(); apagar3d();
-      document.documentElement.classList.remove('pm-desde-sobre');
+      document.documentElement.classList.remove('pm-desde-sobre', 'pm-sobre');
     };
     ov._cancelar = cancelar;
     const fin = () => {   // (Saltar: fuera el sobre y la carta directamente)
@@ -301,6 +316,36 @@ PM.sobre = (function () {
       alFinal();
     };
     $('.sb-saltar').addEventListener('click', (e) => { e.stopPropagation(); fin(); });
+
+    // --- la imprenta: todo lo pesado, por pasos y ANTES de que el sobre asome ---
+    requestAnimationFrame(() => ov.classList.add('on'));
+    setTimeout(() => { if (!terminado && document.body.contains(ov)) document.documentElement.classList.add('pm-sobre'); }, 300);   // (tapado del todo: el mapa descansa)
+    try {
+      const base = PM.sobre3d.preparar(); base.catch(() => {});
+      // las letras y las calles de alrededor, si aún no están (la app recién abierta, una carta de otra ciudad): se esperan un poco
+      const falta = [];
+      if (document.fonts && document.fonts.check && !document.fonts.check('800 40px "PM Display"')) falta.push(document.fonts.load('800 40px "PM Display"'), document.fonts.load('700 40px "PM Display"'));
+      let calles = null;
+      if (d.pos && PM.world && PM.world.ensureKeys && PM.world.tileKeyOf) {
+        const ks = new Set(); for (const dy of [-0.004, 0, 0.004]) for (const dx of [-0.005, 0, 0.005]) ks.add(PM.world.tileKeyOf(d.pos[0] + dy, d.pos[1] + dx));
+        calles = PM.world.ensureKeys([...ks]); falta.push(calles);
+      }
+      const plazo = (ps, ms) => Promise.race([Promise.allSettled(ps), new Promise((ok) => setTimeout(ok, ms))]);
+      if (falta.length) await plazo(falta, 700);
+      rayos($('.sb-rayos'), c1); await respira();
+      if (PM.sound && PM.sound.enabled) { PM.sound._ctx(); PM.sound._sleepSoon(Date.now() + 1500); await respira(); }   // (abrir el sonido la primera vez también para la app un momento)
+      const hoja = await arte(d), dor = await dorso(d);
+      await plazo([...ov.querySelectorAll('.sb-carta img')].map((i) => (i.decode ? i.decode() : 0)), 400);   // (la foto, ya descomprimida)
+      if (terminado) return;
+      const b = pack.getBoundingClientRect();
+      const mo = await PM.sobre3d.crear({ tinta: hoja.tinta, capa: hoja.capa, dorso: dor }, b.width, b.height);
+      if (terminado) { mo.soltar(); return; }
+      motor = mo; cv = mo.cv; cv.className = 'sb-gl'; ov.insertBefore(cv, $('.sb-cv'));
+      $('.sb-dorso').appendChild(dor); await respira();
+      if (terminado) return;
+      // (las calles que lleguen tarde: se vuelve a imprimir, también por pasos, si el sobre sigue cerrado)
+      if (!hoja.calles && calles) calles.then(async () => { const h = await arte(d); if (h.calles && !terminado && !fase && motor) await motor.renovar(h); }).catch(() => {});
+    } catch (e) { if (terminado) return; cancelar(); ov.remove(); throw e; }
     // (Android puede quitarle la tarjeta gráfica a la app al pasar a segundo plano: entonces, la carta sin más)
     cv.addEventListener('webglcontextlost', () => { if (motor) fin(); });
 
@@ -311,11 +356,11 @@ PM.sobre = (function () {
     let golpe = 0, golpeT = -9;                                 // sacudida (al tocarlo, y el presentimiento)
     const D1 = 0.85 + k * 0.17, D2 = 0.62, T1 = 0.42, TFIN = T1 + D1 + D2;
     const E3 = PM.sobre3d, luzR = lineal(k ? c1 : '#dfe9ff', 1);
-    let medidas = null, lentos = 0, vistos = 0;
+    let medidas = null, tiempos = [];
     const medir = () => {
       const b = pack.getBoundingClientRect(), c = $('.sb-carta'), e = $('.sb-escena').getBoundingClientRect();
       const cw = c.offsetWidth, ch = cw * 98 / 63, cyE = e.top + c.offsetTop + ch / 2;   // (offset: sin las animaciones de la carta)
-      medidas = { W: b.width, H: b.height, y: innerHeight / 2 - (b.top + b.height / 2), cw, cy: innerHeight / 2 - cyE, alto: innerHeight };
+      medidas = { caja: b, W: b.width, H: b.height, y: innerHeight / 2 - (b.top + b.height / 2), cw, cy: innerHeight / 2 - cyE, alto: innerHeight };
     };
     medir();
     function escena(dt) {
@@ -346,7 +391,8 @@ PM.sobre = (function () {
         o.carta = { x: mezcla(arriba.x, 0, s), y: mezcla(arriba.y, cy, sua(tramo(c2_, 0.25, 0.75))) + Math.sin(s * Math.PI) * H * 0.10, z: mezcla(arriba.z, 0, re), rx: mezcla(arriba.rx, 0, re), ry: mezcla(arriba.ry, 0, re), rz: mezcla(arriba.rz, 0, re), s: mezcla(arriba.s, cw / (W * 0.86), re) };
         o.sal = Math.max(c1_ * 0.45, s); o.liso = sua(tramo(c2_, 0.6, 0.4)); o.sombra = 1 - cae;
         const F = (0.8 + 0.7 * c1_ * (1 + k * 0.35)) * (1 - c2_); o.resplandor = luzR.map((c) => c * F * 1.35);
-        ov.style.setProperty('--luz', (sua(tramo(tt, 0.1, 0.5)) * (0.45 + 0.55 * c1_) * (1 - sua(tramo(c2_, 0.3, 0.7)))).toFixed(3));
+        const luz = sua(tramo(tt, 0.1, 0.5)) * (0.45 + 0.55 * c1_) * (1 - sua(tramo(c2_, 0.3, 0.7)));
+        chorro.style.opacity = (luz * 0.8).toFixed(3); chorro.style.transform = `scale(${(0.6 + luz * 0.4).toFixed(3)})`;   // (directo a su capa, sin repasar los estilos de todo el sobre)
         // la tira, arrancada, sale volando y cae
         const f = tt / 0.85;
         if (f < 1) { const px = pos.x + dir * W * 0.42, py = y0 + H * 0.44, vu = E3.mover(px - dir * W * 0.62 * f, py + H * (0.62 * f - 0.80 * f * f), 150 * f); o.tira = E3.mul(vu, E3.mul(E3.girarZ(-dir * 1.7 * f), E3.mul(E3.girarY(dir * 1.9 * f), E3.mover(-px, -py, 0)))); o.tiraBrillo = 1 - sua(tramo(f, 0.6, 0.4)); } else o.tira = null;
@@ -359,9 +405,10 @@ PM.sobre = (function () {
       let dt = Math.max(0, (ahora - antes) / 1000); if (dt > 0.4) dt = 0.016; antes = ahora;   // (en un móvil lento va a menos fotogramas, no a cámara lenta; tras un parón —app tapada—, sigue donde estaba)
       reloj += dt;
       let e; try { if (p >= 1 && pv >= 1 && tA == null && fase === 1) { tA = reloj; alAbrir(); } e = escena(dt); if (e) motor.pinta(e); } catch (er) { console.warn('sobre:', er); fin(); return; }
-      if (!e) { apagar3d(); cv.style.display = 'none'; fuera(); return; }
-      // (si el móvil no llega a unos 40 fotogramas por segundo, se dibuja con algo menos de resolución)
-      vistos++; if (dt > 0.025) lentos++; if (vistos >= 30) { if (lentos > 15) motor.aligera(); vistos = lentos = 0; }
+      if (!e) { cv.style.display = 'none'; fuera(); return; }
+      // (si el móvil no llega a unos 45 fotogramas por segundo, se dibuja con algo menos de resolución. La mediana: un parón suelto
+      // de la app no cuenta, que eso no lo arregla dibujar peor)
+      tiempos.push(dt); if (tiempos.length >= 14) { tiempos.sort((q, w) => q - w); if (tiempos[7] > 0.022) motor.aligera(); tiempos = []; }
       pide = requestAnimationFrame(cuadro);
     };
     // el reflejo y la inclinación siguen al dedo; y sin dedo, al móvil (como la carta: la postura con la que lo miras es el centro)
@@ -391,6 +438,7 @@ PM.sobre = (function () {
       tras(() => { sonidoCarga(); PM.vibrate([12, 60, 14, 50, 18, 40, 24]); ruido(D1, 0.10, 900, 1700); }, T1 * 1000);
       tras(() => { crujido(0.3, 0.3, 500); ruido(0.45, 0.32, 2600, 300); }, (T1 + D1 + 0.05) * 1000);
     }
+    // (soltar el WebGL tiene su coste: se deja para cuando ya no se mueve nada importante)
     function fuera() {   // la carta ya está fuera, boca abajo, con el aura de su rareza (un instante de suspense)
       if (terminado || fase !== 1) return; fase = 2;
       ov.classList.add('estalla', 'carta');
@@ -398,6 +446,7 @@ PM.sobre = (function () {
       brillos.lanza({ x: innerWidth / 2, y: innerHeight * 0.45, n: 34 + k * 22, cols: ['#ffffff', '#fff3c4', c2, c1], v: 7 + k, ancho: 160 });
       if (k >= 1) ruido(0.9, 0.08 + k * 0.04, 400, 1200 + k * 600);
       if (k >= 3) PM.sound && PM.sound.enabled && PM.sound.tone(55, 1.2, 'sine', 0.12, 0, 70);   // (la legendaria retumba)
+      tras(apagar3d, 420);
       autoGiro = setTimeout(girar, T(850 + k * 150));
     }
     function girar() {
@@ -417,7 +466,7 @@ PM.sobre = (function () {
       Promise.resolve(alFinal()).catch(() => {});
       let dest = null;
       for (let i = 0; i < 40 && !dest; i++) { await new Promise((ok) => setTimeout(ok, 40)); const v = vista(); dest = v && v.classList.contains('show') ? v.querySelector('.tcg') : null; }
-      const quitar = () => { brillos.parar(); apagar3d(); ov.remove(); document.documentElement.classList.remove('pm-desde-sobre'); if (dest) dest.style.visibility = ''; };
+      const quitar = () => { brillos.parar(); apagar3d(); ov.remove(); document.documentElement.classList.remove('pm-desde-sobre', 'pm-sobre'); if (dest) dest.style.visibility = ''; };
       if (!dest || reduce) { ov.classList.add('out'); setTimeout(quitar, 300); return; }
       dest.style.visibility = 'hidden';
       // (se parte de donde está ahora: sin la animación del giro, con la misma escala, y se lleva al hueco exacto)
@@ -426,17 +475,16 @@ PM.sobre = (function () {
       const a = yo.getBoundingClientRect(), b = dest.getBoundingClientRect();
       yo.style.transform = `translate(${(a.width * (1 - escala)) / 2}px, ${(a.height * (1 - escala)) / 2}px) scale(${escala})`;
       void yo.offsetWidth;
-      ov.classList.add('paso');
-      yo.style.transition = 'transform .55s cubic-bezier(.3,1.05,.4,1), filter .4s';
+      ov.classList.add('paso'); document.documentElement.classList.remove('pm-sobre');
+      yo.style.transition = 'transform .55s cubic-bezier(.3,1.05,.4,1)';
       yo.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width})`;
-      yo.style.filter = 'none';
       setTimeout(quitar, 580);
     }
     // tocar después de rasgar solo adelanta (nunca hace falta)
     ov.addEventListener('click', () => { if (fase === 2) girar(); });
     const inclina = (e) => {
       if (fase || (dedo && dedo.rasga)) return;
-      const b = pack.getBoundingClientRect();
+      const b = medidas.caja;
       quiere.y = cl((e.clientX - (b.left + b.width / 2)) / b.width, -1, 1) * 0.55; quiere.x = cl((e.clientY - (b.top + b.height / 2)) / b.height, -1, 1) * 0.5;
     };
     ov.addEventListener('pointermove', inclina);
@@ -444,7 +492,7 @@ PM.sobre = (function () {
     let ultimoTick = 0, toques = 0;
     pack.addEventListener('pointerdown', (e) => {
       if (fase) return;
-      const b = pack.getBoundingClientRect(), arriba = e.clientY <= b.top + b.height * 0.42;
+      const b = medidas.caja, arriba = e.clientY <= b.top + b.height * 0.42;
       dedo = { x: e.clientX, y: e.clientY, p0: p, rasga: arriba, movido: false };
       if (arriba) { quiere.x = quiere.y = 0; ov.classList.add('rasgando'); }
       try { pack.setPointerCapture(e.pointerId); } catch (er) { /* (sin captura: el dedo sigue funcionando sobre el sobre) */ }
@@ -457,7 +505,7 @@ PM.sobre = (function () {
       alza = cl(0.32 + (dedo.y - e.clientY) / 260, 0.05, 0.8);
       pon(dedo.p0 + (dx * dir) / (w * 0.75));
       if (p - ultimoTick >= 0.07) { ultimoTick = p; crujido(0.09, 0.4, 1300); ruido(0.08, 0.16, 2600 + p * 1500, 1400); PM.vibrate(8);
-        const b = pack.getBoundingClientRect(); brillos.lanza({ x: b.left + b.width * (dir > 0 ? p : 1 - p), y: b.top + b.height * E3.V.rasga, n: 3, cols: ['#ffffff', '#dbe8ff', '#f6e3a1'], v: 1.6, g: 0.09, s: 1.3, dec: 0.022 }); }
+        const b = medidas.caja; brillos.lanza({ x: b.left + b.width * (dir > 0 ? p : 1 - p), y: b.top + b.height * E3.V.rasga, n: 3, cols: ['#ffffff', '#dbe8ff', '#f6e3a1'], v: 1.6, g: 0.09, s: 1.3, dec: 0.022 }); }
       if (p >= 1) abrirYa();
     });
     const suelta = () => {
@@ -468,43 +516,43 @@ PM.sobre = (function () {
     pack.addEventListener('pointerup', suelta); pack.addEventListener('pointercancel', suelta);
 
     // --- en marcha ---
-    requestAnimationFrame((n) => { antes = n; if (reduce) reloj = 3; ov.classList.add('on'); cuadro(n); });
+    // (un primer dibujo invisible, con todas las piezas: el primero de verdad es el que más cuesta, y así no pilla al sobre llegando)
+    ov.classList.add('listo', 'previo');
+    try { const e = escena(0); e.brillo = e.tiraBrillo = 0.001; e.sombra = 0; e.carta = e.carta || Object.assign({}, e.sobre); motor.pinta(e); await motor.alDia(); } catch (er) { if (!terminado) { cancelar(); ov.remove(); throw er; } return; }
+    // (y a que la pantalla vaya suelta: la carta, los rayos y las luces se están dibujando ahora por primera vez en sus capas)
+    await new Promise((ok) => { let a = 0, bien = 0, n0 = 0; const mira = (n) => { if (!n0) n0 = n; if (a && n - a < 34) bien++; else bien = 0; a = n; if ((bien >= 4 && n - n0 > 220) || n - n0 > 900 || terminado) ok(); else requestAnimationFrame(mira); }; requestAnimationFrame(mira); setTimeout(ok, 1200); });
+    ov.classList.remove('previo');
+    if (terminado) return;
+    requestAnimationFrame((n) => { antes = n; if (reduce) reloj = 3; cuadro(n); });
     PM.vibrate(20); ruido(0.5, 0.14, 500, 1600); crujido(0.25, 0.12, 300);   // (llega volando)
     // presentimiento (mejoras de enganche, 30-nov-2026): una épica o una legendaria tiembla UNA vez antes de poder rasgarla, sin
     // decir cuál es; la sorpresa sigue en la carta. Las comunes y raras, quietas
     if (k >= 2 && !reduce) tras(() => { if (fase) return; sacude(k >= 3 ? 1.5 : 1); PM.vibrate(k >= 3 ? [20, 40, 20, 40, 30] : [15, 40, 15]); }, 1350);
-    // (las letras y las calles pueden llegar después —la app recién abierta, una carta de otra ciudad—: se vuelve a imprimir
-    // si el sobre sigue cerrado)
-    const reimprime = () => { if (terminado || fase || !motor) return; const h = arte(d), dn = dorso(d); hoja.tinta.getContext('2d').drawImage(h.tinta, 0, 0); hoja.capa.getContext('2d').drawImage(h.capa, 0, 0); dor.getContext('2d').drawImage(dn, 0, 0); try { motor.renovar(); } catch (e) { fin(); } };
-    if (document.fonts && document.fonts.check && !document.fonts.check('800 40px "PM Display"')) document.fonts.load('800 40px "PM Display"').then(reimprime).catch(() => {});
-    if (!hoja.calles && d.pos && PM.world && PM.world.ensureKeys && PM.world.tileKeyOf) {
-      const ks = new Set(); for (const dy of [-0.004, 0, 0.004]) for (const dx of [-0.005, 0, 0.005]) ks.add(PM.world.tileKeyOf(d.pos[0] + dy, d.pos[1] + dx));
-      PM.world.ensureKeys([...ks]).then(reimprime).catch(() => {});
-    }
     if (reduce) tras(abrirYa, 600);
   }
 
   // ---------- estilos ----------
   const css = document.createElement('style');
   css.textContent = `
-  #sobre { --cw: min(94vw, 460px, calc((100vh - 150px) * .63)); --luz: 0; position: fixed; inset: 0; padding-bottom: calc(92px + env(safe-area-inset-bottom)); box-sizing: border-box; z-index: 3200; overflow: hidden; display: grid; place-items: center; opacity: 0; transition: opacity .25s;
+  #sobre { --cw: min(94vw, 460px, calc((100vh - 150px) * .63)); position: fixed; inset: 0; padding-bottom: calc(92px + env(safe-area-inset-bottom)); box-sizing: border-box; z-index: 3200; overflow: hidden; display: grid; place-items: center; opacity: 0; transition: opacity .25s;
     background: #060d1c; background: radial-gradient(90% 60% at 50% 40%, #24385c 0%, #101d38 45%, #060d1c 100%); font-family: Inter, system-ui, sans-serif; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none; }
   #sobre.on { opacity: 1; } #sobre.out { opacity: 0; }
   #sobre .sb-gl, #sobre .sb-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #sobre .sb-gl { z-index: 3; } #sobre .sb-cv { z-index: 6; }
   #sobre .sb-saltar { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 8; border: 0; background: rgba(255,255,255,.09); color: rgba(255,255,255,.85); border-radius: 99px; padding: 0 18px; font: 600 14px Inter, system-ui, sans-serif; min-height: 40px; }
-  #sobre .sb-escena { position: relative; width: var(--cw); height: calc(var(--cw) * 98 / 63); perspective: 1200px; }
+  #sobre .sb-escena { position: relative; will-change: transform; width: var(--cw); height: calc(var(--cw) * 98 / 63); perspective: 1200px; }
   /* (el sobre se dibuja en .sb-gl; esto es solo la zona donde se toca, de su mismo tamaño) */
   #sobre .sb-pack { position: absolute; inset: 5%; z-index: 7; cursor: grab; touch-action: none; }
   #sobre.rasgando .sb-pack { cursor: grabbing; } #sobre.abierto .sb-pack { pointer-events: none; }
   /* cómo se rasga: una estela que recorre la línea y un dedo de trazo */
   #sobre .sb-mano { position: absolute; z-index: 9; left: 50%; top: 14.5%; width: 0; height: 0; pointer-events: none; animation: sbMano 2.4s cubic-bezier(.45,.05,.4,1) 1.5s infinite both; transition: opacity .25s; }
+  #sobre:not(.listo) .sb-mano, #sobre.previo .sb-mano { opacity: 0; animation: none; }
   #sobre .sb-mano svg { position: absolute; left: -20px; top: -4px; filter: drop-shadow(0 3px 8px rgba(0,0,0,.55)); }
   #sobre .sb-mano i { position: absolute; right: 0; top: -2px; width: calc(var(--cw) * .3); height: 4px; border-radius: 4px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.95)); box-shadow: 0 0 14px rgba(255,255,255,.5); }
   #sobre.rasgando .sb-mano, #sobre.abierto .sb-mano { opacity: 0; animation: none; }
   /* abierto: la luz de la rareza sale a chorro por la boca (detrás del sobre) */
-  #sobre .sb-chorro { position: absolute; left: 50%; top: 30%; width: calc(var(--cw) * 2.1); height: calc(var(--cw) * 1.9); margin: calc(var(--cw) * -.95) 0 0 calc(var(--cw) * -1.05); z-index: 2; pointer-events: none; opacity: calc(var(--luz) * .8); transform: scale(calc(.6 + var(--luz) * .4));
-    background: radial-gradient(closest-side, var(--l2), var(--l1) 30%, transparent); mix-blend-mode: screen; }
+  #sobre .sb-chorro { position: absolute; left: 50%; top: 30%; width: calc(var(--cw) * 2.1); height: calc(var(--cw) * 1.9); margin: calc(var(--cw) * -.95) 0 0 calc(var(--cw) * -1.05); z-index: 2; pointer-events: none; opacity: 0; will-change: transform, opacity;
+    background: radial-gradient(closest-side, var(--l2), var(--l1) 30%, transparent); }
   /* la carta fuera: destello y onda */
   #sobre .sb-flash { position: absolute; inset: 0; z-index: 7; background: radial-gradient(circle at 50% 45%, #fff 0%, var(--l2) 35%, transparent 78%); opacity: 0; pointer-events: none; }
   #sobre.estalla .sb-flash { animation: sbFlash .6s ease-out forwards; }
@@ -512,42 +560,49 @@ PM.sobre = (function () {
     border: 2px solid var(--l2); box-shadow: 0 0 24px 4px var(--l1), inset 0 0 24px 4px var(--l1); }
   #sobre.estalla .sb-onda { animation: sbOnda .9s cubic-bezier(.1,.6,.3,1) forwards; }
   /* la carta boca abajo, flotando, con el aura de su rareza */
-  #sobre .sb-carta { position: absolute; left: 7%; right: 7%; top: 12%; z-index: 4; opacity: 0; pointer-events: none; }
-  #sobre .sb-flota2 { position: relative; }
+  #sobre .sb-carta { position: absolute; left: 7%; right: 7%; top: 12%; z-index: 4; opacity: 0; pointer-events: none; will-change: transform, opacity; }
+  #sobre.listo .sb-carta { opacity: .004; }   /* (invisible, pero ya dibujada: así no hay que pintarla entera justo al salir) */
+  #sobre .sb-flota2 { position: relative; will-change: transform; }
+  #sobre .sb-halo { position: absolute; inset: 0; border-radius: 4.5% / 2.9%; opacity: 0; transition: opacity .35s; pointer-events: none; }
   #sobre .sb-carta .tcg { width: 100%; aspect-ratio: 63 / 98; }   /* (el mismo formato que en la vista de la carta: al llegar a su sitio encaja exacta) */
   #sobre.carta .sb-carta { opacity: 1; pointer-events: auto; cursor: pointer; animation: sbSale .5s cubic-bezier(.3,.9,.4,1) both; }
   #sobre.carta .sb-flota2 { animation: sbFlota2 2.6s ease-in-out .5s infinite alternate; }
   #sobre .sb-aura { position: absolute; left: -30%; right: -30%; top: 2%; bottom: 0; z-index: 1; opacity: 0; pointer-events: none; border-radius: 50%;
-    background: radial-gradient(closest-side, var(--l1), transparent); filter: blur(18px); }
+    background: radial-gradient(closest-side, var(--l1), transparent); }
   #sobre.carta:not(.r-comun) .sb-aura { animation: sbAura 1.6s ease-in-out .2s infinite alternate both; }
-  #sobre.r-raro.carta .sb-carta { filter: drop-shadow(0 0 14px var(--l1)); }
-  #sobre.r-epico.carta .sb-carta, #sobre.r-legendario.carta .sb-carta { filter: drop-shadow(0 0 18px var(--l1)) drop-shadow(0 0 40px var(--l1)); }
-  #sobre .sb-rayos { position: absolute; left: 50%; top: 42%; width: 200vmax; height: 200vmax; margin: -100vmax 0 0 -100vmax; opacity: 0; transition: opacity .6s; pointer-events: none;
-    background: repeating-conic-gradient(from 0deg, var(--l1) 0deg 6deg, transparent 6deg 20deg); -webkit-mask: radial-gradient(circle, #000 5%, transparent 55%); mask: radial-gradient(circle, #000 5%, transparent 55%); }
+  #sobre .sb-halo { box-shadow: 0 0 28px 2px var(--l1); }
+  #sobre.r-epico .sb-halo, #sobre.r-legendario .sb-halo { box-shadow: 0 0 30px 5px var(--l1), 0 0 84px 8px var(--l1); }
+  #sobre.carta:not(.r-comun) .sb-halo, #sobre.gira .sb-halo { opacity: 1; }
+  #sobre .sb-rayos { position: absolute; left: 50%; top: 42%; width: 200vmax; height: 200vmax; margin: -100vmax 0 0 -100vmax; opacity: 0; transition: opacity .6s; pointer-events: none; }
   #sobre.r-epico.carta .sb-rayos, #sobre.r-legendario.carta .sb-rayos, #sobre.gira .sb-rayos { opacity: .3; animation: sbGira 14s linear infinite; }
   /* la legendaria: una columna de luz dorada cae sobre la carta */
   #sobre .sb-haz { position: absolute; left: 50%; top: -10%; bottom: -10%; width: calc(var(--cw) * .9); margin-left: calc(var(--cw) * -.45); opacity: 0; pointer-events: none;
-    background: linear-gradient(90deg, transparent, rgba(255,243,196,.35) 30%, rgba(255,255,255,.7) 50%, rgba(255,243,196,.35) 70%, transparent); filter: blur(6px); transform-origin: 50% 0; }
+    background: linear-gradient(90deg, transparent, rgba(255,243,196,.35) 30%, rgba(255,255,255,.7) 50%, rgba(255,243,196,.35) 70%, transparent); transform-origin: 50% 0; }
   #sobre.r-legendario.carta .sb-haz { animation: sbHaz .9s cubic-bezier(.2,.8,.3,1) .15s both; }
   /* dorso genérico: el lugar no se ve hasta que la carta se da la vuelta */
-  #sobre .sb-dorso { position: absolute; inset: 0; border-radius: 4.5% / 2.9%; overflow: hidden; background: #0a1a3c; }
-  #sobre:not(.gira) .sb-carta .tcg-rot, #sobre:not(.gira) .sb-carta .tcg-face { box-shadow: none !important; animation: none; }   /* (ni el filete de imprescindible ni el de brillante asoman antes de tiempo) */
+  #sobre .sb-dorso { position: absolute; inset: 0; border-radius: 4.5% / 2.9%; overflow: hidden; background: #0a1a3c; will-change: opacity; }
+  #sobre .sb-carta .sb-recorte { border-radius: 4.5% / 2.9%; } #sobre:not(.gira) .sb-carta .sb-recorte { overflow: hidden; overflow: clip; }   /* (ni el filete de imprescindible ni el de brillante asoman antes de tiempo) */
+  #sobre .sb-carta .tcg-face { will-change: transform; }   /* (sin esto, las dos caras se redibujaban seis veces mientras giraba) */
+  #sobre .sb-flash, #sobre .sb-destello, #sobre .sb-onda, #sobre .sb-aura, #sobre .sb-haz, #sobre .sb-rayos { will-change: transform, opacity; }
+  #sobre.previo .sb-flash, #sobre.previo .sb-destello, #sobre.previo .sb-onda, #sobre.previo .sb-aura, #sobre.previo .sb-haz, #sobre.previo .sb-rayos { opacity: .004; }
+  #sobre.previo .sb-dorso { opacity: 0; }   /* (mientras se prepara, destapa la cara: tapada, el navegador no la dibujaba hasta media vuelta) */
   #sobre .sb-dorso canvas { display: block; width: 100%; height: 100%; }
   /* la vuelta: destello del color de la rareza y la carta gira */
   #sobre .sb-destello { position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 45%, var(--l2) 0%, var(--l1) 30%, transparent 70%); }
   #sobre.gira .sb-destello { animation: sbDestello .9s ease-out forwards; }
-  #sobre.gira .sb-carta { animation: sbVuelta .9s cubic-bezier(.3,1.2,.5,1) both; filter: drop-shadow(0 0 30px var(--l1)); }
+  #sobre.gira .sb-carta { animation: sbVuelta .9s cubic-bezier(.3,1.2,.5,1) both; }
   #sobre.gira .sb-flota2 { animation: none; }
   #sobre.gira .sb-dorso { animation: sbDorso .9s both; }
   #sobre.r-legendario.gira .sb-escena { animation: sbTiembla .5s .1s; }
-  #sobre.shiny.gira .sb-carta { filter: drop-shadow(0 0 22px #ff2e88) drop-shadow(0 0 22px #22d3ee); }
+  #sobre.shiny.gira .sb-halo { box-shadow: 0 0 40px 4px #ff2e88, 0 0 70px 8px #22d3ee; }
   /* guía: una frase en cada momento */
   #sobre .sb-guia { position: absolute; left: 0; right: 0; bottom: calc(34px + env(safe-area-inset-bottom)); text-align: center; z-index: 4; height: 1.6em; }
   #sobre .sb-guia p { position: absolute; left: 0; right: 0; margin: 0 24px; font: 500 16px Inter, system-ui, sans-serif; color: rgba(226,235,255,.85); opacity: 0; transition: opacity .35s; }
-  #sobre .sb-guia .g1 { opacity: 1; transition-delay: 1s; }
+  #sobre.listo .sb-guia .g1 { opacity: 1; transition-delay: 1s; }
   #sobre.rasgando .sb-guia .g1, #sobre.abierto .sb-guia .g1 { opacity: 0; transition-delay: 0s; }
   #sobre.paso { background: transparent; transition: background .45s; }
-  #sobre.paso .sb-rayos, #sobre.paso .sb-haz, #sobre.paso .sb-aura, #sobre.paso .sb-destello, #sobre.paso .sb-saltar, #sobre.paso .sb-guia { opacity: 0 !important; transition: opacity .35s; }
+  #sobre.paso .sb-rayos, #sobre.paso .sb-haz, #sobre.paso .sb-aura, #sobre.paso .sb-halo, #sobre.paso .sb-destello, #sobre.paso .sb-saltar, #sobre.paso .sb-guia { opacity: 0 !important; transition: opacity .35s; }
+  html.pm-sobre #map { visibility: hidden; }
   html.pm-desde-sobre #tcg-view.show, html.pm-desde-sobre #tcg-view.show .tcg-stage-wrap { animation: none !important; }
   @keyframes sbMano { 0% { transform: translateX(calc(var(--cw) * -.38)); opacity: 0; } 14% { opacity: 1; } 62% { transform: translateX(calc(var(--cw) * .38)); opacity: 1; } 76%, 100% { transform: translateX(calc(var(--cw) * .38)); opacity: 0; } }
   @keyframes sbFlota2 { from { transform: translateY(0); } to { transform: translateY(-8px); } }
@@ -564,5 +619,7 @@ PM.sobre = (function () {
   @media (prefers-reduced-motion: reduce) { #sobre *, #sobre.carta .sb-rayos { animation: none !important; } #sobre.gira .sb-dorso { opacity: 0; } }`;
   document.head.appendChild(css);
 
-  return { abrir };
+  // por adelantado, mientras corre la cuenta atrás de la captura (se suelta solo si al final no hay sobre)
+  const preparar = () => { if (!reduce) PM.sobre3d.preparar().catch(() => {}); };
+  return { abrir, preparar };
 })();

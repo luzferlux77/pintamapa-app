@@ -6,7 +6,10 @@
 //  · la luz es la de un estudio: focos alargados que se reflejan en la lámina y se mueven al inclinarla;
 //  · la tira se despega y se enrolla desde donde va el dedo.
 // Aquí solo se dibuja: qué pasa y cuándo lo decide sobre.js, que en cada fotograma pasa la postura de cada pieza.
-// PM.sobre3d.crear(...) lanza un error si el móvil no puede con WebGL2 (sobre.js enseña entonces la carta directamente).
+// PM.sobre3d.crear(...) falla si el móvil no puede con WebGL2 (sobre.js enseña entonces la carta directamente).
+// Fluidez (23-dic-2026, «los sobres se atascan un poco en el móvil»): nada se prepara de golpe. preparar() se llama durante la
+// cuenta atrás de la captura y deja los sombreadores compilándose aparte; las texturas y el relieve se hacen por trozos, soltando
+// el hilo entre uno y otro; y la nitidez que aguanta el móvil se recuerda de un sobre a otro.
 PM.sobre3d = (function () {
   // proporciones del sobre (de arriba, 0, a abajo, 1)
   const V = { cierre: 0.062, rasga: 0.118, pie: 0.945 };
@@ -113,7 +116,7 @@ PM.sobre3d = (function () {
       vec3 s = mix(tono(luz), texture(uDorso, vUV).rgb, uLiso);   // (al llegar a su sitio queda idéntica a la carta de la página)
       sale(s, 1. - smoothstep(-aa, 0., d)); return;
     }
-    float u = vUV.x, v = vUV.y, a = uDir > 0. ? u : 1. - u, corte = RASGA + mella(u);
+    float u = vUV.x, v = vUV.y, a = uDir > 0. ? u : 1. - u, corte = RASGA + (v < RASGA + .16 ? mella(u) : 0.);   // (la mella solo se nota junto al corte)
     float rasgado = smoothstep(.0, .006, uP - a), px = fwidth(v) + 1e-5, alfa = 1.;
     bool dentro = uPieza == 2 || (uPieza == 1 && !gl_FrontFacing);
     // bordes dentados de los cierres y borde del rasgón
@@ -136,14 +139,16 @@ PM.sobre3d = (function () {
       vec3 e1 = estudio(R, .10), e0 = estudio(R, .015);
       // la lámina: el color de la tinta tiñe el reflejo del metal
       vec3 metal = tinta * (.30 + 1.55 * e1) + e1 * .035;
-      float lg = dot(estudio(R, .11), vec3(.4,.4,.2));   // (el oro ve la luz cálida, venga de donde venga)
+      float lg = dot(e1, vec3(.4,.4,.2));   // (el oro ve la luz cálida, venga de donde venga)
       vec3 dorado = mix(vec3(.42,.20,.035), vec3(1.,.60,.13), smoothstep(.0, .35, lg)) * (.30 + 1.15 * lg) + vec3(1.,.86,.55) * max(0., lg - 1.1) * .45;
       dorado *= .55 + .75 * dot(tinta, vec3(.4,.5,.1));   // (el degradado impreso: cada cara del grabado, con su tono)
+      c = mix(metal, dorado, oro);
       // el oro holográfico de tus calles: el color cambia con el ángulo, como una rejilla de difracción
+      if (holo > .004) {
       float fase = dot(R.xy, vec2(1.6, 1.1)) + u * 1.3 + v * .9 + uT * .05;
       vec3 arco = mix(vec3(1.,.74,.30), espectro(fase), .62) * (.55 + .8 * e1.g) + vec3(.10,.07,.02);
       float destello = pow(ruido(vUV * vec2(260., 400.) + R.xy * 5.), 9.) * 2.5;
-      c = mix(metal, dorado, oro); c = mix(c, arco + destello * holo, holo);
+      c = mix(c, arco + destello * holo, holo); }
       c += e0 * (.05 + .5 * fr) * (1. - .6 * oro);   // (el barniz de encima)
       c *= .58 + .42 * rel.z;                        // (fondo de los pliegues, en sombra)
       if (uPieza == 0) {
@@ -152,8 +157,8 @@ PM.sobre3d = (function () {
       }
     }
     // el plástico estirado, blanquecino, justo en el rasgón
-    float hebra = rasgado * (1. - smoothstep(.0, .0045 + .004 * ruido(vec2(u * 70., 5.)), abs(v - corte)));
-    if (uPieza != 2) c = mix(c, vec3(.80,.84,.90) * (.35 + .5 * estudio(R, .2)), hebra * .85);
+    float hebra = rasgado > 0. && abs(v - corte) < .009 ? rasgado * (1. - smoothstep(.0, .0045 + .004 * ruido(vec2(u * 70., 5.)), abs(v - corte))) : 0.;
+    if (uPieza != 2 && hebra > 0.) c = mix(c, vec3(.80,.84,.90) * (.35 + .5 * estudio(R, .2)), hebra * .85);
     // la luz que se escapa por la raja mientras rasgas
     if (uPieza == 0) c += uResplandor * smoothstep(0., .16, uP - a) * (1. - uAbre) * exp(-max(0., v - corte) * 75.) * 1.1;
     if (uPieza == 1) c += uResplandor * rasgado * vRizo * .10;
@@ -201,23 +206,54 @@ PM.sobre3d = (function () {
     oC = vec4(clamp(n, -1., 1.) * .5 + .5, clamp(.8 + (h(p) - lejos) * .11, 0., 1.), 1.);
   }`;
 
-  function programa(gl, vs, fs) {
+  const respira = () => new Promise((ok) => setTimeout(ok, 0));   // (suelta el hilo: que se dibuje lo que esté esperando)
+  function lanza(gl, vs, fs) {   // (se pide todo sin preguntar nada: preguntar obliga a esperar a que acabe de compilar)
     const p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s.trim()); gl.compileShader(sh); gl.attachShader(p, sh); p['s' + t] = sh; }
     gl.linkProgram(p);
+    return p;
+  }
+  function recoge(gl, p) {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('sobre3d: ' + (gl.getProgramInfoLog(p) || '') + ' ' + (gl.getShaderInfoLog(p['s' + gl.VERTEX_SHADER]) || '') + ' ' + (gl.getShaderInfoLog(p['s' + gl.FRAGMENT_SHADER]) || ''));
     const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
     return { p, u };
   }
 
-  // cv: el lienzo (toda la pantalla) · arte: { tinta, capa, dorso } (lienzos 2D) · W, H: tamaño del sobre en píxeles CSS
-  function crear(cv, arte, W, H) {
-    const gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true, powerPreference: 'high-performance' });
-    if (!gl) throw new Error('sobre3d: sin WebGL2');
-    const soltar = () => { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); };   // (los contextos son limitados: no se deja ninguno vivo)
+  // La base: el lienzo, su WebGL y los sombreadores. Se puede pedir por adelantado; si en un minuto nadie la usa, se suelta sola
+  // (los contextos son limitados: no se deja ninguno vivo)
+  let base = null, caduca = 0;
+  const soltarGL = (gl) => { if (gl._suelta) gl._suelta.loseContext(); };
+  function preparar() {
+    clearTimeout(caduca); caduca = setTimeout(() => { const b = base; base = null; if (b) b.then((q) => soltarGL(q.gl), () => {}); }, 60000);
+    if (base) return base;
+    const b = (async () => {
+      const cv = document.createElement('canvas');
+      const gl = cv.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, depth: true, powerPreference: 'high-performance' });
+      if (!gl) throw new Error('sobre3d: sin WebGL2');
+      gl._suelta = gl.getExtension('WEBGL_lose_context');   // (ya pedida: hacerlo al acabar costaba un tirón justo cuando sale la carta)
+      try {
+        const par = gl.getExtension('KHR_parallel_shader_compile'), ps = [];
+        for (const [v, f] of [[VS, FS], [VS2, FS2], [VS2, FS3]]) { ps.push(lanza(gl, v, f)); await respira(); }
+        if (par) for (let i = 0; i < 400 && !gl.isContextLost() && ps.some((p) => !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)); i++) await new Promise((ok) => setTimeout(ok, 16));
+        const r = []; for (const p of ps) { r.push(recoge(gl, p)); await respira(); }
+        return { cv, gl, P: r[0], Q: r[1], Q3: r[2] };
+      } catch (e) { soltarGL(gl); throw e; }
+    })();
+    base = b; b.catch(() => { if (base === b) base = null; });
+    return b;
+  }
+
+  // la nitidez que aguanta este móvil: se aprende con el primer sobre y se recuerda (y en cada uno se le da otra oportunidad)
+  const NIT = 'pintamapa_sobre_nitidez';
+  let nitidez = (() => { try { return Math.max(0.5, Math.min(1, (parseFloat(localStorage.getItem(NIT)) || 1) * 1.08)); } catch (e) { return 1; } })();
+
+  // arte: { tinta, capa, dorso } (lienzos 2D) · W, H: tamaño del sobre en píxeles CSS. Devuelve el motor, con su lienzo en «cv»
+  async function crear(arte, W, H) {
+    const { cv, gl, P, Q, Q3 } = await preparar();
+    base = null; clearTimeout(caduca);   // (ya es de este sobre)
+    const soltar = () => soltarGL(gl);
     try {
-      const P = programa(gl, VS, FS), Q = programa(gl, VS2, FS2), Q3 = programa(gl, VS2, FS3);
       const malla = (nx, ny, v0, v1) => {
         const pts = [], idx = [];
         for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) pts.push(i / nx, v0 + (v1 - v0) * j / ny);
@@ -239,20 +275,26 @@ PM.sobre3d = (function () {
         gl.generateMipmap(gl.TEXTURE_2D);
         return t;
       };
-      const tTinta = textura(0, arte.tinta), tCapa = textura(1, arte.capa); textura(3, arte.dorso);
-      const tRel = textura(2, null, TW, TH), tAlto = textura(4, null, TW, TH), fb = gl.createFramebuffer(), semilla = Math.random() * 40;   // (cada sobre, arrugado a su manera)
-      const relieve = () => {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tAlto, 0);
-        gl.viewport(0, 0, TW, TH); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-        gl.useProgram(Q.p); gl.uniform1i(Q.u.uCapa, 1); gl.uniform1f(Q.u.uSemilla, semilla);
+      const tTinta = textura(0, arte.tinta); await respira();
+      const tCapa = textura(1, arte.capa); await respira();
+      textura(3, arte.dorso); await respira();
+      let tRel = textura(2, null, TW, TH), tOtro = null;
+      const tAlto = textura(4, null, TW, TH), fb = gl.createFramebuffer(), semilla = Math.random() * 40;   // (cada sobre, arrugado a su manera)
+      // el relieve, por franjas (8 y 2): de una vez, un móvil lento se quedaba parado. Se hace en una textura aparte y se cambia al final
+      const franja = (Q_, dest, y0, y1) => {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, dest, 0);
+        gl.viewport(0, 0, TW, TH); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y0, TW, y1 - y0);
+        gl.useProgram(Q_.p); if (Q_ === Q) { gl.uniform1i(Q.u.uCapa, 1); gl.uniform1f(Q.u.uSemilla, semilla); } else gl.uniform1i(Q3.u.uAlto, 4);
         gl.bindVertexArray(M.plano.vao); gl.drawElements(gl.TRIANGLES, M.plano.n, gl.UNSIGNED_SHORT, 0);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tRel, 0);
-        gl.useProgram(Q3.p); gl.uniform1i(Q3.u.uAlto, 4); gl.drawElements(gl.TRIANGLES, M.plano.n, gl.UNSIGNED_SHORT, 0);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tRel); gl.generateMipmap(gl.TEXTURE_2D);
+        gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.flush();
       };
-      relieve();
-      let pw = 0, ph = 0, nitidez = 1;   // (nitidez: baja sola en móviles lentos)
+      const relieve = async () => {
+        for (const [q, d, n] of [[Q, tAlto, 8], [Q3, tOtro || tRel, 2]]) for (let i = 0; i < n; i++) { if (gl.isContextLost()) return; franja(q, d, Math.round(TH * i / n), Math.round(TH * (i + 1) / n)); await respira(); }
+        gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tOtro || tRel); gl.generateMipmap(gl.TEXTURE_2D);
+        if (tOtro) { gl.deleteTexture(tRel); tRel = tOtro; tOtro = null; }
+      };
+      await relieve();
+      let pw = 0, ph = 0;
       const u = P.u;
       // un fotograma. e = { p, dir, abre, alza, luz:[x,y], t, resplandor:[r,g,b], brillo, sobre, tira, carta, cartaTam:[w,h], sal, liso } (posturas con «postura»)
       function pinta(e) {
@@ -282,9 +324,13 @@ PM.sobre3d = (function () {
           if (e.tira) pieza(1, M.tira, e.tira === true ? mat : mul(e.tira, mat), W, H, e.tiraBrillo == null ? 1 : e.tiraBrillo);
         } else if (e.carta) pieza(3, M.plano, postura(e.carta), e.cartaTam[0], e.cartaTam[1], 1);
       }
-      return { pinta, soltar, aligera: () => { nitidez = Math.max(0.5, nitidez * 0.8); }, renovar: () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tTinta); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, arte.tinta); gl.generateMipmap(gl.TEXTURE_2D);
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tCapa); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, arte.capa); gl.generateMipmap(gl.TEXTURE_2D); relieve(); } };
+      const otraVez = (t, uni, src) => { gl.activeTexture(gl.TEXTURE0 + uni); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); };
+      // espera (sin parar la app) a que la tarjeta gráfica acabe lo que tiene pedido
+      const alDia = async () => { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let i = 0; i < 60 && f && !gl.isContextLost(); i++) { await new Promise((ok) => setTimeout(ok, 16)); if (gl.getSyncParameter(f, gl.SYNC_STATUS) === gl.SIGNALED) break; } if (f) gl.deleteSync(f); };
+      return { cv, pinta, soltar, alDia,
+        aligera: () => { nitidez = Math.max(0.5, nitidez * 0.82); try { localStorage.setItem(NIT, nitidez.toFixed(2)); } catch (e) { /* sin memoria: se aprende en cada sobre */ } },
+        renovar: async (h) => { otraVez(tTinta, 0, h.tinta); await respira(); otraVez(tCapa, 1, h.capa); await respira(); tOtro = textura(2, null, TW, TH); gl.bindTexture(gl.TEXTURE_2D, tRel); await relieve(); } };
     } catch (e) { soltar(); throw e; }
   }
-  return { crear, V, TW, TH, mul, mover, girarX, girarY, girarZ };
+  return { crear, preparar, V, TW, TH, mul, mover, girarX, girarY, girarZ };
 })();

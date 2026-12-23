@@ -377,7 +377,7 @@ PM.cards = (function () {
       id = vigente(id);
       const rec = recOf(id); if (!rec) return;
       const d = await dataFor(id);
-      if (primera) { primera = false; try { await PM.need('js/sobre3d.js', 'js/sobre.js'); return PM.sobre.abrir(d, show); } catch (e) { /* sin el sobre: la carta directamente */ } }
+      if (primera) { primera = false; try { await PM.need('js/sobre3d.js', 'js/sobre.js'); return await PM.sobre.abrir(d, show); } catch (e) { /* sin el sobre: la carta directamente */ } }
       PM.tcg.open(d, {
         badge: opts.isNew ? `${PM.t(rec.shiny ? '✨ ¡CARTA BRILLANTE! ✨' : rec.must ? '⭐ ¡IMPRESCINDIBLE! ⭐' : '¡Nueva carta!')} ${opts.pts ? '+' + opts.pts + ' pts' : ''}${coleccion(id)}` : '',   // (traducido antes de juntarlo: BUG-07)
         actions: [{ ico: 'camara', label: d.own ? PM.t('Cambiar foto') : d.img ? PM.t('Tu foto') : PM.t('Hazle la foto'), primary: !d.img, on: () => editPhoto(vigente(id), show) }],
@@ -394,6 +394,8 @@ PM.cards = (function () {
       });
     }
   }
+  // el sobre, listo antes de tiempo: lo llama la cuenta atrás de la captura (así sale sin tirones)
+  function preparaSobre() { PM.need('js/sobre3d.js', 'js/sobre.js').then(() => PM.sobre.preparar()).catch(() => {}); }
   function close() { PM.tcg.close(); }
 
   // ---------------- Editor de foto con filtros ----------------
@@ -577,5 +579,5 @@ PM.cards = (function () {
       <div class="pie"><b translate="no">${esc(b.name)}</b><small>${b.city ? esc(b.city) + ' · ' : ''}${fecha}</small></div></div></div></div>`;
   }
 
-  return { open, close, album, fetchInfo, dataFor, SETS, setCount, getPhoto, putPhoto, fotoRev, moverFoto, takePhoto, FILTERS, _img: { loadImg, cropCard, applyFilter } };
+  return { open, close, preparaSobre, album, fetchInfo, dataFor, SETS, setCount, getPhoto, putPhoto, fotoRev, moverFoto, takePhoto, FILTERS, _img: { loadImg, cropCard, applyFilter } };
 })();

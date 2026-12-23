@@ -790,7 +790,7 @@
     return padCache.v;
   }
   function camera() {
-    if (!follow || !disp || document.hidden || gestureBusy()) return;
+    if (!follow || !disp || document.hidden || gestureBusy() || document.documentElement.classList.contains('pm-sobre')) return;   // (tapado por el sobre, el mapa descansa; al quitarse, se pone al día)
     map.jumpTo({ center: ll(disp), padding: viewPadding() });
   }
   function drawPlayer() { player.setLngLat(ll(disp)); camera(); }
@@ -1473,7 +1473,7 @@
     if (nuevos.length && visible) PM.vibrate(30);
     if (visible) showDwell(t);
   }
-  let lastDwellTick = '';
+  let lastDwellTick = '', prepSobre = null;
   function showDwell(t) {
     const el = $('#capture');
     const list = Object.values(dwells).sort((x, y) => x.since - y.since);
@@ -1498,6 +1498,7 @@
     if (sec) sec.textContent = left > 0 ? `${left} s` : PM.t('¡Ya!');
     el.classList.add('show');
     el.classList.toggle('urgente', left <= 3 && left > 0);
+    if (left <= 7 && left > 0 && prepSobre !== dw.lm.id && !document.hidden) { prepSobre = dw.lm.id; PM.cards.preparaSobre(); }   // (el sobre se prepara mientras cuenta)
     // Tensión auditiva y háptica en los últimos 3-2-1 segundos antes del sobre
     const tickKey = dw.lm.id + ':' + left;
     if (left >= 1 && left <= 3 && lastDwellTick !== tickKey && !document.hidden) {
