@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.80 · 24 de diciembre de 2026
+- Dos museos vuelven a su edificio exacto según el Catastro (Ibi y Tomelloso) y retoque en Ajustes
+
 ## v0.9.79 · 24 de diciembre de 2026
 - El álbum ya no se mete debajo de la hora y la batería, paneles sin hueco abajo y textos más legibles
 

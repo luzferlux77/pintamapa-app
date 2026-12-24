@@ -1,10 +1,10 @@
 {
-  "version": "0.9.79",
-  "notes": "El álbum ya no se mete debajo de la hora y la batería, paneles sin hueco abajo y textos más legibles",
+  "version": "0.9.80",
+  "notes": "Dos museos vuelven a su edificio exacto según el Catastro (Ibi y Tomelloso) y retoque en Ajustes",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.79/pintamapa-web-0.9.79.zip",
-  "checksum": "8ea69eb75be4218558ff273a80e72235d0b2546f8f81c8783d3e7f6220b2162f",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.79/PintaMapa-v0.9.79.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.80/pintamapa-web-0.9.80.zip",
+  "checksum": "444529a6e927deb3b0c545ecf018025edf584d3c45ca35608e24f0299b0a2312",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.80/PintaMapa-v0.9.80.apk"
 }
