@@ -4757,7 +4757,7 @@
         <label class="row"><span>🔊 Sonido</span><input type="checkbox" class="sw" id="opt-sound" ${PM.sound.enabled ? 'checked' : ''}></label>
         <label class="row"><span>📳 ${PM.t('Vibración')}</span><input type="checkbox" class="sw" id="opt-vibra" ${PM.tacto.enabled ? 'checked' : ''}></label>
         <label class="row"><span>🌙 Tema oscuro</span><input type="checkbox" class="sw" id="opt-dark" ${s.theme === 'dark' ? 'checked' : ''}></label>
-        ${Object.keys(PM.i18n.LANGS).length > 1 ? `<label class="row"><span>🌐 Idioma</span><select id="opt-lang" translate="no">${Object.entries(PM.i18n.LANGS).map(([k, v]) => `<option value="${k}" ${k === PM.i18n.lang ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}`);
+        ${Object.keys(PM.i18n.LANGS).length > 1 ? `<label class="row"><span style="white-space:nowrap">🌐 Idioma</span><select id="opt-lang" translate="no">${Object.entries(PM.i18n.LANGS).map(([k, v]) => `<option value="${k}" ${k === PM.i18n.lang ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : ''}`);
       html += '<h4 class="pf-grupo">💾 Tus datos</h4>';
       if (PM.isNative && PM.profile === 'real' && PM.cloud.allowed()) {
         const has = !!PM.cloud.password();
