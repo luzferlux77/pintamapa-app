@@ -264,10 +264,15 @@ const motor = (function () {
   // un paso de d metros en dt segundos: ¿rebote del GPS (salto), deriva en parado, o paso normal?
   function paso(d, dt) {
     const v = dt > 0.3 ? d / dt : null;
-    const salto = d > SEG.SALTO_D && v != null && v > SEG.VMAX * 2;
+    // (también con dos lecturas casi a la vez, a menos de 0,3 s: ahí v no se mide, pero 40 m tampoco se andan —23-dic-2026—)
+    const salto = d > SEG.SALTO_D && dt > 0 && d / dt > SEG.VMAX * 2;
     const deriva = !salto && v != null && v < SEG.DERIVA_V && d < SEG.DERIVA_D;
     return { v, salto, deriva };
   }
+  // Tu velocidad, promediada con las lecturas de antes para que un pico de ruido no cuente. El peso es por TIEMPO: contando por lecturas,
+  // con una cada 14 s hacían falta cuatro (casi un minuto) para notar un autobús a 24 km/h, y se pintaban 380 m de calle
+  // (23-dic-2026). Hasta 5 s entre lecturas, como siempre: 60 % lo de antes, 40 % lo nuevo
+  const velocidadMedia = (antes, v, dt) => { if (v == null) return antes; const k = Math.pow(0.6, Math.max(1, dt / 5)); return antes * k + v * (1 - k); };
   // Tras un salto del GPS (la lectura «salto», imposible a pie desde «antes»), ¿la lectura l vuelve al sitio de antes? Entonces la mala
   // era la del salto y se sigue desde «antes». Al seguir desde la mala, si la buena tardaba ~10 s en llegar, el camino entre las dos
   // parecía andado: se pintaba una calle que no pisaste y se cortaba la tuya (22-dic-2026: de más 1,4 → 10 %, cobertura 99,8 → 91 %).
@@ -556,7 +561,7 @@ const motor = (function () {
       const a = prev; prev = l;
       if (dt > 0 && ps.salto) antesSalto = a;
       if (!(dt > 0) || ps.salto || ps.deriva) continue;
-      vel = vel * 0.6 + ps.v * 0.4;
+      vel = velocidadMedia(vel, ps.v, dt);
       // (más rápido que a pie, o un hueco largo más rápido que tu paso —el autobús—: como en directo, lo de antes se cierra y no se pinta)
       if (muestraDePaso(dt, ps.v)) { vels.push(ps.v); if (vels.length > 300) vels.shift(); }
       if (esVehiculo(d, dt, velocidadPersona(vels))) { cerrar(); rapido = null; continue; }
@@ -583,7 +588,7 @@ const motor = (function () {
   }
 
   return { R, SEG, posOk, cercano, dir, aceraDe, esquinaDe, trozosDeCamino, esAceraTramo, gemelas, tramosEn,
-    paso, vuelveDelSalto, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, rodeo, rodeoCorto, demasiadoRapido, decidirHueco, vehiculo, simular, emparejador, EMP, VERSION: 8 };
+    paso, velocidadMedia, vuelveDelSalto, muestraDePaso, velocidadPersona, esVehiculo, esHueco, maxRuta, rutaValida, rodeo, rodeoCorto, demasiadoRapido, decidirHueco, vehiculo, simular, emparejador, EMP, VERSION: 9 };
 })();
 PM.pintado = motor;
 if (typeof module !== 'undefined' && module.exports) module.exports = motor;

@@ -155,6 +155,7 @@ PM.limpiarPartida = function (d) {
     }
   }
   for (const k of ['barrioNames']) { const o = obj(d[k]); if (o) for (const id of Object.keys(o)) o[id] = typeof o[id] === 'string' ? L(o[id]) : ''; }
+  { const o = obj(d.zonaCiudades); if (o) for (const k of Object.keys(o)) { const z = {}; if (o[k] && typeof o[k] === 'object') for (const [c, m] of Object.entries(o[k])) if (Number.isFinite(m) && m > 0) z[L(c)] = m; if (Object.keys(z).length) o[k] = z; else delete o[k]; } }
   { const o = obj(d.tileNames); if (o) for (const id of Object.keys(o)) { const v = o[id]; if (!v || typeof v !== 'object') delete o[id]; else { v.name = L(v.name); v.city = L(v.city); } } }
   { const o = obj(d.countries); if (o) for (const id of Object.keys(o)) { const v = o[id]; if (!v || typeof v !== 'object') delete o[id]; else v.name = L(v.name); } }
   { const o = obj(d.ciudadId); if (d.ciudadId != null && !o) d.ciudadId = {}; if (o) for (const id of Object.keys(o)) { const v = o[id]; if (!v || typeof v !== 'object' || /[<>"]/.test(id)) { delete o[id]; continue; } o[id] = { q: /^Q\d+$/.test(v.q || '') ? v.q : null, n: L(typeof v.n === 'string' ? v.n : id), r: L(typeof v.r === 'string' ? v.r : '') }; } }

@@ -6,6 +6,7 @@
   const POR_CIUDAD = ['cities', 'citiesWon', 'cityRank', 'albumes', 'countries', 'cityCards', 'ciudadId'];
   function renombrarCiudad(s, de, a) {
     for (const k of ['tileNames', 'landmarks', 'barrioCards']) for (const r of Object.values(s[k] || {})) if (r && r.city === de) r.city = a;
+    for (const z of Object.values(s.zonaCiudades || {})) if (z && z[de]) { z[a] = (z[a] || 0) + z[de]; delete z[de]; }
     for (const k of POR_CIUDAD) { const o = s[k]; if (o && typeof o === 'object' && de in o) { if (!(a in o)) o[a] = o[de]; delete o[de]; } }
   }
   // La otra partida (b) con las claves de esta (a): la misma ciudad (mismo Q) con otra clave pasa a la de a; y una clave que en
@@ -83,6 +84,9 @@
     for (const [k, v] of Object.entries(b.xpBy || {})) out.xpBy[k] = Math.max(out.xpBy[k] || 0, v);
     out.heat = Object.assign({}, a.heat);
     for (const [k, v] of Object.entries(b.heat || {})) out.heat[k] = Math.max(out.heat[k] || 0, v);
+    // (el reparto de una celda entre ciudades: el de la partida que más tenga pintado en ella; es una proporción, y se rehace al cargarla)
+    out.zonaCiudades = Object.assign({}, a.zonaCiudades);
+    for (const [k, z] of Object.entries(b.zonaCiudades || {})) if (!out.zonaCiudades[k] || ((b.paintedByTile || {})[k] || 0) > ((a.paintedByTile || {})[k] || 0)) out.zonaCiudades[k] = z;
     out.paintedByTile = Object.assign({}, a.paintedByTile);
     for (const [k, v] of Object.entries(b.paintedByTile || {})) out.paintedByTile[k] = Math.max(out.paintedByTile[k] || 0, v);
     out.landmarks = Object.assign({}, a.landmarks);

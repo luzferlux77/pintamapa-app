@@ -870,7 +870,7 @@
       if (jump) {
         antesSalto = { t: lastT, p: lastP.slice() };
         if (visible) toast('📡 Salto del GPS ignorado (no se pinta)', 'warn', 2500);
-      } else if (implied != null) speed = speed * 0.6 + implied * 0.4;
+      } else if (implied != null) speed = PM.pintado.velocidadMedia(speed, implied, dt);
       else if (fixSpeed != null && fixSpeed > 0) speed = speed * 0.5 + fixSpeed * 0.5;
       const eraRapido = tooFast;
       tooFast = mode === 'gps' && speed > MAX_SPEED;
@@ -879,10 +879,12 @@
       // (en vehículo no se pinta ni se guarda el recorrido: queda un corte, y el repaso del final no une lo de antes con lo de después.
       // Pero solo si el tramo rápido dura más de 20 s o pasa de 120 m —PM.pintado.vehiculo, lo mismo que en las pruebas—: un pico corto
       // de velocidad es ruido del GPS, y antes cerraba el emparejador y se perdía el trozo de calle de alrededor —forense 13-dic-2026—)
+      // (se mira también en la primera lectura otra vez a pie: con lecturas cada 15 s, el tramo rápido puede pasar de 20 s justo ahí.
+      // Las pruebas ya lo hacían y la app no: unía por las calles lo de antes y lo de después del viaje —repaso del 23-dic-2026—)
       if (tooFast && !eraRapido && mode === 'gps') rapidoDesde = { t: lastT, p: lastP.slice() };
+      const enVehiculo = mode === 'gps' && (tooFast || eraRapido) && !jump && PM.pintado.vehiculo(rapidoDesde, { t: now, p });
       if (!tooFast) rapidoDesde = null;
-      const enVehiculo = tooFast && (!PM.pintado.vehiculo || PM.pintado.vehiculo(rapidoDesde, { t: now, p }));
-      if (enVehiculo && session.track && session.track.length && session.track[session.track.length - 1] !== null) { session.track.push(null); cerrarEmparejado(); }
+      if (enVehiculo) { if (session.track && session.track.length && session.track[session.track.length - 1] !== null) session.track.push(null); cerrarEmparejado(); }
       // (lo recorrido en el vehículo no es andado: la distancia vuelve a contar desde la primera lectura a pie. Antes, al bajar del
       // autobús, esa lectura sumaba de golpe todo el viaje a los metros andados)
       if (enVehiculo) walkAnchor = null;
@@ -902,8 +904,11 @@
         // (por las lecturas flojas, si se puede; si ese camino sale imposible a pie —con 100 m de error cada una zigzaguea—, el
         // directo. Antes, si fallaba el de las flojas, el hueco se daba por perdido sin probar el directo ni dejarlo pendiente: el
         // 22-nov se perdieron así 1,4 km tras 14 min sin satélites)
-        let r = (via.length && routeVia(lastP, p, via)) || null;
-        if (!vale(r)) r = W.route(lastP, p, maxLen) || r;
+        // (y solo con las calles de todo el trayecto cargadas: con las de los dos extremos y sin las de en medio salía el camino más corto
+        // de los que había, por calles que no pisaste, y se pintaba para siempre. Ahora queda pendiente hasta que lleguen —23-dic-2026—)
+        const hayCalles = callesEntre([lastP, p]);
+        let r = (hayCalles && via.length && routeVia(lastP, p, via)) || null;
+        if (hayCalles && !vale(r)) r = W.route(lastP, p, maxLen) || r;
         // (la misma regla que en las pruebas —PM.pintado.decidirHueco—: ruta, emparejar, pendiente o cortar)
         const que = PM.pintado.decidirHueco ? PM.pintado.decidirHueco(r, d, dt, lastP, p, usarEmparejador()) : vale(r) ? 'ruta' : 'pendiente';
         const seguirDesde = () => { if (usarEmparejador()) { cerrarEmparejado(); pintarEmparejado(empar().leer(p, [p[0] - lastP[0], (p[1] - lastP[1]) * Math.cos(p[0] * Math.PI / 180)])); } };
@@ -994,7 +999,7 @@
   // (con la hora repartida a lo largo del hueco y en su sitio, aunque se rellene más tarde)
   function fillGap(r, a, b, ta, tb) {
     const aura = nearestLandmark(b).d <= AURA_RADIUS;
-    for (const id of r.pieces) { const pc = W.pieces[id]; if (pc) { if (S().painted[pc.id]) G.repass(pc); else G.paintPiece(pc, aura); } }
+    for (const id of r.pieces) { const pc = W.pieces[id]; if (pc) { if (S().painted[pc.id]) G.repass(pc); else G.paintPiece(pc, aura); if (S().painted[pc.id]) pintarGemelas(pc); } }   // (y la otra calzada, como en el resto del paseo)
     G.addWalk(r.len); session.st.walked += r.len;
     const tr = session.track || (session.track = []);
     const way = (r.path || []).concat([b]), pts = [];
@@ -1016,6 +1021,15 @@
     tr.splice(k, 0, ...pts);
   }
   const streetsReady = (q) => { const t = W.tiles[W.tileKeyOf(q[0], q[1])]; return !!(t && t.loaded); };
+  // ¿están cargadas las calles de todo el trayecto que pasa por estos puntos? (cada 200 m)
+  function callesEntre(pts) {
+    for (let i = 0; i < pts.length; i++) {
+      if (!streetsReady(pts[i])) return false;
+      const a = pts[i - 1], n = a ? Math.ceil(PM.geo.dist(a, pts[i]) / 200) : 0;
+      for (let k = 1; k < n; k++) if (!streetsReady(PM.geo.lerp(a, pts[i], k / n))) return false;
+    }
+    return true;
+  }
   // carga las celdas de calles entre dos puntos (y las vecinas): el camino de un hueco puede pasar por ellas
   function loadAlong(a, b) {
     const keys = new Set(), n = Math.ceil(PM.geo.dist(a, b) / 300) + 1;
@@ -1050,6 +1064,8 @@
     for (const g of pendingGaps) {
       const maxLen = PM.pintado.maxRuta(g.d), dt = (g.tb - g.ta) / 1000;
       if (!(dt > 0)) continue;   // (hueco sin un tiempo válido —guardado por una versión anterior—: no se rellena)
+      // (con calles del trayecto aún por llegar, se espera: con las de los extremos solas salía un camino que no hiciste)
+      if (!final && Date.now() - g.since < (g.noStreets ? 30 : 3) * 60000 && !callesEntre(g.noStreets ? [g.a, ...g.via, g.b] : [g.a, g.b])) { keep.push(g); continue; }
       const vale = (x) => PM.pintado.rutaValida(x, g.d, dt, g.a, g.b);
       // (por las lecturas flojas si sale un camino posible a pie; si no, el directo: el de las flojas zigzaguea con su error)
       const bus = rapidoParaTi(g.d, dt);   // (más rápido que tu paso durante más de 2 min: FOR-02)
@@ -2487,7 +2503,8 @@
         if (!a || !b) { prev = null; recentP = []; if (ep) epPinta(epSeguro(() => ep.vaciar())); continue; }
         const d = PM.geo.dist(a, b);
         if (d < 0.5) continue;
-        if (!streetsReady(a) || !streetsReady(b)) { res.falta++; prev = null; recentP = []; continue; }
+        // (sin sus calles, este trozo queda para luego; y la cadena del emparejador se cierra: si no, unía lo de antes con lo de después)
+        if (!streetsReady(a) || !streetsReady(b) || (d > 300 && d < 3000 && !callesEntre([a, b]))) { res.falta++; prev = null; recentP = []; if (ep) epPinta(epSeguro(() => ep.vaciar())); continue; }
         const rumbo = [b[0] - a[0], (b[1] - a[1]) * Math.cos(b[0] * Math.PI / 180)];
         const dt = (b[2] || 0) - (a[2] || 0);
         if (d <= 20 && ep && !emparejadorRoto) {
@@ -3284,6 +3301,7 @@
   const setW = (sel, v) => hudSet('w' + sel, sel, (e, x) => { e.style.width = x; }, String(v));
   // los porcentajes recorren todos los tramos del barrio y todas las zonas: solo si has pintado algo, cambias de sitio o pasa 1 s
   let hudV = null;
+  let hudCiu = {};
   function hudPct(id, B, city) {
     const m = S().stats.paintedM, now = Date.now();
     if (!hudV || hudV.id !== id || hudV.city !== city || hudV.m !== m || now - hudV.t > 1000) hudV = { id, city, m, t: now, pr: B ? G.barrioProgress(id) : 0, cp: city ? G.cityProgress(city) : null };
@@ -3337,7 +3355,11 @@
       // barrio, la petición no hacía nada y el % se quedaba en «calculando…» hasta cambiar de barrio
       if (bq && !done && Date.now() - ensureBT > 15000) { ensureBT = Date.now(); W.ensureBarrio(bq.id); }
       const grande = B && !done && W.barrioGrande && W.barrioGrande(bq.id);
-      const { pr, cp } = hudPct(bq && bq.id, B, t.city);
+      // la ciudad del punto donde estás (con su contorno), como en la carta y en el álbum: por la celda de 1 km, junto a un límite salía la
+      // vecina —barrio Montesa, de Esplugues, con «Cornellà» debajo (23-dic-2026)—. Cada 8 m o cada 5 s (el contorno puede llegar después)
+      if (!hudCiu.p || hudCiu.k !== t.city || Date.now() - hudCiu.t > 5000 || PM.geo.dist(hudCiu.p, pos) > 8) hudCiu = { p: pos.slice(), k: t.city, t: Date.now(), c: W.cityAt(pos) || t.city };
+      const ciudad = hudCiu.c;
+      const { pr, cp } = hudPct(bq && bq.id, B, ciudad);
       if (bq && B && S().conqueredB[bq.id]) checkRank(bq.id, pr, B);
       if (bq && B && done) checkBarrioNear(bq.id, pr, B);
       setT('#barrio-name', (bq && S().conqueredB[bq.id] ? RANKS[rankOf(bq.id)].ic + ' ' : '') + ((B && B.name) || (bq && bq.name) || t.name || 'Barrio sin explorar'));
@@ -3352,13 +3374,14 @@
         setT('#city', PM.t('Te faltan {m} para {r}', { m: PM.fmtDist(Math.ceil(falta / 10) * 10), r: meta.ic }));
         hudSet('cityT', '#city', (e, x) => { e.title = x; }, PM.t('Te faltan {m} para {r}', { m: PM.fmtDist(Math.ceil(falta / 10) * 10), r: PM.t(meta.name) }));
         document.getElementById('city').classList.add('meta');
-      } else if (t.city) {
+      } else if (ciudad) {
         document.getElementById('city').classList.remove('meta');
         if (begun) albumPisado(t);
         // (en corto, con el dato a la vista: «🏙️ Cornellà · 0,4 %»; antes «Cornellà de Llobregat · 0,…» se cortaba justo en el
         // número. El nombre entero y los km de calles, en el título)
-        setT('#city', `${S().citiesWon[t.city] ? '👑 ' : '🏙️ '}${ciudadCorta(t.city)} · ` + (cp.real ? `${PM.dec(cp.pct * 100, cp.pct < 0.01 ? 2 : 1)} %` : PM.t('midiendo…')));
-        hudSet('cityT', '#city', (e, x) => { e.title = x; }, `${t.city}${cp.real ? ` · ${PM.dec(cp.pct * 100, 2)} % de ${PM.fmtDist(cp.total)} de calles` : ''}`);
+        // (de una ciudad que solo asoma en esta celda aún no hay medida: solo su nombre)
+        setT('#city', `${S().citiesWon[ciudad] ? '👑 ' : '🏙️ '}${ciudadCorta(ciudad)}` + (cp.real ? ` · ${PM.dec(cp.pct * 100, cp.pct < 0.01 ? 2 : 1)} %` : ciudad === t.city ? ' · ' + PM.t('midiendo…') : ''));
+        hudSet('cityT', '#city', (e, x) => { e.title = x; }, `${ciudad}${cp.real ? ` · ${PM.dec(cp.pct * 100, 2)} % de ${PM.fmtDist(cp.total)} de calles` : ''}`);
       } else { document.getElementById('city').classList.remove('meta'); setT('#city', '🏙️ Localizando ciudad…'); }
     } else {
       setT('#barrio-name', 'Cargando calles…');
@@ -3772,6 +3795,7 @@
     document.querySelectorAll('#nav button.active').forEach((b) => b.classList.remove('active'));
   }
   function openSheet(title, html, navId) {
+    const bk = document.getElementById('bk-banner'); if (bk) bk.remove();   // (no debe tapar la hoja)
     const sh = $('#sheet'), body = $('#sheet .body'), bd = $('#sheet-backdrop');
     sh.classList.remove('en-ciudad', 'dragging');
     sh.style.transform = '';
@@ -4280,7 +4304,7 @@
     const obj = (o) => o && typeof o === 'object' && !Array.isArray(o);
     if (!obj(d) || d.app !== 'PintaMapa' || !obj(d.save)) return 'Este archivo no es una copia de PintaMapa';
     const s = d.save;
-    for (const k of ['painted', 'landmarks', 'heat', 'paintedByTile', 'conqueredB', 'perfectB', 'barrioNames', 'citiesWon', 'cities', 'tileNames', 'achievements', 'cardInfo', 'cardPhotos', 'barrioCards', 'cityCards', 'setsDone', 'countries', 'cityRank', 'barrioRank', 'ciudadId'])
+    for (const k of ['painted', 'landmarks', 'heat', 'paintedByTile', 'zonaCiudades', 'conqueredB', 'perfectB', 'barrioNames', 'citiesWon', 'cities', 'tileNames', 'achievements', 'cardInfo', 'cardPhotos', 'barrioCards', 'cityCards', 'setsDone', 'countries', 'cityRank', 'barrioRank', 'ciudadId'])
       if (s[k] != null && !obj(s[k])) return 'La copia está dañada (' + k + ')';
     if (s.walks != null && !Array.isArray(s.walks)) return 'La copia está dañada (walks)';
     if (s.stats != null && !obj(s.stats)) return 'La copia está dañada (stats)';
@@ -4375,6 +4399,8 @@
     if (PM.cloud.ready() || (s.stats.paintedM || 0) < 500 || Date.now() - (s.backupT || 0) < 30 * 86400000) return;
     let last = 0; try { last = +localStorage.getItem('pintamapa_bkrem') || 0; } catch (e) {}
     if (Date.now() - last < 7 * 86400000 || document.getElementById('bk-banner')) return;
+    // solo con el mapa libre: tapaba el resumen del paseo y las celebraciones (23-dic-2026). Si no lo está, se prueba más tarde
+    if (session || document.hidden || document.querySelector('#sheet.show, #celebrate.show, #sobre, #fiesta')) { setTimeout(backupReminder, 60000); return; }
     try { localStorage.setItem('pintamapa_bkrem', String(Date.now())); } catch (e) {}
     const el = document.createElement('div');
     el.id = 'bk-banner'; el.className = 'cloud-banner-like';
@@ -4712,6 +4738,7 @@
     if (profTab === 'cit') {
       const cities = {};
       for (const k in s.tileNames) { const c = s.tileNames[k].city; if (c) cities[c] = true; }
+      for (const z of Object.values(s.zonaCiudades || {})) for (const c in z || {}) cities[c] = true;
       const todas = Object.keys(cities).map((c) => [c, G.cityProgress(c)]).sort((x, y) => y[1].painted - x[1].painted);
       // (solo las ciudades donde has pintado algo: las que solo has cruzado salían a 0,00 % y llenaban la lista)
       const cl = todas.filter(([, cp]) => cp.painted > 0), sinPintar = todas.length - cl.length;

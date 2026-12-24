@@ -68,6 +68,7 @@ PM.state = (function () {
     painted: {},        // pieceId -> 1
     heat: {},           // pieceId -> veces que has vuelto a pasar (el trazo se intensifica: "tu ruta habitual")
     paintedByTile: {},  // tileKey -> metros pintados
+    zonaCiudades: {},   // tileKey -> { ciudad: metros } solo en las celdas que cruzan un límite municipal
     landmarks: {},      // id -> {t, name, kind, emoji, rarity, visits, last}
     conquered: {},      // (antiguo, por cuadrícula)
     conqueredB: {},     // barrio real -> fecha de conquista
@@ -279,7 +280,7 @@ PM.game = (function () {
     if (!calma) markActiveDay();
     if (PM.profile === 'real' && PM.cloud && PM.cloud.allowed()) s.pendingGeo[piece.id] = piece.pts.map((q) => [+q[0].toFixed(6), +q[1].toFixed(6)]);   // (solo para subirlo a la nube)
     if (piece.trail) s.stats.trailM = (s.stats.trailM || 0) + piece.len;
-    if (!piece.trail) s.paintedByTile[piece.tile] = (s.paintedByTile[piece.tile] || 0) + piece.len;   // senderos: no cuentan para el %
+    if (!piece.trail) { apuntaCiudad(piece); s.paintedByTile[piece.tile] = (s.paintedByTile[piece.tile] || 0) + piece.len; }   // senderos: no cuentan para el %
     s.stats.paintedM += piece.len;
     const now = Date.now();
     if (!calma) { combo++; lastPaintT = now; if (combo > s.stats.bestCombo) s.stats.bestCombo = combo; }
@@ -311,7 +312,7 @@ PM.game = (function () {
     s.painted[piece.id] = 1;
     if (de && lastPass[de.id]) lastPass[piece.id] = lastPass[de.id];
     if (PM.profile === 'real' && PM.cloud && PM.cloud.allowed()) s.pendingGeo[piece.id] = piece.pts.map((q) => [+q[0].toFixed(6), +q[1].toFixed(6)]);
-    s.paintedByTile[piece.tile] = (s.paintedByTile[piece.tile] || 0) + piece.len;
+    apuntaCiudad(piece); s.paintedByTile[piece.tile] = (s.paintedByTile[piece.tile] || 0) + piece.len;
     s.stats.paintedM += piece.len;
     emit('painted', { piece, pts: 0, combo, mult: comboMult(), aura: false, gemela: true });
     checkTile(piece.tile);
@@ -346,6 +347,31 @@ PM.game = (function () {
   function checkTile(key) {
     const t = PM.world.tiles[key];
     if (t && t.city) checkCity(t.city);
+    for (const c in (S().zonaCiudades || {})[key] || {}) if (!t || c !== t.city) checkCity(c);
+  }
+
+  // Los metros de una celda de 1 km son de la ciudad que le da nombre… salvo si la cruza un límite municipal: ahí, cada calle cuenta para
+  // la suya (el contorno). Antes, lo pintado en el borde de Esplugues sumaba en el % de Cornellà y Esplugues salía con 0,00 % (23-dic-2026)
+  const ciudadDe = (pc) => (PM.world.cityAt && pc.pts && pc.pts.length ? PM.world.cityAt(pc.pts[pc.pts.length >> 1]) : null);
+  const ciudadCelda = (k) => { const t = PM.world.tiles[k], n = (S().tileNames || {})[k]; return (t && t.city) || (n && n.city) || null; };
+  function apuntaCiudad(pc) {   // (antes de sumar la calle a su celda)
+    const s = S(), zc = s.zonaCiudades || (s.zonaCiudades = {}), k = pc.tile, tc = ciudadCelda(k), c = ciudadDe(pc) || tc, antes = s.paintedByTile[k] || 0;
+    if (!c || !tc || (!zc[k] && c === tc)) return;
+    const z = zc[k] || (zc[k] = antes > 0 ? { [tc]: antes } : {});
+    z[c] = (z[c] || 0) + pc.len;
+  }
+  function repartirZona(key) {   // (con sus calles delante; si aún no han llegado los contornos y todo sale de la misma, se deja lo que hubiera)
+    const s = S(), t = PM.world.tiles[key], tc = ciudadCelda(key), z = {};
+    if (!t || !t.pieces || !tc) return;
+    for (const pc of t.pieces) if (!pc.trail && s.painted[pc.id]) { const c = ciudadDe(pc) || tc; z[c] = (z[c] || 0) + pc.len; }
+    if (Object.keys(z).some((c) => c !== tc)) (s.zonaCiudades || (s.zonaCiudades = {}))[key] = z;
+  }
+  // los metros pintados en una celda que son de esa ciudad (el reparto es una proporción: el total manda)
+  function metrosDe(k, city) {
+    const s = S(), m = s.paintedByTile[k] || 0, z = (s.zonaCiudades || {})[k];
+    if (!z) return ciudadCelda(k) === city ? m : 0;
+    let suma = 0; for (const c in z) suma += z[c];
+    return suma > 0 ? m * (z[city] || 0) / suma : 0;
   }
 
   // ---------------- Barrios reales ----------------
@@ -374,6 +400,7 @@ PM.game = (function () {
   function recontarZona(key) {
     const s = S(), t = PM.world.tiles[key];
     if (!t || !t.loaded || !t.pieces) return 0;
+    repartirZona(key);
     let m = 0;
     for (const pc of t.pieces) if (!pc.trail && s.painted[pc.id]) m += pc.len;
     const antes = s.paintedByTile[key] || 0;
@@ -426,7 +453,8 @@ PM.game = (function () {
       loadedTotal += t.total;
     }
     for (const k in s.tileNames) if (s.tileNames[k] && s.tileNames[k].city === city) keys.add(k);
-    for (const k of keys) painted += s.paintedByTile[k] || 0;
+    for (const k in s.zonaCiudades || {}) if (s.zonaCiudades[k] && s.zonaCiudades[k][city]) keys.add(k);
+    for (const k of keys) painted += metrosDe(k, city);
     // (las «zonas a evitar» se retiraron: antes, si quedaba alguna guardada, aquí se recorrían TODOS los tramos
     // cargados por cada calle pintada)
     const real = s.cities[city] && s.cities[city].total;

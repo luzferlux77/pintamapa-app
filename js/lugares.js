@@ -49,6 +49,7 @@
     WORLD_FAMOUS: 15,                                                // idiomas: entra siempre (lo legendario por fama no se queda fuera por un tope: la plaza de Sant Jaume)
     GRID: 0.0015,                                                    // celda del índice de separación (~160 m)
     MAIN_CHURCH_M: 800,
+    MONTON: 4,                                                       // tantas fichas en el mismo punto exacto: la posición es la del conjunto
   };
 
   // ---------------- Qué es cada sitio ----------------
@@ -711,6 +712,32 @@
       drop.set(u.id, 'es la institución: sale su edificio, ' + ed.name); dup.set(u.id, ed.id);
       if (u.must && !ed.must) { ed._mustEd = true; ed.must = true; }
       if (u.oblig && !ed.oblig) { ed._obligEd = true; ed.oblig = true; }
+    }
+    // 1c) y 1d), solo entre fichas de Wikidata y nunca con lo conquistado, lo añadido o revisado a mano, un imprescindible o lo que cita
+    // una guía (repaso del 23-dic-2026)
+    const intocable = (x) => cap.get(x) || x.oblig || x.must || x.revisado || x.guia > 0;
+    const wdGrid = new Map(), puntos = new Map();
+    for (const lm of all) {
+      if (!lm.fromWd || drop.has(lm.id)) continue;
+      gridAdd(wdGrid, lm);
+      const k = lm.pos[0].toFixed(5) + ',' + lm.pos[1].toFixed(5); (puntos.get(k) || puntos.set(k, []).get(k)).push(lm);
+    }
+    // 1c) un MONTÓN: 4 fichas o más en el mismo punto exacto. Esa coordenada es la del conjunto —36 tumbas de Luxor, las puertas de
+    // Nápoles en el centro de la ciudad, 5 barcos de Lucerna—: no se sabe dónde está cada una y salían todas las cartas encima unas de
+    // otras. Se queda la mejor (y las épicas y legendarias)
+    for (const g of puntos.values()) {
+      if (g.length < C.MONTON) continue;
+      const jefe = g.slice().sort((x, y) => (intocable(y) ? 1 : 0) - (intocable(x) ? 1 : 0) || (y.valor || 0) - (x.valor || 0) || y.prio - x.prio || byId(x, y))[0];
+      for (const lm of g) if (lm !== jefe && !intocable(lm) && !(lm.nivel >= NIVEL_MIN.epico)) drop.set(lm.id, 'en el mismo punto que otros ' + (g.length - 1) + ' (posición sin precisar): sale ' + jefe.name);
+    }
+    // 1d) una PARTE catalogada de otro edificio: «Patrimonio» corriente, a menos de 30 m, cuyo nombre contiene el del otro (el órgano de
+    // la Madeleine, el «edificio del Museo de Arte Contemporáneo de Teherán»). La carta es la del edificio. En una plaza, una calle,
+    // un parque o una estación no: la casa del número 3 de la plaza es otra cosa que la plaza
+    for (const lm of all) {
+      if (!lm.fromWd || drop.has(lm.id) || intocable(lm) || lm.kind !== 'Patrimonio' || lm.nivel >= NIVEL_MIN.raro) continue;
+      const todo = near(wdGrid, lm, 30, (o) => o !== lm && !drop.has(o.id) && !/^(Plaza|Calle emblemática|Parque|Estación|Comercio emblemático)$/.test(o.kind) &&
+        (o.nivel > lm.nivel || (o.nivel === lm.nivel && o.kind !== 'Patrimonio')) && o._n.length > 5 && o._n !== lm._n && contenido(o._n, lm._n) && d2(o, lm) < 900 && o);
+      if (todo) { drop.set(lm.id, 'es parte de ' + todo.name); dup.set(lm.id, todo.id); }
     }
     // 2) de más importante a menos: cada uno entra si no tiene otro ya elegido demasiado cerca y queda cupo
     //    (los icónicos entran siempre y no se tapan entre ellos; lo conquistado, siempre)
