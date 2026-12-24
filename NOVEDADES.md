@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.78 · 24 de diciembre de 2026
+- Repaso general: un autobús lento ya no pinta calles, los huecos largos de GPS esperan a tener las calles, cada calle cuenta para su ciudad, sin fichas amontonadas, posiciones corregidas y 1.743 lugares más
+
 ## v0.9.77 · 23 de diciembre de 2026
 - Los sobres se abren sin tirones: se preparan mientras corre la cuenta atrás. Y más lugares, empezando por los alrededores de Barcelona, Cornellà y Málaga.
 
