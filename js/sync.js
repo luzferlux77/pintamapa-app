@@ -142,14 +142,14 @@ PM.cloud = (function () {
       // De qué versión es la imagen que hay en ESTE móvil (fr_: id → t). Las fotos de antes se apuntan con la versión que
       // dice la partida AHORA, antes de juntarla con la de la nube: si la nube trae otra más nueva, se nota y se baja
       const fr = cfg['fr_' + slug] || (cfg['fr_' + slug] = {}), fi = cfg['fi_' + slug] || (cfg['fi_' + slug] = {});
-      for (const [id, v] of Object.entries(PM.state.data.cardPhotos || {})) if (v && fr[id] == null && PM.cards) { try { if (await PM.cards.getPhoto(id, true)) fr[id] = v.t || 0; } catch (e) { /* almacén ilegible: se mira otro día */ } }
+      for (const [id, v] of Object.entries(PM.apuntesFoto(PM.state.data))) if (v && fr[id] == null && PM.cards) { try { if (await PM.cards.getPhoto(id, true)) fr[id] = v.t || 0; } catch (e) { /* almacén ilegible: se mira otro día */ } }
       saveCfg();
-      const bajarPend = () => Object.entries(PM.state.data.cardPhotos || {}).some(([id, v]) => v && v.up && v.up >= (v.t || 0) && fr[id] !== (v.t || 0));
+      const bajarPend = () => Object.entries(PM.apuntesFoto(PM.state.data)).some(([id, v]) => v && v.up && v.up >= (v.t || 0) && fr[id] !== (v.t || 0));
       // Fotos propias de los cromos (cifradas igual), ANTES que la partida: así la marca de «subida» (up) viaja en esta misma
       // copia. Antes se subían después y la nube no se enteraba hasta la copia siguiente: un móvil nuevo no bajaba esas fotos.
       // Y cada foto por su cuenta: una que falla se reintenta en la próxima copia sin tumbar el resto (informe de Gemini, 20-nov-2026)
       let fotosMal = 0;
-      for (const [id, v] of Object.entries(PM.state.data.cardPhotos || {})) {
+      for (const [id, v] of Object.entries(PM.apuntesFoto(PM.state.data))) {
         if (!v || (v.up && v.up >= (v.t || 0))) continue;
         // (la versión que se sube es la de ahora: si mientras se sube cambias la foto, la nueva queda pendiente. Antes se
         // apuntaba «subida» con la hora del final y la foto nueva no llegaba nunca a la nube)
@@ -161,7 +161,7 @@ PM.cloud = (function () {
           const path = base + 'fotos/' + (await photoName(id, pass)) + '.json';
           const cur = await readRaw(path, token);
           await write(path, await encrypt(await getKey(), { id, img: small }), cur && cur.sha, 'foto', token);
-          const ahora = (PM.state.data.cardPhotos || {})[id] || v;
+          const ahora = PM.apuntesFoto(PM.state.data)[id] || v;
           ahora.up = Math.max(tSube, 1); fr[id] = tSube; saveCfg(); PM.state.save();
         } catch (e) {
           if (e && (e.status === 401 || e.status === 403)) throw e;   // (la clave no vale: eso sí para la copia)
@@ -235,7 +235,7 @@ PM.cloud = (function () {
       // Cola: las pendientes (sin imagen aquí, o con una versión que no es la de la nube), empezando por las que llevan más
       // tiempo sin intentarse (fi_: id → último intento). Antes se pedían siempre las primeras 15: si fallaban, las demás
       // no llegaban nunca; y una imagen vieja se daba por buena porque «ya había una»
-      const cola = Object.entries(PM.state.data.cardPhotos || {}).filter(([id, v]) => PM.cards && v && v.up && v.up >= (v.t || 0) && fr[id] !== (v.t || 0))
+      const cola = Object.entries(PM.apuntesFoto(PM.state.data)).filter(([id, v]) => PM.cards && v && v.up && v.up >= (v.t || 0) && fr[id] !== (v.t || 0))
         .sort((a, b) => (fi[a[0]] || 0) - (fi[b[0]] || 0) || (a[0] < b[0] ? -1 : 1));
       for (const [id, v] of cola.slice(0, 15)) {
         fi[id] = Date.now();
@@ -244,7 +244,7 @@ PM.cloud = (function () {
         try {
           const r = await readRaw(base + 'fotos/' + (await photoName(id, pass)) + '.json', token);
           const o = r && await decrypt(key, r.data);
-          const sigue = ((PM.state.data.cardPhotos || {})[id] || {}).t === v.t;
+          const sigue = (PM.apuntesFoto(PM.state.data)[id] || {}).t === v.t;
           if (sigue && o && o.id === id && typeof o.img === 'string' && o.img.startsWith('data:image/')) {
             const escrita = await PM.cards.putPhoto(id, o.img, rev != null ? { siRev: rev } : undefined);
             if (escrita !== false) { fr[id] = tPide; delete fi[id]; }

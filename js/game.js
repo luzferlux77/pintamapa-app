@@ -82,6 +82,7 @@ PM.state = (function () {
     achievements: {},
     cardInfo: {},       // cromos: foto/texto de Wikipedia por monumento
     cardPhotos: {},     // cromos con foto propia (la imagen está en el móvil)
+    portadas: {},       // portada elegida de cada álbum: ciudad -> {t, uso: 'auto'|'lm'|'foto', lm, foto: {id, t, up}} (la imagen, con las de los cromos)
     barrioCards: {},    // cromos de barrio: silueta de sus calles pintadas
     cityCards: {},      // cromos de ciudad (70 %)
     setsDone: {},       // colecciones temáticas: nivel conseguido (1 bronce, 2 plata, 3 oro)

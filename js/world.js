@@ -1984,7 +1984,7 @@ PM.world = (function () {
         if (c.c[0] + dLat < s || c.c[0] - dLat > n || c.c[1] + dLon < w || c.c[1] - dLon > e) continue;
         const d = await albumArchivo(c.q, c.t);
         if (!d) continue;
-        if (c.q === ci.q) out.portada = d.portada;
+        if (c.q === ci.q) { out.portada = d.portada; out.pa = d.pa || null; }
         out.parcial = false; if (d.oficial) out.oficial = true;
         for (const x of d.l) if (c.q === ci.q && d.contorno ? !x[10] : inCity([x[4], x[5]], ci)) poner({ q: x[0], name: x[1], emoji: x[2], kind: x[3], pos: [x[4], x[5]], bi: barrio(d.b[x[6]], (d.d || [])[x[6]]), rarity: x[7], must: !!x[8], extra: !!x[9], nivel: L.deAlbum(x).nivel });
       }
@@ -2004,7 +2004,7 @@ PM.world = (function () {
       const c = (await preIdx()).find((x) => rq ? x.q === rq : normNom(x.name) === nom && mias.some((lm) => PM.geo.dist(lm.pos, x.c) <= x.r * 1000));
       const d = c && await albumArchivo(c.q, c.t);
       if (d) {
-        out.portada = d.portada; out.parcial = false; if (d.oficial) out.oficial = true;
+        out.portada = d.portada; out.pa = d.pa || null; out.parcial = false; if (d.oficial) out.oficial = true;
         for (const x of d.l) if (!d.contorno || !x[10]) poner({ q: x[0], name: x[1], emoji: x[2], kind: x[3], pos: [x[4], x[5]], bi: barrio(d.b[x[6]], (d.d || [])[x[6]]), rarity: x[7], must: !!x[8], extra: !!x[9], nivel: L.deAlbum(x).nivel });
       }
       if (mias.length) ensureCity(mias[0].pos[0], mias[0].pos[1]);   // (y se pide el contorno: el álbum se rehace al llegar)

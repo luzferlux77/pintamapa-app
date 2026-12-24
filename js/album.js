@@ -119,6 +119,18 @@ PM.album = (function () {
     estilos();
     const cache = new Map();
     const datos = (id) => { if (!cache.has(id)) cache.set(id, Promise.resolve().then(() => opts.datos(id)).catch(() => null)); return cache.get(id); };
+    // La portada: la que hayas elegido para esa ciudad (una de tus cartas o una foto tuya) o, si no, la del lugar más significativo
+    async function portadaDe(city, A) {
+      const p = (S().portadas || {})[city], id = p && (p.uso === 'foto' ? p.foto && p.foto.id : p.uso === 'lm' ? p.lm : null);
+      let u = null;
+      if (id && opts.imagen) { try { u = await opts.imagen(id); } catch (e) { u = null; } }
+      return u || (A && A.portada) || null;
+    }
+    const elegida = (city) => { const p = (S().portadas || {})[city]; return !!(opts.imagen && p && (p.uso === 'foto' || p.uso === 'lm')); };
+    const ponPortada = (el, city, A) => {
+      if (!elegida(city)) { el.setAttribute('style', fondo(A.portada)); return; }
+      portadaDe(city, A).then((u) => { if (el.isConnected) el.setAttribute('style', fondo(u)); });
+    };
     let obs = null, navSeq = 0, tq = null, scrollEl = null, onScroll = null;
 
     const limpiarScroll = () => {
@@ -196,7 +208,7 @@ PM.album = (function () {
           let A = null; try { A = await W().albumDe(city); } catch (e) { A = null; }
           if (seq !== navSeq || !el.isConnected || !A) continue;
           const E = enlazar(A, S().landmarks, city), [mg, mn] = cuantos(E.principal.filter((e) => e.must));
-          el.querySelector('.ab-mini').setAttribute('style', fondo(A.portada));
+          ponPortada(el.querySelector('.ab-mini'), city, A);
           el.querySelector('.ab-fc').innerHTML = `${PM.fmtNum(E.got)}<small>/${PM.fmtNum(E.total)}</small>`;
           el.querySelector('.ab-bar em').style.width = (E.total ? Math.min(100, E.got / E.total * 100) : 0) + '%';
           el.querySelector('.ab-fs').textContent = `${pctDe(E.got, E.total)} %` + (mn ? ` · ★ ${mg}/${mn}` : '') + (E.got >= E.total && E.total ? ' · 🏅' : '');
@@ -276,7 +288,8 @@ PM.album = (function () {
       const chip = (m, txt) => `<button class="ab-chip ${st.modo === m ? 'on' : ''}" data-m="${m}" aria-pressed="${st.modo === m}">${txt}</button>`;
       box.innerHTML = `
         <div class="ab-barra"><button class="ab-atras" aria-label="${esc(PM.t('Volver a los álbumes'))}">‹</button><b translate="no">${esc(city)}</b><span>${PM.fmtNum(E.got)}<small>/${PM.fmtNum(E.total)}</small></span>${opts.cerrar ? `<button class="ab-cerrar" aria-label="${esc(PM.t('Cerrar'))}">✕</button>` : ''}</div>
-        <div class="ab-cab" style="${fondo(A.portada)}"><div class="ab-velo"></div>
+        <div class="ab-cab" style="${elegida(city) ? '' : fondo(A.portada)}"><div class="ab-velo"></div>
+          ${opts.cambiarPortada ? `<button class="ab-camb" type="button" aria-label="${esc(PM.t('Cambiar portada'))}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 16.5 4.6-4.4a1.5 1.5 0 0 1 2.1 0l5.3 5.2"/><path d="m14 14.6 1.6-1.5a1.5 1.5 0 0 1 2.1 0l3 2.9"/><circle cx="15.8" cy="9.2" r="1.3"/></svg></button>` : ''}
           <div class="ab-tit"><small>${PM.t('Álbum de')}</small><b translate="no" class="${city.length > 14 ? 'largo' : ''}">${esc(city)}</b></div></div>
         <div class="ab-cifras"><b>${pct}<small> %</small></b><div><i class="ab-bar"><em style="width:${ancho}%"></em></i>
           <span>${PM.t('{a} de {b} lugares', { a: PM.fmtNum(E.got), b: PM.fmtNum(E.total) })}${mn ? ` · ★ ${PM.t('{a} de {b} imprescindibles', { a: mg, b: mn })}` : ''}${extraTxt}</span></div></div>
@@ -293,6 +306,9 @@ PM.album = (function () {
         <div class="ab-lista"></div>
         <button class="ab-top" type="button" aria-label="${esc(PM.t('Subir arriba'))}" hidden>↑</button>`;
 
+      if (elegida(city)) ponPortada(box.querySelector('.ab-cab'), city, A);
+      const camb = box.querySelector('.ab-camb');
+      if (camb) camb.addEventListener('click', () => opts.cambiarPortada(city, A, () => { const cab = box.querySelector('.ab-cab'); if (cab && seq === navSeq) ponPortada(cab, city, A); }));
       box.querySelector('.ab-atras').addEventListener('click', () => { clearTimeout(tq); inicio(); arriba(true); });
       const btnX = box.querySelector('.ab-cerrar'); if (btnX) btnX.addEventListener('click', () => opts.cerrar());
       const fbtn = box.querySelector('.ab-fbtn'), rarsEl = box.querySelector('.ab-rars');
@@ -550,6 +566,10 @@ PM.album = (function () {
     .ab-barra span { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; } .ab-barra span small { color: var(--muted); font-weight: 700; }
     .ab-cab { position: relative; height: 112px; margin: 10px 0 0; border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, var(--paint, #2563eb), #111827) center / cover no-repeat; }
     .ab-cab[style*="background-image"] { background-size: cover; background-position: center; }
+    .ab-camb { position: absolute; top: 4px; right: 4px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+    .ab-camb::before { content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: 50%; background: rgba(10,14,24,.55); }
+    .ab-camb:active::before { background: rgba(10,14,24,.8); }
+    .ab-camb:focus-visible { outline: 3px solid #fff; outline-offset: -4px; border-radius: 50%; }
     .ab-velo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,14,24,0) 28%, rgba(10,14,24,.72) 100%); }
     .ab-tit { position: absolute; left: 0; right: 10px; bottom: 10px; color: #fff; }
     .ab-tit small { display: block; margin: 0 0 2px 14px; font-size: 12px; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.7); }

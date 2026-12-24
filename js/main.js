@@ -3859,6 +3859,7 @@
     // (y las capas que se crean y se quitan: «¡Nuevo álbum!», la fiesta de nivel o de rango y el sobre de cartas —auditoría
     // v0.9.27, REV-03—)
     poner(document.querySelector('#ab-nuevo #ab-luego'), (el) => el.click(), true);
+    poner(document.querySelector('#ab-portada .pt-x'), (el) => el.click(), true);
     poner(document.querySelector('#foto-editor #fe-cancel'), (el) => el.click(), true);
     poner(document.querySelector('#bv .bv-salta'), (el) => el.click(), true);
     poner(document.querySelector('#fiesta .fz-go'), (el) => el.click(), true);
@@ -4223,16 +4224,17 @@
     // imagen —fotoRev—), no se sabe de cuál es lo leído: se vuelve a leer. Antes se daba por hecho que lo leído era la nueva
     // y la copia podía llevar la hora nueva con la imagen vieja (informe de Codex, 17-nov-2026). Si no cuadra ni a la
     // tercera, cuenta como no leída y se avisa (la copia no se da por completa)
-    const rev = (id) => (PM.cards.fotoRev ? PM.cards.fotoRev(id) : 0), hora = (id) => ((S().cardPhotos || {})[id] || {}).t;
-    for (const id of Object.keys(save.cardPhotos || {})) {
+    const rev = (id) => (PM.cards.fotoRev ? PM.cards.fotoRev(id) : 0), hora = (id) => (PM.apuntesFoto(S())[id] || {}).t;
+    const apuntes = PM.apuntesFoto(save);   // (las de los cromos y las de las portadas de los álbumes)
+    for (const id of Object.keys(apuntes)) {
       let p = null, err = false, cuadra = false;
       for (let i = 0; i < 3 && !(p && cuadra); i++) {
         const r0 = rev(id), t0 = hora(id);
         try { p = await PM.cards.getPhoto(id, true); err = false; } catch (e) { p = null; err = true; continue; }
         if (!p) break;   // (no hay imagen en este móvil)
         cuadra = rev(id) === r0 && hora(id) === t0;
-        const ahora = (S().cardPhotos || {})[id];
-        if (cuadra && ahora && ahora.t !== save.cardPhotos[id].t) save.cardPhotos[id] = JSON.parse(JSON.stringify(ahora));
+        const ahora = PM.apuntesFoto(S())[id];
+        if (cuadra && ahora && ahora.t !== apuntes[id].t) Object.assign(apuntes[id], JSON.parse(JSON.stringify(ahora)));
       }
       if (p && cuadra) photos[id] = p; else if (p || err) fallidas.push(id); else sinFoto.push(id);
     }
@@ -4304,7 +4306,7 @@
     const obj = (o) => o && typeof o === 'object' && !Array.isArray(o);
     if (!obj(d) || d.app !== 'PintaMapa' || !obj(d.save)) return 'Este archivo no es una copia de PintaMapa';
     const s = d.save;
-    for (const k of ['painted', 'landmarks', 'heat', 'paintedByTile', 'zonaCiudades', 'conqueredB', 'perfectB', 'barrioNames', 'citiesWon', 'cities', 'tileNames', 'achievements', 'cardInfo', 'cardPhotos', 'barrioCards', 'cityCards', 'setsDone', 'countries', 'cityRank', 'barrioRank', 'ciudadId'])
+    for (const k of ['painted', 'landmarks', 'heat', 'paintedByTile', 'zonaCiudades', 'conqueredB', 'perfectB', 'barrioNames', 'citiesWon', 'cities', 'tileNames', 'achievements', 'cardInfo', 'cardPhotos', 'barrioCards', 'cityCards', 'setsDone', 'countries', 'cityRank', 'barrioRank', 'ciudadId', 'portadas'])
       if (s[k] != null && !obj(s[k])) return 'La copia está dañada (' + k + ')';
     if (s.walks != null && !Array.isArray(s.walks)) return 'La copia está dañada (walks)';
     if (s.stats != null && !obj(s.stats)) return 'La copia está dañada (stats)';
@@ -4340,7 +4342,7 @@
   async function importData(d) {
     const bad = copiaRota(d);
     if (bad) throw new Error(bad);
-    const cur = S(), fotosAntes = Object.assign({}, cur.cardPhotos || {}), merged = PM.merge(PM.limpiarPartida(d.save), cur);
+    const cur = S(), fotosAntes = PM.apuntesFoto(cur), merged = PM.merge(PM.limpiarPartida(d.save), cur);
     PM.state.replace(Object.assign({}, merged, { session: cur.session, pendingGeo: Object.assign({}, d.save.pendingGeo || {}, cur.pendingGeo || {}) }));
     if (!PM.state.flush()) {
       // (sin esto, la importación «fallida» se quedaba en la partida abierta y el siguiente guardado la escribía igualmente)
@@ -4349,7 +4351,7 @@
     }
     const res = { fotos: 0, formas: 0 };
     // fotos: solo la imagen de la versión que ha ganado (una copia vieja no pisa una foto más reciente de este móvil)
-    const suya = (d.save && d.save.cardPhotos) || {};
+    const suya = PM.apuntesFoto(d.save);
     for (const [id, img] of Object.entries(d.photos || {})) {
       const mia = fotosAntes[id];
       if (mia && ((suya[id] && suya[id].t) || 0) < (mia.t || 0)) continue;

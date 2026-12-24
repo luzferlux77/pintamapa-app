@@ -3,7 +3,7 @@
 (function (root) {
   // Ciudades: la clave es el nombre visible y s.ciudadId la liga a su Q de Wikidata. Cambiar la clave de una ciudad en toda
   // la partida (zonas, cartas, cromos y lo que va por ciudad)
-  const POR_CIUDAD = ['cities', 'citiesWon', 'cityRank', 'albumes', 'countries', 'cityCards', 'ciudadId'];
+  const POR_CIUDAD = ['cities', 'citiesWon', 'cityRank', 'albumes', 'countries', 'cityCards', 'ciudadId', 'portadas'];
   function renombrarCiudad(s, de, a) {
     for (const k of ['tileNames', 'landmarks', 'barrioCards']) for (const r of Object.values(s[k] || {})) if (r && r.city === de) r.city = a;
     for (const z of Object.values(s.zonaCiudades || {})) if (z && z[de]) { z[a] = (z[a] || 0) + z[de]; delete z[de]; }
@@ -65,6 +65,16 @@
       const o = out.cardPhotos[id];
       if (!o || typeof o !== 'object' || (v.t || 0) > (o.t || 0)) out.cardPhotos[id] = v;
       else if ((v.t || 0) === (o.t || 0)) { const up = Math.max(o.up || 0, v.up || 0); out.cardPhotos[id] = up ? Object.assign({}, v, { up }) : v; }
+    }
+    // portadas elegidas: la última elección de cada ciudad; y tu foto de portada, la más reciente (con su marca de «ya subida»)
+    out.portadas = Object.assign({}, a.portadas || {});
+    for (const [c, v] of Object.entries(b.portadas || {})) {
+      const o = out.portadas[c];
+      if (!v || typeof v !== 'object') continue;
+      if (!o || typeof o !== 'object') { out.portadas[c] = v; continue; }
+      const g = (v.t || 0) >= (o.t || 0) ? v : o, fo = o.foto, fv = v.foto;
+      const f = !fo ? fv : !fv ? fo : (fv.t || 0) > (fo.t || 0) ? fv : (fv.t || 0) < (fo.t || 0) || fv.id !== fo.id ? fo : Object.assign({}, fv, Math.max(fo.up || 0, fv.up || 0) ? { up: Math.max(fo.up || 0, fv.up || 0) } : {});
+      out.portadas[c] = Object.assign({}, g, f ? { foto: f } : {});
     }
     // país de cada ciudad: se juntan (antes se perdían los de una de las dos partidas)
     out.countries = Object.assign({}, a.countries || {});

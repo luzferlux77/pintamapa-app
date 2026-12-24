@@ -687,7 +687,9 @@
         PM.album.usar({ save: () => A.s, albumDe: albumWeb });
         $('#alb-fs').addEventListener('click', () => pantallaAlbum(true));
         const irA = (e) => { if (!e || !Array.isArray(e.pos) || e.pos.length < 2) return; pantallaAlbum(false); $('#bigmap').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); map.flyTo({ center: ll(e.pos), zoom: 17 }); };
-        albVista = PM.album.montar($('#album-box'), { datos: cardData, abrir: openCard, irA, pegada: pegarFoto });
+        albVista = PM.album.montar($('#album-box'), { datos: cardData, abrir: openCard, irA, pegada: pegarFoto,
+          // (la portada que elegiste en el móvil: tu foto, de la nube, o la de una de tus cartas)
+          imagen: async (id) => ((/^portada:/.test(id) || (A.s.cardPhotos || {})[id]) && await ownPhoto(id)) || ((A.s.cardInfo || {})[id] || {}).img || null });
       }
       P.querySelectorAll('.walk').forEach((el) => el.addEventListener('click', () => showWalk(walks[+el.dataset.i], el)));
       P.querySelectorAll('[data-per]').forEach((b) => b.addEventListener('click', () => { actPeriod = b.dataset.per; drawPanel(); }));

@@ -19,9 +19,12 @@ PM.cards = (function () {
     const th = j.thumbnail && j.thumbnail.source;
     const ow = j.originalimage && j.originalimage.width;   // Wikimedia solo sirve tamaños estándar (960 sí, 800 no)
     const img = th && /\/\d+px-/.test(th) && ow > 960 ? th.replace(/\/\d+px-/, '/960px-') : (j.originalimage && j.originalimage.source) || th || null;
-    return { text: short(j.extract), img,
+    return { text: short(j.extract), img: libre(img),
       thumb: j.thumbnail && j.thumbnail.source, url: j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page, lang };
   }
+  // Solo fotos con licencia libre: las de Wikimedia Commons lo son todas; algunas Wikipedias guardan además fotos «con derechos,
+  // solo para su artículo» (/wikipedia/en/…), y esas no son para las cartas
+  function libre(u) { return u && /\/wikipedia\/commons\//.test(u) ? u : null; }
   // las cartas se cuentan en el idioma elegido: su Wikipedia, su descripción de Wikidata, su barrio…
   const LANG = () => (PM.i18n && PM.i18n.lang) || 'es';
   const commonsFile = (f) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f)}?width=960`;
@@ -33,8 +36,10 @@ PM.cards = (function () {
     const p18 = e.claims && e.claims.P18 && e.claims.P18[0].mainsnak.datavalue && e.claims.P18[0].mainsnak.datavalue.value;
     const ds = e.descriptions || {}, desc = (ds[L] || {}).value || null;   // «biblioteca pública de Barcelona»…
     // (sin artículo en el idioma: el de otro sirve para la FOTO)
-    const otro = ['eswiki', 'cawiki', 'enwiki', 'frwiki', 'itwiki', 'dewiki'].find((x) => sl[x]);
-    return { lang: site ? L : null, title: site ? sl[site].title : null, img: p18 ? commonsFile(p18) : null, desc,
+    const otro = ['eswiki', 'cawiki', 'enwiki', 'frwiki', 'itwiki', 'dewiki'].find((x) => sl[x]) || Object.keys(sl).find((x) => /^[a-z]{2,3}wiki$/.test(x));
+    const p373 = e.claims && e.claims.P373 && e.claims.P373[0].mainsnak.datavalue && e.claims.P373[0].mainsnak.datavalue.value;
+    const cat = p373 || (sl.commonswiki && /^Category:/.test(sl.commonswiki.title) ? sl.commonswiki.title.slice(9) : null);
+    return { cat, archivo: p18 || null, lang: site ? L : null, title: site ? sl[site].title : null, img: p18 ? commonsFile(p18) : null, desc,
       otro: otro ? [otro.replace('wiki', ''), sl[otro].title] : null };
   }
   // (con las letras de cualquier alfabeto: un nombre en japonés o árabe se quedaba sin palabras y nunca encontraba su foto ni
@@ -74,11 +79,47 @@ PM.cards = (function () {
     }
     return null;
   }
+  // ---------- Fotos de Wikimedia Commons (todas con licencia libre), con su autor ----------
+  const COMMONS = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Cextmetadata&iiextmetadatafilter=Artist%7CLicenseShortName&iiurlwidth=960';
+  // lo que no sirve de foto de un sitio: planos, escudos, carteles, detalles, interiores…
+  const FOTO_NO = /(logo|escudo|escut|coat[ _-]?of[ _-]?arms|flag|bandera|\bmap|\bmapa|\bplan[oas]?\b|sign\b|placa|plaque|plaqueta|cartel|locator|blas[oó]n|\bseal\b|emblem|diagram|dibujo|dibuix|drawing|scan|\bpdf\b|portrait|retrat|sello|stamp|\bqr\b|document|audio)/i;
+  const FOTO_PEOR = /(interior|inside|detail|detall|innen|dins|int[eé]rieur|sostre|techo|ceiling|altar|retaul|retablo|organ|orgue|vitral|vidriera|window|finestra|ventana|clau|key|gargol|capitel|capitell|night|noche|\bnit\b|obras|obres)/i;
+  const FOTO_MEJOR = /(fa[cç]ade|fa[cç]ana|fachada|exterior|frontal|general|vista|panor|view)/i;
+  const quitaHTML = (h) => { try { return (new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim(); } catch (e) { return String(h || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); } };
+  // «Foto: Autora · CC BY-SA 4.0 · Wikimedia Commons» (la licencia pide decir de quién es)
+  function creditoFoto(ii) {
+    const m = (ii && ii.extmetadata) || {}, a = quitaHTML(m.Artist && m.Artist.value).slice(0, 48), l = quitaHTML(m.LicenseShortName && m.LicenseShortName.value).slice(0, 24);
+    return 'Foto: ' + [a, l, 'Wikimedia Commons'].filter(Boolean).join(' · ');
+  }
+  // La mejor de unas cuantas fotos: una vista del sitio, de tamaño decente y ni muy alargada ni muy alta. (Puro: tests/robustez.mjs)
+  function mejorFoto(pages, name) {
+    const mias = new Set(propias(name || ''));
+    let mejor = null, mp = -1e9;
+    for (const p of pages || []) {
+      const ii = p && p.imageinfo && p.imageinfo[0], t = String((p && p.title) || '').replace(/^[^:]+:|\.[a-z]+$/gi, '');
+      if (!ii || !/^image\/(jpeg|png|webp)$/.test(ii.mime || 'image/jpeg') || !(ii.thumburl || ii.url) || FOTO_NO.test(t)) continue;
+      const w = +ii.width || 0, h = +ii.height || 0, prop = w && h ? w / h : 1;
+      if (w < 500 || h < 400 || prop > 2.6 || prop < 0.45) continue;
+      const pt = (FOTO_MEJOR.test(t) ? 3 : 0) - (FOTO_PEOR.test(t) ? 6 : 0) + Math.min(2, propias(t).filter((x) => mias.has(x)).length)
+        + (w * h > 2e6 ? 1 : 0) + (prop >= 0.65 && prop <= 1.8 ? 1 : 0) - (/png/.test(ii.mime || '') ? 2 : 0) - (+p.index || 0) * 0.001;
+      if (pt > mp) { mp = pt; mejor = ii; }
+    }
+    return mejor ? { img: mejor.thumburl || mejor.url, credit: creditoFoto(mejor) } : null;
+  }
+  const paginas = (j) => Object.values((j && j.query && j.query.pages) || {});
+  // la carpeta del sitio en Commons: es la SUYA (la enlaza su ficha de Wikidata), así que cualquier foto es de este lugar
+  async function categoryPhoto(cat, lm) {
+    return mejorFoto(paginas(await getJSON(COMMONS + '&generator=categorymembers&gcmtype=file&gcmlimit=40&gcmtitle=' + encodeURIComponent('Category:' + cat))), lm.name);
+  }
+  // (sin carpeta propia: las de alrededor, solo si el nombre del archivo es de ESTE sitio; antes valía cualquiera a menos de 60 m)
   async function nearbyPhoto(lm) {
-    const j = await getJSON(`https://commons.wikimedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lm.pos[0]}|${lm.pos[1]}&ggsradius=60&ggsnamespace=6&ggslimit=6&prop=imageinfo&iiprop=url&iiurlwidth=960&format=json&origin=*`);
-    // (solo una foto cuyo nombre de archivo sea de ESTE sitio: antes valía cualquiera a menos de 60 m)
-    const pages = Object.values((j.query && j.query.pages) || {}).filter((p) => p.imageinfo && /\.(jpe?g|png)$/i.test(p.title) && esDeEste(p.title.replace(/^File:|\.[a-z]+$/gi, ''), lm.name));
-    return pages.length ? pages[0].imageinfo[0].thumburl : null;
+    const pages = paginas(await getJSON(COMMONS + `&generator=geosearch&ggscoord=${lm.pos[0]}|${lm.pos[1]}&ggsradius=100&ggsnamespace=6&ggslimit=40`));
+    return mejorFoto(pages.filter((p) => esDeEste(String(p.title).replace(/^[^:]+:|\.[a-z]+$/gi, ''), lm.name)), lm.name);
+  }
+  // el autor de una foto ya elegida (si no se puede saber ahora, se queda el crédito general)
+  async function autorDe(archivo) {
+    try { const p = paginas(await getJSON(COMMONS + '&titles=' + encodeURIComponent('File:' + archivo)))[0]; return p && p.imageinfo ? creditoFoto(p.imageinfo[0]) : null; }
+    catch (e) { return null; }
   }
   // dirección (OpenStreetMap) y primera frase del artículo de su barrio en Wikipedia
   async function contexto(lm) {
@@ -107,14 +148,21 @@ PM.cards = (function () {
   // ¿hay que volver a buscar la información de esta carta?
   // (parcial: la búsqueda se cortó a medias —red floja—; se reintenta a la hora. Antes se guardaba como completa y la carta se
   // quedaba sin foto para siempre: caza de bugs v0.9.44, BUG-02)
-  const caduca = (c) => !c || vieja(c) || otraLengua(c) || (c.none && Date.now() - c.t > 7 * 86400000) || (c.parcial && Date.now() - c.t > 3600000);
+  // (sin foto: una ficha de cuando aún no se miraba en todos los sitios —FOTOS_V— se repasa ya, y las demás una vez al mes: la gente
+  // sube fotos nuevas a Commons y el catálogo le pone a la carta su ficha de Wikidata más tarde. Antes, sin foto se quedaba para
+  // siempre: la iglesia de Santa María y el Mercat Centre de Cornellà, 24-dic-2026)
+  const FOTOS_V = 1;
+  const sinFoto = (c) => !c.none && !c.img && ((c.fv || 0) < FOTOS_V || Date.now() - c.t > 30 * 86400000);
+  const caduca = (c) => !c || vieja(c) || otraLengua(c) || sinFoto(c) || (c.none && (c.fv || 0) < FOTOS_V) || (c.none && Date.now() - c.t > 7 * 86400000) || (c.parcial && Date.now() - c.t > 3600000);
   async function fetchInfo(id, lm) {
     const cache = S().cardInfo[id], L = LANG();
     // (las fotos de los alrededores elegidas con la regla antigua —cualquier foto a menos de 60 m— se revisan; y al
     // cambiar de idioma, el texto se vuelve a buscar en el nuevo)
     if (cache && !caduca(cache)) return cache;
     // (un lugar añadido a mano no tiene artículo: su texto viene con él)
-    let info = lm.texto ? { text: lm.texto, credit: lm.fuente } : null, foto = null, incompleto = false;
+    let info = lm.texto ? { text: lm.texto, credit: lm.fuente } : null, foto = null, incompleto = false, cat = null;
+    const qid = lm.wd || (/^n?(Q\d+)$/.exec(String(id)) || [])[1] || null;   // (su ficha de Wikidata también está en su identificador)
+    const pon = (f) => { info = Object.assign(info || { text: '' }, { img: f.img, creditoImg: f.credit }); };
     try {
       // su artículo de Wikipedia EN EL IDIOMA ELEGIDO (de un artículo en otro idioma solo se aprovecha la foto)
       if (lm.wiki && /^[a-z]{2,3}:/.test(lm.wiki)) {
@@ -123,23 +171,28 @@ PM.cards = (function () {
         if (tl) info = await summary(L, tl);
         else foto = (await summary(lang, t.join(':')).catch(() => ({}))).img || null;
       }
-      if (lm.wd && (!info || !info.img || !info.text)) {
-        const wd = await fromWikidata(lm.wd);
+      if (qid && (!info || !info.img || !info.text)) {
+        const wd = await fromWikidata(qid);
+        cat = wd.cat;
         if (wd.title && (!info || !info.text)) info = await summary(L, wd.title);
         if (!foto && !wd.img && wd.otro && !(info && info.img)) foto = (await summary(wd.otro[0], wd.otro[1]).catch(() => ({}))).img || null;
-        if (info && !info.img && wd.img) info.img = wd.img;
-        if (!info && (wd.img || wd.desc)) info = { img: wd.img || null, text: '' };
+        if (wd.img && !(info && info.img)) pon({ img: wd.img, credit: (await autorDe(wd.archivo)) || 'Foto: Wikimedia Commons' });
+        if (!info && wd.desc) info = { img: null, text: '' };
         if (info && wd.desc) info.desc = wd.desc;
       }
-      if (foto && !(info && info.img)) info = Object.assign(info || { text: '' }, { img: foto, credit: 'Foto: Wikipedia (CC BY-SA)' });
+      if (foto && !(info && info.img)) pon({ img: foto, credit: 'Foto: Wikipedia (CC BY-SA)' });
+      if (cat && !(info && info.img)) { const f = await categoryPhoto(cat, lm); if (f) pon(f); }
       if (!info || (!info.text && !info.img)) info = (await nearbyArticle(lm)) || info;
-      if (!info || !info.img) { const ph = await nearbyPhoto(lm); if (ph) info = Object.assign(info || { text: '' }, { img: ph, credit: 'Foto: Wikimedia Commons' }); }
+      if (!info || !info.img) { const f = await nearbyPhoto(lm); if (f) pon(f); }
       // sin artículo propio: datos reales de ESE sitio para la descripción (su dirección y una frase de su barrio)
       if (!info || !info.text) Object.assign(info || (info = { text: '' }), await contexto(lm));
     } catch (e) { if (!info) return cache || null; incompleto = true; }   // sin conexión: se reintentará
+    // (al repasar una ficha que ya tenía texto o dirección no se pierde nada de lo que hubiera)
+    if (info && cache && !cache.none && !otraLengua(cache)) for (const k of ['img', 'text', 'desc', 'addr', 'ctx', 'url']) if (!info[k] && cache[k]) { info[k] = cache[k]; if (k === 'img') info.creditoImg = cache.credit; }
+    if (info && info.creditoImg) info.credit = [info.text && info.url ? PM.t('Texto: Wikipedia') : info.text && lm.texto ? lm.fuente : '', info.creditoImg].filter(Boolean).join(' · ');
     const rec = info && (info.img || info.text || info.desc || info.addr || info.ctx)
-      ? { v: 3, lang: L, img: info.img || null, text: info.text || '', desc: info.desc || null, addr: info.addr || null, ctx: info.ctx || null, url: info.url || null, credit: info.credit || (info.url ? 'Texto y foto: Wikipedia (CC BY-SA)' : 'Foto: Wikimedia Commons'), t: Date.now(), ...(incompleto ? { parcial: 1 } : {}) }
-      : { none: true, lang: L, t: Date.now() };
+      ? { v: 3, fv: FOTOS_V, lang: L, img: info.img || null, text: info.text || '', desc: info.desc || null, addr: info.addr || null, ctx: info.ctx || null, url: info.url || null, credit: info.credit || (info.url ? 'Texto y foto: Wikipedia (CC BY-SA)' : 'Foto: Wikimedia Commons'), t: Date.now(), ...(incompleto ? { parcial: 1 } : {}) }
+      : { none: true, fv: FOTOS_V, lang: L, t: Date.now() };
     S().cardInfo[id] = rec; PM.state.save();
     return rec;
   }
@@ -175,7 +228,7 @@ PM.cards = (function () {
   }
   // estricto: si no se puede leer el almacén, error (para la copia de seguridad: no es lo mismo que «no hay foto»)
   async function getPhoto(id, estricto) {
-    if (!(S().cardPhotos || {})[id]) return null;   // (este pintor no le hizo foto)
+    if (!(/^portada:/.test(id) ? PM.apuntesFoto(S()) : S().cardPhotos || {})[id]) return null;   // (este pintor no le hizo foto)
     try {
       const d = await db();
       const get = (k) => new Promise((res, ko) => { const q = d.transaction('fotos').objectStore('fotos').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => (estricto ? ko(q.error || new Error('foto')) : res(null)); });
@@ -434,6 +487,78 @@ PM.cards = (function () {
     });
   }
 
+  // ---------------- Portada del álbum ----------------
+  // la imagen de una portada elegida: tu foto de portada o la de una de tus cartas
+  async function imagenPortada(id) {
+    if (/^portada:/.test(id)) return getPhoto(id);
+    const im = await imageFor(vigente(id));
+    return im ? im.src : null;
+  }
+  function guardaPortada(city, cambio) {
+    const P = S().portadas || (S().portadas = {}), antes = P[city] || {};
+    P[city] = Object.assign({ t: Date.now(), uso: 'auto' }, antes.foto ? { foto: antes.foto } : {}, cambio);
+    PM.state.save();
+    if (PM.cloud && PM.cloud.auto) PM.cloud.auto();
+  }
+  // Elegir portada: la recomendada, la foto de cualquiera de tus cartas de esa ciudad o una tuya
+  async function cambiarPortada(city, A, listo) {
+    const vieja = document.getElementById('ab-portada'); if (vieja) vieja.remove();
+    const p = (S().portadas || {})[city] || { uso: 'auto' }, L = S().landmarks, propia = p.foto ? await getPhoto(p.foto.id) : null;
+    const orden = (id) => ((S().cardPhotos || {})[id] ? 1e6 : 0) + (L[id].must ? 1e4 : 0) + ((PM.world.RARITY[L[id].rarity] || { mult: 1 }).mult) * 100 + (L[id].nivel || 0);
+    const cartas = Object.keys(L).filter((id) => L[id].city === city && ((S().cardPhotos || {})[id] || (S().cardInfo[id] || {}).img)).sort((a, b) => orden(b) - orden(a));
+    const actual = p.uso === 'lm' ? vigente(p.lm) : p.uso === 'foto' && propia ? 'foto' : 'auto';
+    const celda = (k, txt) => `<button type="button" class="pt-c${k === actual ? ' on' : ''}" data-k="${esc(k)}" aria-pressed="${k === actual}"><span class="pt-f"></span><span class="pt-n">${txt}</span></button>`;
+    const ov = document.createElement('div');
+    ov.id = 'ab-portada'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', PM.t('Portada del álbum'));
+    ov.innerHTML = `<div class="pt-in"><div class="pt-h"><b>${PM.t('Portada del álbum')}</b><button type="button" class="pt-x" aria-label="${esc(PM.t('Cerrar'))}">✕</button></div>
+      <div class="pt-g">${celda('auto', PM.t('Recomendada'))}${propia ? celda('foto', PM.t('Tu foto')) : ''}${cartas.map((id) => celda(id, `<span translate="no">${esc(L[id].name)}</span>`)).join('')}</div>
+      ${A.pa ? `<p class="pt-cred">${PM.t('Recomendada')}: ${esc(A.pa)}</p>` : ''}
+      <button type="button" class="btn on pt-mia">${PM.t('Poner una foto mía')}</button></div>`;
+    document.body.appendChild(ov);
+    const cerrar = () => { if (obs) obs.disconnect(); ov.remove(); };
+    const pinta = async (c) => {
+      const k = c.dataset.k, u = k === 'auto' ? A.portada : k === 'foto' ? propia : await imagenPortada(k).catch(() => null);
+      if (u && c.isConnected) c.querySelector('.pt-f').style.backgroundImage = `url('${String(u).replace(/'/g, '%27')}')`;
+    };
+    // (las fotos, según se ven: una ciudad puede tener cientos de cartas)
+    const obs = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((x) => { if (x.isIntersecting) { obs.unobserve(x.target); pinta(x.target); } }), { rootMargin: '200px 0px' }) : null;
+    ov.querySelectorAll('.pt-c').forEach((c) => {
+      if (obs) obs.observe(c); else pinta(c);
+      c.addEventListener('click', () => { const k = c.dataset.k; guardaPortada(city, k === 'auto' ? { uso: 'auto' } : k === 'foto' ? { uso: 'foto' } : { uso: 'lm', lm: k }); cerrar(); listo(); });
+    });
+    ov.addEventListener('click', (e) => { if (e.target === ov) cerrar(); });
+    ov.querySelector('.pt-x').addEventListener('click', cerrar);
+    ov.querySelector('.pt-mia').addEventListener('click', async () => {
+      let img;
+      try { img = await loadImg(await takePhoto(PM.t('Foto para la portada'))); }
+      catch (e) { if (e && e.type === 'error') alert(PM.t('No se pudo leer esa foto. Prueba con otra.')); return; }
+      if (ov.isConnected) encuadrar(img);
+    });
+    // tu foto, apaisada: se mueve con el dedo hasta que se vea lo que quieres
+    function encuadrar(img) {
+      const W = 1280, H = 720, r = Math.max(W / img.width, H / img.height), dw = img.width * r, dh = img.height * r;
+      let x = (W - dw) / 2, y = (H - dh) / 2, pd = null;
+      const inn = ov.querySelector('.pt-in');
+      inn.innerHTML = `<div class="pt-h"><b>${PM.t('Encuadra tu foto')}</b><button type="button" class="pt-x" aria-label="${esc(PM.t('Cerrar'))}">✕</button></div>
+        <canvas class="pt-cv" width="${W}" height="${H}"></canvas><p class="pt-cred">${PM.t('Arrástrala para moverla. En el álbum se ve sobre todo la franja del centro.')}</p>
+        <button type="button" class="btn on pt-ok">${PM.t('Usar de portada')}</button>`;
+      const cv = inn.querySelector('canvas'), g = cv.getContext('2d');
+      const dib = () => { x = Math.min(0, Math.max(W - dw, x)); y = Math.min(0, Math.max(H - dh, y)); g.drawImage(img, x, y, dw, dh); };
+      dib();
+      cv.addEventListener('pointerdown', (e) => { pd = [e.clientX, e.clientY, x, y]; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* sin captura */ } });
+      cv.addEventListener('pointermove', (e) => { if (!pd) return; const k = W / cv.getBoundingClientRect().width; x = pd[2] + (e.clientX - pd[0]) * k; y = pd[3] + (e.clientY - pd[1]) * k; dib(); });
+      ['pointerup', 'pointercancel'].forEach((t) => cv.addEventListener(t, () => { pd = null; }));
+      inn.querySelector('.pt-x').addEventListener('click', cerrar);
+      inn.querySelector('.pt-ok').addEventListener('click', async () => {
+        const id = (p.foto && p.foto.id) || 'portada:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        try { await putPhoto(id, cv.toDataURL('image/jpeg', 0.82)); }
+        catch (e) { alert(PM.t('No se pudo guardar la foto') + ': ' + ((e && e.message) || e)); return; }
+        guardaPortada(city, { uso: 'foto', foto: { id, t: Date.now() } });
+        cerrar(); listo();
+      });
+    }
+  }
+
   // ---------------- Compartir (imagen del cromo) ----------------
 
   // ---------------- Colecciones ----------------
@@ -512,7 +637,7 @@ PM.cards = (function () {
       container.innerHTML = html;
       if (tab === 'cromos') {
         const sueltas = ids.filter((id) => !s.landmarks[id].city || PM.album.NO_ES_CIUDAD.test(s.landmarks[id].city));
-        vista = PM.album.montar(container.querySelector('#city-stacks'), { datos: dataFor, abrir: open, irA: opts.goTo, pos: opts.pos, ciudadActual: opts.ciudadActual, cerrar: opts.cerrar });
+        vista = PM.album.montar(container.querySelector('#city-stacks'), { datos: dataFor, abrir: open, irA: opts.goTo, pos: opts.pos, ciudadActual: opts.ciudadActual, cerrar: opts.cerrar, imagen: imagenPortada, cambiarPortada });
         if (opts.ciudad) vista.ciudad(opts.ciudad);
         if (sueltas.length) { const box = document.createElement('div'); box.className = 'ab-sueltas'; container.appendChild(box); PM.tcg.stacks(box, [{ city: 'Otros lugares', ids: sueltas }], dataFor, (el, id) => el.addEventListener('click', () => open(id)), 'cromos'); }
       }
@@ -558,7 +683,19 @@ PM.cards = (function () {
     // completar info de los cromos que aún no la tienen (poco a poco; se detiene si se cierra el panel o la hoja)
     const sh = container.closest && container.closest('#sheet');
     const visible = () => container.isConnected && (!sh || sh.classList.contains('show'));
-    (async () => { for (const id of ids) { if (!visible()) return; if (caduca(S().cardInfo[id])) { const r = S().landmarks[id]; if (r) await fetchInfo(id, PM.world.landmarks[id] || Object.assign({ id, pos: r.pos }, r)); } } if (tab === 'cromos' && vista && visible()) vista.refrescar(); })();
+    (async () => {
+      let ult = Date.now(), nuevas = 0;
+      const ver = () => { if (!nuevas) return; nuevas = 0; ult = Date.now(); if (tab === 'cromos' && vista && visible()) vista.refrescar(); };
+      for (const id of ids) {
+        if (!visible()) return;
+        if (!caduca(S().cardInfo[id])) continue;
+        const r = S().landmarks[id]; if (!r) continue;
+        const inf = await fetchInfo(id, PM.world.landmarks[id] || Object.assign({ id, pos: r.pos }, r));
+        if (inf && inf.img) nuevas++;
+        if (Date.now() - ult > 4000) ver();   // (las fotos van apareciendo, sin esperar a repasarlas todas)
+      }
+      ver();
+    })();
   }
 
   function barrioCardHTML(b, bid) {
@@ -579,5 +716,5 @@ PM.cards = (function () {
       <div class="pie"><b translate="no">${esc(b.name)}</b><small>${b.city ? esc(b.city) + ' · ' : ''}${fecha}</small></div></div></div></div>`;
   }
 
-  return { open, close, preparaSobre, album, fetchInfo, dataFor, SETS, setCount, getPhoto, putPhoto, fotoRev, moverFoto, takePhoto, FILTERS, _img: { loadImg, cropCard, applyFilter } };
+  return { open, close, preparaSobre, album, fetchInfo, dataFor, SETS, setCount, getPhoto, putPhoto, fotoRev, moverFoto, takePhoto, FILTERS, mejorFoto, _img: { loadImg, cropCard, applyFilter } };
 })();

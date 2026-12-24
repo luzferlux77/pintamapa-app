@@ -141,6 +141,13 @@ PM.diarioSano = function (w) {
   if (w.avisos != null) w.avisos = Array.isArray(w.avisos) ? w.avisos.filter((e) => Array.isArray(e) && typeof e[0] === 'number' && isFinite(e[0]) && typeof e[1] === 'string').map((e) => [e[0], PM.limpio(e[1]).slice(0, 24)]).slice(0, 600) : [];
   return w;
 };
+// Todas las fotos propias de una partida, por su identificador: las de los cromos y las de las portadas de los álbumes. Lo usan
+// la copia de seguridad y la nube, que así tratan igual a unas y a otras
+PM.apuntesFoto = function (s) {
+  const out = Object.assign({}, (s && s.cardPhotos) || {});
+  for (const p of Object.values((s && s.portadas) || {})) if (p && p.foto && p.foto.id) out[p.foto.id] = p.foto;
+  return out;
+};
 PM.limpiarPartida = function (d) {
   if (!d || typeof d !== 'object') return d;
   const L = PM.limpio, obj = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? o : null);
@@ -159,6 +166,19 @@ PM.limpiarPartida = function (d) {
   { const o = obj(d.tileNames); if (o) for (const id of Object.keys(o)) { const v = o[id]; if (!v || typeof v !== 'object') delete o[id]; else { v.name = L(v.name); v.city = L(v.city); } } }
   { const o = obj(d.countries); if (o) for (const id of Object.keys(o)) { const v = o[id]; if (!v || typeof v !== 'object') delete o[id]; else v.name = L(v.name); } }
   { const o = obj(d.ciudadId); if (d.ciudadId != null && !o) d.ciudadId = {}; if (o) for (const id of Object.keys(o)) { const v = o[id]; if (!v || typeof v !== 'object' || /[<>"]/.test(id)) { delete o[id]; continue; } o[id] = { q: /^Q\d+$/.test(v.q || '') ? v.q : null, n: L(typeof v.n === 'string' ? v.n : id), r: L(typeof v.r === 'string' ? v.r : '') }; } }
+  if (d.portadas != null) {   // (portadas elegidas: solo los campos conocidos y con su forma)
+    const o = obj(d.portadas) || {}, num = (x) => (Number.isFinite(x) && x > 0 ? x : 0);
+    d.portadas = {};
+    for (const [c, p] of Object.entries(o)) {
+      if (!obj(p)) continue;
+      const f = obj(p.foto) && /^portada:[a-z0-9]{4,24}$/.test(p.foto.id) ? { id: p.foto.id, t: num(p.foto.t) } : null;
+      if (f && num(p.foto.up)) f.up = p.foto.up;
+      const r = { t: num(p.t), uso: p.uso === 'foto' && f ? 'foto' : p.uso === 'lm' && typeof p.lm === 'string' && p.lm.length < 80 ? 'lm' : 'auto' };
+      if (r.uso === 'lm') r.lm = L(p.lm);
+      if (f) r.foto = f;
+      d.portadas[L(c)] = r;
+    }
+  }
   for (const k of ['citiesWon', 'cities', 'cityRank', 'albumes']) {   // (ciudades como clave: una clave con < > se renombra)
     const o = obj(d[k]); if (!o) continue;
     for (const id of Object.keys(o)) if (/[<>"]/.test(id)) { const v = o[id]; delete o[id]; o[L(id)] = v; }
