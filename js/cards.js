@@ -185,7 +185,9 @@ PM.cards = (function () {
       if (!info || (!info.text && !info.img)) info = (await nearbyArticle(lm)) || info;
       if (!info || !info.img) { const f = await nearbyPhoto(lm); if (f) pon(f); }
       // sin artículo propio: datos reales de ESE sitio para la descripción (su dirección y una frase de su barrio)
-      if (!info || !info.text) Object.assign(info || (info = { text: '' }), await contexto(lm));
+      // (si la ficha ya las tenía en este idioma, no se vuelven a pedir: van de una en una por segundo y retrasaban las fotos)
+      const sabida = cache && !cache.none && cache.addr && !otraLengua(cache) && !vieja(cache);
+      if (!info || !info.text) Object.assign(info || (info = { text: '' }), sabida ? { addr: cache.addr, ctx: cache.ctx } : await contexto(lm));
     } catch (e) { if (!info) return cache || null; incompleto = true; }   // sin conexión: se reintentará
     // (al repasar una ficha que ya tenía texto o dirección no se pierde nada de lo que hubiera)
     if (info && cache && !cache.none && !otraLengua(cache)) for (const k of ['img', 'text', 'desc', 'addr', 'ctx', 'url']) if (!info[k] && cache[k]) { info[k] = cache[k]; if (k === 'img') info.creditoImg = cache.credit; }
@@ -583,6 +585,7 @@ PM.cards = (function () {
     const s = S();
     const ids = Object.keys(s.landmarks).sort((a, b) => s.landmarks[b].t - s.landmarks[a].t);
     let tab = 'cromos', vista = null;
+    const urge = new Set();   // (cartas en pantalla sin foto: album.js avisa)
     const draw = async () => {
       let html = `<div class="seg tabs"><button class="btn ${tab === 'cromos' ? 'on' : ''}" data-t="cromos">Ciudades</button>
         <button class="btn ${tab === 'col' ? 'on' : ''}" data-t="col">Colecciones</button>
@@ -637,7 +640,7 @@ PM.cards = (function () {
       container.innerHTML = html;
       if (tab === 'cromos') {
         const sueltas = ids.filter((id) => !s.landmarks[id].city || PM.album.NO_ES_CIUDAD.test(s.landmarks[id].city));
-        vista = PM.album.montar(container.querySelector('#city-stacks'), { datos: dataFor, abrir: open, irA: opts.goTo, pos: opts.pos, ciudadActual: opts.ciudadActual, cerrar: opts.cerrar, imagen: imagenPortada, cambiarPortada });
+        vista = PM.album.montar(container.querySelector('#city-stacks'), { datos: dataFor, abrir: open, irA: opts.goTo, pos: opts.pos, ciudadActual: opts.ciudadActual, cerrar: opts.cerrar, imagen: imagenPortada, cambiarPortada, falta: (id) => urge.add(id) });
         if (opts.ciudad) vista.ciudad(opts.ciudad);
         if (sueltas.length) { const box = document.createElement('div'); box.className = 'ab-sueltas'; container.appendChild(box); PM.tcg.stacks(box, [{ city: 'Otros lugares', ids: sueltas }], dataFor, (el, id) => el.addEventListener('click', () => open(id)), 'cromos'); }
       }
@@ -685,15 +688,19 @@ PM.cards = (function () {
     const visible = () => container.isConnected && (!sh || sh.classList.contains('show'));
     (async () => {
       let ult = Date.now(), nuevas = 0;
+      const pend = new Set(ids.filter((id) => caduca(S().cardInfo[id])));
       const ver = () => { if (!nuevas) return; nuevas = 0; ult = Date.now(); if (tab === 'cromos' && vista && visible()) vista.refrescar(); };
-      for (const id of ids) {
+      // de tres en tres, y antes las que tienes en pantalla sin foto
+      const sig = () => { for (const id of urge) { urge.delete(id); if (pend.has(id)) return id; } return pend.values().next().value; };
+      const uno = async () => { for (let id = sig(); id; id = sig()) {
+        pend.delete(id);
         if (!visible()) return;
-        if (!caduca(S().cardInfo[id])) continue;
         const r = S().landmarks[id]; if (!r) continue;
         const inf = await fetchInfo(id, PM.world.landmarks[id] || Object.assign({ id, pos: r.pos }, r));
         if (inf && inf.img) nuevas++;
-        if (Date.now() - ult > 4000) ver();   // (las fotos van apareciendo, sin esperar a repasarlas todas)
-      }
+        if (Date.now() - ult > 2500) ver();   // (las fotos van apareciendo, sin esperar a repasarlas todas)
+      } };
+      await Promise.all([uno(), uno(), uno()]);
       ver();
     })();
   }

@@ -331,7 +331,7 @@ details.howto ol { padding-left: 18px; line-height: 1.6; }
 .fe-filters .btn { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.3); font-size: var(--fs-s); } .fe-filters .btn.on { background: var(--paint); border-color: var(--paint); }
 
 /* Elegir la portada de un álbum */
-#ab-portada { position: fixed; inset: 0; z-index: 3200; display: grid; align-items: end; justify-items: center; background: rgba(10,10,25,.6); animation: fadein .2s ease both; }
+#ab-portada { position: fixed; inset: 0; z-index: 3200; display: grid; grid-template: 100% / 100%; align-items: end; justify-items: center; background: rgba(10,10,25,.6); animation: fadein .2s ease both; }
 .pt-in { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: min(100%, 520px); max-height: calc(100% - var(--safe-top) - 24px); padding: 14px 16px calc(16px + var(--safe-bottom)); border-radius: 22px 22px 0 0; background: var(--sheet); color: var(--text); animation: rise .3s ease both; }
 .pt-h { display: flex; align-items: center; justify-content: space-between; } .pt-h b { font: 800 22px/1.1 var(--f-disp, system-ui); }
 .pt-x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--btn); color: var(--text); font: 800 var(--fs-m)/1 system-ui; cursor: pointer; }

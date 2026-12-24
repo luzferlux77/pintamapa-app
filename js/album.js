@@ -492,6 +492,7 @@ PM.album = (function () {
         };
         im.src = url;
       }
+      if (!d.img && opts.falta) opts.falta(id);   // (sin foto y en pantalla: que se busque la primera)
       if (d.shiny) el.classList.add('brilla');
       if (opts.pegada) opts.pegada(el, id);
     }
