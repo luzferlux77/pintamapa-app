@@ -1,10 +1,10 @@
 {
-  "version": "0.9.78",
-  "notes": "Repaso general: un autobús lento ya no pinta calles, los huecos largos de GPS esperan a tener las calles, cada calle cuenta para su ciudad, sin fichas amontonadas, posiciones corregidas y 1.743 lugares más",
+  "version": "0.9.79",
+  "notes": "El álbum ya no se mete debajo de la hora y la batería, paneles sin hueco abajo y textos más legibles",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.78/pintamapa-web-0.9.78.zip",
-  "checksum": "562b6c41b6c6f671d9a9d088f5a973ba2409e5fbe3a8086264c4cf34c3c2aadc",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.78/PintaMapa-v0.9.78.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.79/pintamapa-web-0.9.79.zip",
+  "checksum": "8ea69eb75be4218558ff273a80e72235d0b2546f8f81c8783d3e7f6220b2162f",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.79/PintaMapa-v0.9.79.apk"
 }
