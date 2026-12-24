@@ -1,10 +1,10 @@
 {
-  "version": "0.9.81",
-  "notes": "Las cartas sin foto la buscan en más sitios (Wikimedia Commons, otras Wikipedias) y vuelven a mirar de vez en cuando. La portada de cada álbum es ahora su lugar más significativo, y puedes cambiarla: por la foto de una de tus cartas o por una tuya.",
+  "version": "0.9.82",
+  "notes": "Las fotos que faltaban en las cartas aparecen mucho antes, empezando por las que tienes en pantalla, y el botón para poner tu propia portada ya no se sale por abajo.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.81/pintamapa-web-0.9.81.zip",
-  "checksum": "f05c96b377d0165d86c962ab6e8d722da66a0a99bf5a3a303f8263ebc6e58dce",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.81/PintaMapa-v0.9.81.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.82/pintamapa-web-0.9.82.zip",
+  "checksum": "a0ffa7050fd0590caaa3ac71bc763aa36e5cb47893ab08b0fec17668296331e3",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.82/PintaMapa-v0.9.82.apk"
 }
