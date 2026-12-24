@@ -1,10 +1,10 @@
 {
-  "version": "0.9.80",
-  "notes": "Dos museos vuelven a su edificio exacto según el Catastro (Ibi y Tomelloso) y retoque en Ajustes",
+  "version": "0.9.81",
+  "notes": "Las cartas sin foto la buscan en más sitios (Wikimedia Commons, otras Wikipedias) y vuelven a mirar de vez en cuando. La portada de cada álbum es ahora su lugar más significativo, y puedes cambiarla: por la foto de una de tus cartas o por una tuya.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.80/pintamapa-web-0.9.80.zip",
-  "checksum": "444529a6e927deb3b0c545ecf018025edf584d3c45ca35608e24f0299b0a2312",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.80/PintaMapa-v0.9.80.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.81/pintamapa-web-0.9.81.zip",
+  "checksum": "f05c96b377d0165d86c962ab6e8d722da66a0a99bf5a3a303f8263ebc6e58dce",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.81/PintaMapa-v0.9.81.apk"
 }

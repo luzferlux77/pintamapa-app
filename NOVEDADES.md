@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.81 · 24 de diciembre de 2026
+- Las cartas sin foto la buscan en más sitios (Wikimedia Commons, otras Wikipedias) y vuelven a mirar de vez en cuando. La portada de cada álbum es ahora su lugar más significativo, y puedes cambiarla: por la foto de una de tus cartas o por una tuya.
+
 ## v0.9.80 · 24 de diciembre de 2026
 - Dos museos vuelven a su edificio exacto según el Catastro (Ibi y Tomelloso) y retoque en Ajustes
 
