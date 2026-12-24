@@ -5027,7 +5027,7 @@
       <div class="hm-me">${FUN ? FUN.avatarHTML('hm-av') : ''}<div class="hm-who"><b>${esc(PM.player.name)}</b><span class="hm-lvl">${lp.tier ? lp.tier.icon + ' ' : '⭐ '}Nivel ${lp.label}${st.shields ? `<span class="hm-shields">🛡️ ${st.shields}</span>` : ''}</span>
         <div class="pf-xp"><i style="width:${(lp.pct * 100).toFixed(1)}%"></i></div></div></div>
       <div class="hm-stats"><div><b>🔥 ${streak}</b><small>racha</small></div><div><b>${PM.fmtDist(st.paintedM || 0)}</b><small>pintados</small></div><div><b>${nL}</b><small>${nL === 1 ? 'lugar' : 'lugares'}</small></div><div><b>${nB}</b><small>${nB === 1 ? 'barrio' : 'barrios'}</small></div></div>
-      <div class="hm-nudge">${nudge}</div>
+      <div class="hm-nudge"><span>${nudge}</span></div>
       <button class="btn primary hm-go" id="hm-go"><svg class="s-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg><span>${s.session ? 'Seguir con tu paseo' : 'Empezar a pintar'}</span></button>
       ${s.session ? '' : '<button class="hm-sec" id="hm-map">Solo ver el mapa</button>'}</div>`;
     $('#hm-go').addEventListener('click', () => begin(false, !s.session));

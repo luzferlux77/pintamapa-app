@@ -511,7 +511,8 @@ PM.album = (function () {
     if (hechos) return; hechos = true;
     const st = document.createElement('style');
     st.textContent = `
-    #sheet:has(#album-box) { height: 92%; max-height: 92%; }
+    /* (de la barra de estado a la de abajo: con «92 %» de alto más la barra, en un móvil con botones se salía por arriba y tapaba el título) */
+    #sheet:has(#album-box) { top: calc(10px + var(--safe-top)); height: auto; max-height: none; }
     #sheet.en-ciudad .head { display: none; }
     #album-box.en-ciudad > .seg.tabs, #album-box.en-ciudad > .ab-sueltas,
     #album-box:has(#city-stacks[data-vista="ciudad"]) > .seg.tabs, #album-box:has(#city-stacks[data-vista="ciudad"]) > .ab-sueltas { display: none; }

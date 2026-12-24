@@ -149,6 +149,7 @@ body.sim #joy { display: block; }
 .mission { background: var(--card); border-radius: var(--r-s); padding: 10px 12px; margin-bottom: 8px; }
 .mission .mt { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-s); margin-bottom: 7px; }
 .mission .mt span { color: var(--gold); font-weight: 700; flex: none; }
+.walk-row .mt span { color: var(--text); }   /* (en amarillo sobre claro casi no se leía) */
 .mission small { color: var(--muted); font-size: var(--fs-xs); }
 .mission.done { opacity: .7; }
 .mission.chest { border: 1px dashed var(--gold); }
@@ -239,6 +240,7 @@ kbd { background: var(--btn); border-radius: 5px; padding: 1px 6px; color: var(-
   filter: drop-shadow(0 0 3px rgba(0,0,0,.5)); }
 
 #apk-banner, #cloud-banner { position: fixed; z-index: 1200; left: 10px; right: 10px; top: calc(10px + var(--safe-top)); background: var(--panel); border: 2px solid var(--paint); border-radius: var(--r-m); padding: 10px 12px; display: flex; gap: 8px; align-items: center; box-shadow: var(--shadow); font-size: var(--fs-s); }
+#apk-banner { background: var(--sheet); }   /* (opaco: debajo se transparentaba el nombre de la app) */
 #apk-banner span { flex: 1; }
 #apk-banner .x { background: none; border: none; font-size: var(--fs-m); }
 
@@ -731,7 +733,7 @@ body.dark .col-card .col-tier.tr-oro { color: #facc15; }
 /* Navegación que no se atasca (2-dic-2026): la barra de abajo queda por ENCIMA de la hoja y de su fondo oscuro, y la hoja empieza
    encima de la barra. Antes la tapaba: para pasar de Misiones al Álbum había que cerrar primero, y no se veía la pestaña abierta */
 #nav { z-index: 720; }
-#sheet { bottom: calc(58px + var(--safe-bottom)); max-height: calc(78vh - 58px); }
+#sheet { bottom: calc(58px + var(--safe-bottom)); max-height: calc(78vh - 58px); padding-bottom: 0; }   /* (el margen de abajo ya va en bottom: contado dos veces dejaba un hueco) */
 #sheet-backdrop { bottom: calc(58px + var(--safe-bottom)); }
 #sheet { box-shadow: 0 -10px 36px rgba(10, 18, 40, .24); }
 #sheet.dragging { transition: none !important; }
