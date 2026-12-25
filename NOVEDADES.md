@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.83 · 25 de diciembre de 2026
+- Más privacidad y seguridad: el desnivel de un paseo solo se calcula si lo pides, las copias de seguridad se revisan mejor, «Borrar partida» no deja nada y las fotos dicen su autor. Las ciudades de fuera de España se miden bien, y hay más textos traducidos.
+
 ## v0.9.82 · 24 de diciembre de 2026
 - Las fotos que faltaban en las cartas aparecen mucho antes, empezando por las que tienes en pantalla, y el botón para poner tu propia portada ya no se sale por abajo.
 

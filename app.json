@@ -1,10 +1,10 @@
 {
-  "version": "0.9.82",
-  "notes": "Las fotos que faltaban en las cartas aparecen mucho antes, empezando por las que tienes en pantalla, y el botón para poner tu propia portada ya no se sale por abajo.",
+  "version": "0.9.83",
+  "notes": "Más privacidad y seguridad: el desnivel de un paseo solo se calcula si lo pides, las copias de seguridad se revisan mejor, «Borrar partida» no deja nada y las fotos dicen su autor. Las ciudades de fuera de España se miden bien, y hay más textos traducidos.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.82/pintamapa-web-0.9.82.zip",
-  "checksum": "a0ffa7050fd0590caaa3ac71bc763aa36e5cb47893ab08b0fec17668296331e3",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.82/PintaMapa-v0.9.82.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.83/pintamapa-web-0.9.83.zip",
+  "checksum": "8f3490d773e9a4bd62a6f3f55c00fbfdf08dd5458876e5faf915a2fb850bb04f",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.83/PintaMapa-v0.9.83.apk"
 }
