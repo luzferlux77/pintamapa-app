@@ -1028,7 +1028,6 @@
     '{n} barrios conquistados': ['{n} barris conquerits', '{n} neighbourhoods conquered', '{n} quartiers conquis'], '{n} barrio conquistado': ['{n} barri conquerit', '{n} neighbourhood conquered', '{n} quartier conquis'],
     '{n} repasados': ['{n} repassats', '{n} repainted', '{n} repassés'], 'combo x{n}': ['combo x{n}', 'combo x{n}', 'combo x{n}'], '1 lugar': ['1 lloc', '1 place', '1 lieu'],
     'Paseo terminado: no te has movido, así que no se guarda': ['Passeig acabat: no t’has mogut, així que no es desa', 'Walk finished: you didn’t move, so it isn’t saved', 'Balade terminée : tu n’as pas bougé, elle n’est donc pas enregistrée'],
-    'Toda tu partida en un archivo, en Documentos/PintaMapa. En otro móvil, impórtala: se suma a lo que tengas, sin perder nada.': ['Tota la teva partida en un arxiu, a Documents/PintaMapa. En un altre mòbil, importa-la: se suma al que tinguis, sense perdre res.', 'Your whole game in one file, in Documents/PintaMapa. On another phone, import it: it adds to what you have, nothing is lost.', 'Toute ta partie dans un fichier, dans Documents/PintaMapa. Sur un autre téléphone, importe-la : elle s’ajoute à ce que tu as, rien ne se perd.'],
     'Para ver el mapa y pintar sin cobertura (metro, montaña, viajes).': ['Per veure el mapa i pintar sense cobertura (metro, muntanya, viatges).', 'To see the map and paint without coverage (underground, mountains, trips).', 'Pour voir la carte et peindre sans réseau (métro, montagne, voyages).'],
     'Álbum': ['Àlbum', 'Album', 'Album'], 'Barrios': ['Barris', 'Neighbourhoods', 'Quartiers'],
     // (medalla del barrio en su botón y aviso de velocidad)
@@ -1583,6 +1582,30 @@
     'Índigo real': ['Índigo reial', 'Royal indigo', 'Indigo royal'],
     'Ámbar solar': ['Ambre solar', 'Solar amber', 'Ambre solaire'],
     'Rubí Master': ['Robí Master', 'Master ruby', 'Rubis Master'],
+    // auditoría de la 0.9.82
+    'Mis paseos': ['Els meus passeigs', 'My walks', 'Mes balades'],
+    '{n} días de racha': ['{n} dies de ratxa', '{n}-day streak', '{n} jours de série'],
+    '{n} día de racha': ['{n} dia de ratxa', '{n}-day streak', '{n} jour de série'],
+    '{n} repasadas': ['{n} repassats', '{n} repainted', '{n} repassés'],
+    '{n} nuevas': ['{n} nous', '{n} new', '{n} nouvelles'],
+    '{n} barrio(s) conquistado(s)': ['{n} barri(s) conquerit(s)', '{n} neighbourhood(s) conquered', '{n} quartier(s) conquis'],
+    'Casi lo tienes:': ['Gairebé ho tens:', 'Almost there:', 'Presque :'],
+    'De visita obligada': ['De visita obligada', 'Must-see hunter', 'À voir absolument'],
+    'Altitud (solo si la pides)': ['Altitud (només si la demanes)', 'Elevation (only if you ask for it)', 'Altitude (seulement si tu la demandes)'],
+    'A este paseo le falta parte de la altitud.': ['A aquest passeig li falta part de l’altitud.', 'Part of this walk has no elevation.', 'Il manque une partie de l’altitude de cette balade.'],
+    'Este paseo no trae la altitud.': ['Aquest passeig no porta l’altitud.', 'This walk has no elevation data.', 'Cette balade n’a pas d’altitude.'],
+    'Se puede calcular con Open-Meteo, un servicio externo: se le envían hasta 300 puntos del recorrido, redondeados a unos 100 m y sin la hora.': ['Es pot calcular amb Open-Meteo, un servei extern: se li envien fins a 300 punts del recorregut, arrodonits a uns 100 m i sense l’hora.', 'It can be worked out with Open-Meteo, an external service: up to 300 points of the route are sent, rounded to about 100 m and without times.', 'On peut la calculer avec Open-Meteo, un service externe : jusqu’à 300 points du parcours lui sont envoyés, arrondis à environ 100 m et sans l’heure.'],
+    'Calcular el desnivel': ['Calcular el desnivell', 'Work out the climb', 'Calculer le dénivelé'],
+    'Calculando estadísticas…': ['Calculant estadístiques…', 'Working out the stats…', 'Calcul des statistiques…'],
+    'No ha contestado: probar otra vez': ['No ha contestat: torna-ho a provar', 'No answer: try again', 'Pas de réponse : réessayer'],
+    'No se ha importado.': ['No s’ha importat.', 'Not imported.', 'Non importé.'],
+    'A esa hora ya tienes un paseo guardado. Si importas también este recorrido, los kilómetros contarán dos veces. ¿Importarlo de todas formas?': ['A aquesta hora ja tens un passeig desat. Si importes també aquest recorregut, els quilòmetres comptaran dues vegades. Vols importar-lo igualment?', 'You already have a walk saved at that time. If you import this route too, the distance will count twice. Import it anyway?', 'Tu as déjà une balade enregistrée à cette heure-là. Si tu importes aussi ce parcours, les kilomètres compteront deux fois. L’importer quand même ?'],
+    'Toda tu partida en un archivo, en Documentos/PintaMapa. En otro móvil, impórtala: se juntan las calles, las cartas y los paseos de los dos. Los puntos y los kilómetros no se suman: se queda la cifra más alta.': ['Tota la teva partida en un arxiu, a Documents/PintaMapa. En un altre mòbil, importa-la: s’ajunten els carrers, les cartes i els passeigs de tots dos. Els punts i els quilòmetres no se sumen: es queda la xifra més alta.', 'Your whole game in one file, in Documents/PintaMapa. Import it on another phone: streets, cards and walks from both are combined. Points and distance are not added up: the higher figure is kept.', 'Toute ta partie dans un fichier, dans Documents/PintaMapa. Importe-la sur un autre téléphone : les rues, les cartes et les balades des deux sont réunies. Les points et les kilomètres ne s’additionnent pas : le chiffre le plus élevé est gardé.'],
+    '1 lugar capturado': ['1 lloc capturat', '1 place captured', '1 lieu capturé'],
+    '1 barrio conquistado': ['1 barri conquerit', '1 neighbourhood conquered', '1 quartier conquis'],
+    'ℹ️ Acerca de PintaMapa': ['ℹ️ Sobre PintaMapa', 'ℹ️ About PintaMapa', 'ℹ️ À propos de PintaMapa'],
+    'Diagnóstico y soporte ({n})': ['Diagnòstic i suport ({n})', 'Diagnostics and support ({n})', 'Diagnostic et assistance ({n})'],
+    'o TCX de su app': ['o TCX de la seva app', 'or TCX from its app', 'ou TCX depuis son application'],
   };
   const out = {};
   for (const k in D) out[k] = D[k][i];

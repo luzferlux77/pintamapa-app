@@ -91,7 +91,7 @@ PM.fmtDist = function (m) {
 // colarse como HTML. PM.esc para pintarlos dentro de una plantilla; PM.limpio quita de raíz lo que podría abrir una
 // etiqueta o salirse de un atributo (ningún nombre real lleva < >; las comillas dobles pasan a tipográficas).
 PM.esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-PM.limpio = (t) => (t == null ? t : String(t).replace(/[<>]/g, '').replace(/"/g, '”').replace(/[\u0000-\u001f]/g, ' ').slice(0, 300));
+PM.limpio = (t, max) => (t == null ? t : String(t).replace(/[<>]/g, '').replace(/"/g, '”').replace(/[\u0000-\u001f]/g, ' ').slice(0, typeof max === 'number' ? max : 300));
 // ...y lo mismo con todos los nombres que guarda una partida (al cargarla, al importar una copia o al traerla de la nube)
 // una posición de verdad: [lat, lon, …] con cifras finitas y en su rango
 PM.puntoOk = (p) => Array.isArray(p) && p.length >= 2 && typeof p[0] === 'number' && typeof p[1] === 'number' && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
@@ -141,6 +141,24 @@ PM.diarioSano = function (w) {
   if (w.avisos != null) w.avisos = Array.isArray(w.avisos) ? w.avisos.filter((e) => Array.isArray(e) && typeof e[0] === 'number' && isFinite(e[0]) && typeof e[1] === 'string').map((e) => [e[0], PM.limpio(e[1]).slice(0, 24)]).slice(0, 600) : [];
   return w;
 };
+// Qué contorno administrativo ES la ciudad, de los que hay encima de un punto (respuesta de Overpass a «is_in»). El nivel cambia
+// de un país a otro: en España el municipio es el 8, pero en Lisboa el 8 es la parroquia de Santa Maria Maior y en Londres,
+// Camden; con el 8 fijo se «conquistaba» la ciudad entera con un barrio (auditoría de la 0.9.82, CIU-01). Si no se sabe cuál es,
+// null: mejor sin medir que mal medida. (Puro: tests/robustez.mjs)
+PM.areaDeCiudad = function (areas, q, nombre) {
+  const nivel = (a) => +a.tags.admin_level;
+  const adm = (areas || []).filter((a) => a && a.type === 'area' && a.tags && /^\d+$/.test(a.tags.admin_level || '')), de = (n) => adm.find((a) => nivel(a) === n) || null;
+  const pais = de(2), cc = pais ? String(pais.tags['ISO3166-1:alpha2'] || pais.tags['ISO3166-1'] || '').toUpperCase() : '';
+  if (cc === 'ES') return de(8);
+  // su ficha de Wikidata; si no, el municipio portugués (nivel 7: la parroquia puede llamarse igual); si no, la que se llama como
+  // ella, y la más pequeña de las que lo hacen (la ciudad y no su provincia, que en Salzburgo o Quebec se llama igual)
+  const suya = q ? adm.filter((a) => a.tags.wikidata === q).sort((a, b) => nivel(b) - nivel(a))[0] : null;
+  if (suya) return suya;
+  if (cc === 'PT') return de(7);
+  const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(gran|greater) /, '').trim(), n = norm(nombre);
+  if (!n) return null;
+  return adm.filter((a) => nivel(a) >= 4 && nivel(a) <= 8 && ['name', 'name:es', 'name:en', 'name:ca', 'name:fr'].some((k) => norm(a.tags[k]) === n)).sort((a, b) => nivel(b) - nivel(a))[0] || null;
+};
 // Todas las fotos propias de una partida, por su identificador: las de los cromos y las de las portadas de los álbumes. Lo usan
 // la copia de seguridad y la nube, que así tratan igual a unas y a otras
 PM.apuntesFoto = function (s) {
@@ -156,8 +174,12 @@ PM.limpiarPartida = function (d) {
     for (const id of Object.keys(o)) {
       const r = o[id];
       if (!r || typeof r !== 'object') { delete o[id]; continue; }   // registro roto (null, número…): fuera
-      for (const f of ['name', 'city', 'barrio', 'kind', 'addr', 'ctx', 'desc', 'credit', 'porque', 'texto', 'fuente', 'emoji', 'rarity', 'color']) if (typeof r[f] === 'string') r[f] = L(r[f]);
+      for (const f of ['name', 'city', 'barrio', 'kind', 'addr', 'ctx', 'desc', 'credit', 'porque', 'fuente', 'emoji', 'rarity', 'color']) if (typeof r[f] === 'string') r[f] = L(r[f]);
+      if (typeof r.texto === 'string') r.texto = L(r.texto, 500);
       if (r.nivel != null) r.nivel = Math.max(0, Math.min(10, Math.round(+r.nivel) || 0));
+      // (y lo que tiene que ser una cifra, lo es: «visits» se escribía tal cual en el reverso de la carta, y una copia manipulada
+      // podía meter ahí código y ejecutarlo al abrirla —auditoría de la 0.9.82, SEC-01—)
+      for (const f of ['visits', 't', 'last', 'her', 'anio', 'vis', 'wp', 'points', 'prio', 'capR', 'up', 'v', 'fv']) if (r[f] != null && !(typeof r[f] === 'number' && isFinite(r[f]))) { const n = typeof r[f] === 'string' && r[f].trim() ? +r[f] : NaN; if (isFinite(n)) r[f] = n; else delete r[f]; }
       if (r.pos != null && !PM.puntoOk(r.pos)) delete r.pos;   // (una posición imposible no se lleva al mapa)
     }
   }
@@ -229,6 +251,8 @@ PM.limpiarPartida = function (d) {
   if (d.avatar != null && !/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(String(d.avatar))) delete d.avatar;
   return d;
 };
+// las iniciales de los días, de lunes a domingo, en el idioma elegido (el 1-1-2024 fue lunes)
+PM.inicialesSemana = () => Array.from({ length: 7 }, (_, i) => { try { return new Date(2024, 0, 1 + i, 12).toLocaleDateString(PM.LOCALE || 'es-ES', { weekday: 'narrow' }).toUpperCase(); } catch (e) { return 'LMXJVSD'[i]; } });
 PM.fmtNum = function (n) { return Math.round(n).toLocaleString(PM.LOCALE || 'es-ES'); };
 
 // ---------- Sonido (sintetizado, sin ficheros) ----------

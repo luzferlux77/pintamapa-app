@@ -17,10 +17,10 @@
   const AURA_RADIUS = 80;       // m de "aura" de monumento (puntos x2)
   const MAX_SPEED = PM.pintado.SEG.VMAX;        // m/s (~20 km/h, lo más rápido que corre una persona): más rápido no pinta (bici, patinete, coche)
 
-  // Punto de inicio de la simulación (sin GPS): Carrer de Bellaterra, Cornellà de Llobregat
-  const HOME = [41.35763, 2.07386];
+  // Punto de inicio del mapa cuando aún no hay ninguna posición: un sitio público y céntrico. NUNCA la calle de nadie: este archivo
+  // se publica (auditoría de la 0.9.82, PRIV-02). En el PC se sigue abriendo donde lo dejaste (lastPos)
+  const HOME = [41.38365, 2.17617];
   const PRESETS = [
-    { name: '🏠 Casa · C/ Bellaterra, Cornellà', p: HOME },
     { name: 'Madrid · Puerta del Sol', p: [40.41688, -3.70379] },
     { name: 'Toledo · Catedral', p: [39.85716, -4.02393] },
     { name: 'Sevilla · Giralda', p: [37.38614, -5.99252] },
@@ -228,6 +228,21 @@
       await idbDone(tx);
     } catch (e) { /* sin almacén: el informe saldrá solo con el recorrido */ }
     if (fin) crudo = null;
+  }
+  // «Borrar partida»: lo que se guarda aparte de ella. Las formas de las calles pintadas son comunes a todos los pintores de este
+  // móvil: solo se vacían si no queda otra partida que las use
+  async function borrarRastro() {
+    const vacia = async (abre, almacen, mias) => {
+      const tx = (await abre).transaction(almacen, 'readwrite'), st = tx.objectStore(almacen);
+      if (!mias) st.clear(); else { const q = st.getAllKeys(); q.onsuccess = () => (q.result || []).forEach((k) => { if (String(k).startsWith(mias)) st.delete(k); }); }
+      await idbDone(tx);
+    };
+    crudo = null; clearTimeout(pgeoTimer); pgeoNew.clear();
+    const mia = 'pintamapa_save_' + (PM.player ? PM.player.slug : '') + '_' + PM.profile, otras = Object.keys(localStorage).some((k) => /^pintamapa_save_/.test(k) && k !== mia && !/_(rota|bak|prev)/.test(k));
+    const tareas = [vacia(crudoDb(), 'paseos', crudoKey('')), PM.cards.borrarFotos()];
+    if (!otras) { pgeo.clear(); pgeoTile.clear(); bgeo = {}; tareas.push(vacia(geoDb(), 'geo'), vacia(geoDb(), 'meta')); }
+    await Promise.allSettled(tareas);
+    try { localStorage.removeItem(H_KEY); } catch (e) { /* sin almacenamiento */ }
   }
   async function leerCrudo(start) {
     if (crudo && crudo.start === start) return crudo;
@@ -2896,6 +2911,9 @@
       if (!PM.debug.sinRepaso) setTimeout(async () => {
         try { if (prev && !prev.forense && !prev.imported && prev.start > Date.now() - 2 * 86400000) await revisarForense(prev); } catch (e) { /* el de ahora va igual */ }
         await revisarForense(w).catch((e) => console.warn('Revisión forense', e));
+        // (empezar y terminar sin moverse: se avisa de que no se guarda, y quedaba en la lista con 0 m —UI-02—. Se quita aquí, después
+        // de la revisión, por si el diario del GPS demuestra que sí hubo paseo)
+        if (sinMoverse(w.st)) { const i = S().walks.indexOf(w); if (i >= 0) { S().walks.splice(i, 1); PM.state.save(); } }
         PM.sync.auto(toast);
       }, 2500);
       else PM.sync.auto(toast);
@@ -3012,11 +3030,12 @@
       <circle class="fin" cx="${lx}" cy="${ly}" r="5.5" fill="${esc(color)}" stroke="#fff" stroke-width="2"/>
     </svg></div>`;
   }
+  const sinMoverse = (st) => (st.walked || 0) < 20 && !(st.painted > 0) && !st.captures;
   function showSummary(s) {
     const st = s.st, movMs = PM.movingMs(s), min = movMs / 60000;   // velocidad con el tiempo en movimiento (como Strava)
     const kmh = min > 0 ? (st.walked / 1000) / (min / 60) : 0;
     // (empezar y terminar sin moverse: antes salía «¡Paseo completado!» a pantalla completa, con confeti, para 0 m)
-    if ((st.walked || 0) < 20 && !(st.painted > 0) && !st.captures) { toast('🏁 Paseo terminado: no te has movido, así que no se guarda', 'info', 3500); return; }
+    if (sinMoverse(st)) { toast('🏁 Paseo terminado: no te has movido, así que no se guarda', 'info', 3500); return; }
     const fin = Date.now() + 60000;
     const avisos = avisosPaseo.splice(0);   // (lo que llegó mientras andabas y no interrumpió)
     const caps = Object.entries(S().landmarks || {}).filter(([, r]) => r && r.t >= s.start && r.t <= fin);
@@ -3134,7 +3153,7 @@
     const fin = w.start + (w.track || []).reduce((m, q) => (q ? Math.max(m, (q[2] || 0) * 1000) : m), w.elapsed || 0) + 60000;   // (sin «...»: con muchísimos puntos rebosaba la pila)
     const caps = Object.values(S().landmarks).filter((r) => r && r.pos && ((r.t >= w.start && r.t <= fin) || (r.last >= w.start && r.last <= fin)))
       .map((r) => ({ pos: r.pos, name: r.name, emoji: r.emoji || '📍', nuevo: r.t >= w.start, must: !!r.must }));
-    PM.replay.open(w, { geo, color: paintColor(), player: PM.player && PM.player.name, caps, informe: () => informePaseo(w) });
+    PM.replay.open(w, { geo, color: paintColor(), player: PM.player && PM.player.name, caps, informe: () => informePaseo(w), guardar: () => PM.state.save() });
   }
   // Tus mejores marcas (arriba de «Mis paseos»): cinco, las que más dicen; cada una abre su paseo
   function marcasHTML() {
@@ -3149,12 +3168,12 @@
       ${rec('🖌️', 'Más calles nuevas en un paseo', PM.fmtDist(P.st.painted), P)}
       ${D.fastest ? rec('⚡', 'Ritmo más rápido', pace(PM.movingMs(D.fastest), D.fastest.st.walked), D.fastest) : ''}
       ${D.bestDay ? rec('📅', 'Mejor día', PM.fmtDist(D.bestDay[1].painted) + ' pintados · ' + new Date(D.bestDay[0] + 'T12:00').toLocaleDateString(PM.LOCALE, { day: 'numeric', month: 'short' })) : ''}
-      ${rec('🔥', 'Racha más larga', D.maxStreak + ' días')}</div><h4>📋 Todos tus paseos</h4>`;
+      ${rec('🔥', 'Racha más larga', PM.t(D.maxStreak === 1 ? '1 día' : '{n} días', { n: D.maxStreak }))}</div><h4>📋 Todos tus paseos</h4>`;
   }
   function panelWalks() {
     const ws = (S().walks || []).slice().reverse();
     openSheet('🥾 Mis paseos', marcasHTML() + (ws.length ? ws.map((w, i) => `<div class="mission walk-row" data-i="${i}"><div class="mt">${new Date(w.start).toLocaleString(PM.LOCALE, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}<span>${PM.fmtDist(w.st.walked || 0)} ›</span></div>
-      <small>⏱ ${fmtTime(PM.movingMs(w))} · 🖌️ ${PM.fmtDist(w.st.painted || 0)} nuevas · +${PM.fmtNum(w.st.pts || 0)} pts${w.imported ? ' · ⌚ importado' : ''}</small></div>`).join('')
+      <small>⏱ ${fmtTime(PM.movingMs(w))} · 🖌️ ${PM.t('{n} nuevas', { n: PM.fmtDist(w.st.painted || 0) })} · +${PM.fmtNum(w.st.pts || 0)} pts${w.imported ? ' · ⌚ importado' : ''}</small></div>`).join('')
       : '<p class="muted">Aún no hay paseos de más de 2 minutos.</p>') +
       `<h4>⌚ Paseo grabado con un reloj</h4><p class="muted">¿Saliste solo con el reloj (Garmin, Apple Watch, Wear OS, Polar, Suunto…)? Exporta la actividad como <b>GPX</b> o <b>TCX</b> desde su app y súbela aquí: se pintan sus calles igual que andando con el móvil.</p>
       <button class="btn" id="imp-gpx">📂 Importar GPX / TCX</button><p class="muted" id="imp-msg"></p>`, 'nav-walks');
@@ -3186,6 +3205,9 @@
       if (!isFinite(t0) || !isFinite(t1) || t1 <= t0) { msg('❌ ' + PM.t('El archivo no trae la hora de cada punto: parece una ruta planificada, no un recorrido hecho. No se importa.')); return; }
       if (t1 - t0 < 120000) { msg('❌ ' + PM.t('El recorrido dura menos de 2 minutos: no se importa (los paseos cortos no se guardan).')); return; }
       if ((S().walks || []).some((w) => w.id === 'gpx' + t0)) { msg('Este recorrido ya estaba importado.'); return; }
+      // (el mismo paseo, hecho con el móvil y con el reloj: los kilómetros contaban dos veces —GPS-02—)
+      const aLaVez = (S().walks || []).some((w) => { const a = w.start, b = w.end || a + (w.elapsed || 0), m = Math.min(b, t1) - Math.max(a, t0); return m > 0 && m >= 0.5 * Math.min(b - a, t1 - t0); });
+      if (aLaVez && !confirm(PM.t('A esa hora ya tienes un paseo guardado. Si importas también este recorrido, los kilómetros contarán dos veces. ¿Importarlo de todas formas?'))) { msg(PM.t('No se ha importado.')); return; }
       msg('⏳ Cargando las calles del recorrido…');
       const keys = [...new Set(pts.map((q) => W.tileKeyOf(q.lat, q.lon)))];
       msg(`⏳ Cargando calles (${keys.length} zona${keys.length > 1 ? 's' : ''})…`);
@@ -4423,7 +4445,7 @@
     const t0 = new Date(); t0.setHours(12, 0, 0, 0);
     const dow = (t0.getDay() + 6) % 7;
     const mon = t0.getTime() - dow * DAY;
-    const L = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+    const L = PM.inicialesSemana();
     return '<div class="hm-week" aria-label="Días pintados esta semana">' + L.map((lbl, i) => {
       const k = dk(mon + i * DAY), on = activos.has(k), esHoy = i === dow;
       return `<div class="hm-day${on ? ' on' : ''}${esHoy ? ' hoy' : ''}"><span>${lbl}</span><i>${on ? '✓' : (esHoy ? '•' : '')}</i></div>`;
@@ -4774,14 +4796,14 @@
         html += card('📊 Tu progreso real', `<p class="muted">Lo que pintas con el móvil por la calle (separado de esta partida de prueba).</p>
           <a class="btn on" href="progreso.html" target="_blank" style="display:inline-block;text-decoration:none">📊 Abrir «Mi progreso»</a>`);
       }
-      html += card('💾 Copia de seguridad', `<p class="muted">Toda tu partida en un archivo, en Documentos/PintaMapa. En otro móvil, impórtala: se suma a lo que tengas, sin perder nada.</p>
+      html += card('💾 Copia de seguridad', `<p class="muted">Toda tu partida en un archivo, en Documentos/PintaMapa. En otro móvil, impórtala: se juntan las calles, las cartas y los paseos de los dos. Los puntos y los kilómetros no se suman: se queda la cifra más alta.</p>
         <div class="seg"><button class="btn on" id="bk-exp">💾 Exportar copia</button><button class="btn" id="bk-imp">📂 Importar copia</button></div><p class="muted" id="bk-msg">${s.backupT ? 'Última copia: ' + new Date(s.backupT).toLocaleString(PM.LOCALE) : 'Aún no has hecho ninguna copia.'}</p>
         ${clavesRotas().length ? `<p class="muted">📦 ${PM.t('Hay una partida apartada (no se podía leer) ocupando sitio en la app.')}</p><button class="btn" id="bk-rota" style="width:100%">📦 ${PM.t('Guardar la partida apartada y liberar sitio')}</button>` : ''}`);
       html += card('📴 Mapa sin conexión', `<p class="muted">Para ver el mapa y pintar sin cobertura (metro, montaña, viajes).</p>
         <div class="seg"><button class="btn on" id="off-dl" data-km="3">⬇️ Mi zona (3 km)</button><button class="btn" id="off-dl2" data-km="6">⬇️ Mi ciudad (6 km)</button></div><p class="muted" id="off-msg">Calculando lo guardado…</p>`);
       html += '<h4 class="pf-grupo">❓ Ayuda</h4>';
       { const E = PM.errores ? PM.errores.lista() : [], ult = E.slice(-4).reverse();
-        html += `<details class="pf-diag"${E.length ? ' open' : ''}><summary>🔧 Diagnóstico y soporte${E.length ? ` (${E.length})` : ''}</summary>`
+        html += `<details class="pf-diag"${E.length ? ' open' : ''}><summary><span>🔧 Diagnóstico y soporte</span>${E.length ? ` (${E.length})` : ''}</summary>`
           + card('🐞 Informe de errores', `<p class="muted">${E.length ? `La app ha apuntado ${E.length} ${E.length === 1 ? 'fallo' : 'fallos'}. Envíalo para que se pueda arreglar: se le quitan las coordenadas, las zonas del mapa y los nombres de tus sitios. Puedes leerlo antes de enviarlo.` : '👍 No hay ningún fallo apuntado.'}</p>
           ${ult.map((x) => `<p class="muted err-it"><b>${new Date(x.t).toLocaleString(PM.LOCALE, { dateStyle: 'short', timeStyle: 'short' })}</b> · ${esc(x.m.slice(0, 120))}${x.n > 1 ? ` <b>×${x.n}</b>` : ''}</p>`).join('')}
           ${E.length ? '<div class="seg"><button class="btn on" id="err-send">📤 Enviar informe</button><button class="btn" id="err-del">🗑️ Borrar</button></div>' : ''}`)
@@ -4794,6 +4816,7 @@
         <div class="seg">${PM.isNative ? '<button class="btn" id="opt-upd">🔄 Buscar actualización</button>' : ''}<button class="btn" id="opt-bv">👋 Ver la bienvenida</button></div>
         <details class="pf-cred"><summary>📜 Créditos y licencias</summary><ul class="creditos" translate="no">
         ${lic(PM.t('Mapas y calles'), 'https://www.openstreetmap.org/copyright', '© OpenStreetMap (ODbL)')}
+        ${lic(PM.t('Altitud (solo si la pides)'), 'https://open-meteo.com', 'Open-Meteo (CC BY 4.0)')}
         ${lic(PM.t('Mapa base'), 'https://openfreemap.org', 'OpenFreeMap © OpenMapTiles')}
         ${lic(PM.t('Lugares'), 'https://www.wikidata.org/wiki/Wikidata:Licensing', 'Wikidata (CC0)')}
         ${lic(PM.t('Textos y fotos de las cartas'), 'https://creativecommons.org/licenses/by-sa/4.0/deed.es', 'Wikipedia · Wikimedia Commons (CC BY-SA)')}
@@ -4905,7 +4928,8 @@
     $('#opt-reset') && $('#opt-reset').addEventListener('click', () => {
       if (!confirm(PM.t('¿Borrar la partida de este móvil? Se perderá todo el progreso guardado aquí. La copia de la nube, si la tienes, no se borra (podrás recuperarla poniendo otra vez tu contraseña).'))) return;
       try { PM.cloud.setPassword(''); } catch (e) { /* sin nube */ }
-      PM.state.reset();
+      // (y lo que se quedaba: tus fotos, las lecturas del GPS con su hora y la forma de lo pintado —PRIV-03—; sin esperar más de 4 s)
+      Promise.race([borrarRastro(), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).then(() => PM.state.reset());
     });
   }
 
@@ -4934,7 +4958,7 @@
         <li>Botón <b>N / ➤</b>: mapa con norte fijo o girando hacia donde andas (en modo giro: <kbd>A</kbd>/<kbd>D</kbd> giran)</li>
         <li>En el móvil: joystick abajo a la izquierda</li>
       </ul>
-      <p class="muted">En modo GPS, si vas a más de 25 km/h la pintura no se pega: ¡hay que ir andando o corriendo!</p>`;
+      <p class="muted">En modo GPS, si vas a más de 20 km/h la pintura no se pega: ¡hay que ir andando o corriendo!</p>`;
     openSheet('🕹️ Modo de juego', html);
     $('#m-gps').addEventListener('click', () => { setMode('gps'); panelSim(); });
     $('#m-sim').addEventListener('click', () => { setMode('sim'); panelSim(); });
@@ -5020,7 +5044,7 @@
         if ((s.achievements || {})[id] || !a.prog) continue;
         try { const p = a.prog(s); if (p > bestP && p < 1) { bestP = p; bestAch = a; } } catch (e) {}
       }
-      if (bestAch) nudge = `🏆 Casi lo tienes: <b>${esc(bestAch.name)}</b> al ${Math.round(bestP * 100)} %.`;
+      if (bestAch) nudge = `🏆 ${PM.t('Casi lo tienes:')} <b>${esc(PM.t(bestAch.name))}</b> · ${Math.round(bestP * 100)} %`;
       else if (lp.pct >= 0.7 && !lp.max) nudge = `⭐ Te faltan solo <b>${PM.fmtNum(lp.need - lp.cur)} pts</b> para el nivel ${lp.nextLabel}.`;
       else if (st.lastDay === today) nudge = '✅ Hoy ya has salido a pintar. ¡Sigue así!';
       else nudge = '✨ Cada calle nueva cuenta. ¡A por ellas!';

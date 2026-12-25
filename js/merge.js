@@ -81,7 +81,7 @@
     for (const [k, v] of Object.entries(b.countries || {})) { const o = out.countries[k]; if (!o || (v && v.cc && !o.cc)) out.countries[k] = v; }
     // longitud de calles de cada ciudad: gana la medida exacta (Overpass) a la aproximada (mapas vectoriales, src 'vt')
     out.cities = Object.assign({}, a.cities);
-    for (const [k, v] of Object.entries(b.cities || {})) { const o = out.cities[k]; out.cities[k] = o && o.total && !o.src && v && v.src ? o : v; }
+    for (const [k, v] of Object.entries(b.cities || {})) { const o = out.cities[k]; out.cities[k] = o && o.total && v && ((!o.src && v.src) || (o.area && !v.area)) ? o : v; }   // (area: medida con el contorno de la ciudad)
     out.setsDone = Object.assign({}, a.setsDone);
     for (const [k, v] of Object.entries(b.setsDone || {})) out.setsDone[k] = Math.max(out.setsDone[k] || 0, v);
     // (temporada: lo ganado se suma; la temporada en curso, la más reciente de las dos, abajo, cuando ya se sabe el total de puntos)

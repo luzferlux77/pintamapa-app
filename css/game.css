@@ -169,7 +169,8 @@ body.sim #joy { display: block; }
 .btn { background: var(--btn); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 14px; }
 .btn.on { background: var(--paint); color: #fff; border-color: var(--paint); }
 .btn.primary { background: var(--paint); border: none; color: #fff; font-weight: 800; font-size: 18px; padding: 14px 40px; border-radius: 99px; box-shadow: 0 0 24px var(--paint); }
-.btn.danger { border-color: #ef4444; color: #ef4444; margin-top: 6px; }
+.btn.danger { border-color: #ef4444; color: #c62828; margin-top: 6px; }
+body.dark .btn.danger { color: #ff8a8a; }
 .seg { display: flex; gap: 8px; } .seg .btn { flex: 1; }
 select, input { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px; font: inherit; width: 100%; }
 .keys { padding-left: 18px; font-size: var(--fs-s); line-height: 1.9; color: var(--muted); }
@@ -490,6 +491,7 @@ input.sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 1
 input.sw:checked { background: var(--accent, #2563eb); } input.sw:checked::after { left: 21px; }
 .pf-danger { text-align: center; margin: 6px 0 4px; }
 .creditos { margin: 0; padding-left: 0; list-style: none; font-size: var(--fs-s); line-height: 1.5; color: var(--muted); } .creditos li { margin-bottom: 4px; } .creditos a { color: var(--accent); }
+body.dark #sheet .creditos a, body.dark .pf-lvl { color: #9cc3ff; }   /* (contraste: auditoría de la 0.9.82, A11Y-01) */
 
 /* medallas de rango sobre los barrios */
 .flag.rk1, .flag.rk2, .flag.rk3 { font-size: 22px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
@@ -1148,7 +1150,7 @@ body.dark .hm-nudge { background: color-mix(in srgb, var(--accent) 16%, transpar
 .hoy-tes.ok { opacity: .65; }
 @media (prefers-reduced-motion: reduce) { .hoy-an .an-p, .hoy-an.ok .an-ic::before, .hoy-cofre.listo > svg { animation: none; } }
 .hoy-an .an-p.cero { stroke: transparent; }
-.hoy-fila em { color: #b7791f; }
+.hoy-fila em { color: #8a5a10; }
 body.dark .hoy-fila em { color: var(--gold); }
 
 /* ===== Perfil «Tú» (rediseño del 7-dic-2026): tu mapa pintado arriba, una cifra grande, cuatro datos en línea y la semana ===== */

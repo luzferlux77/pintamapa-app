@@ -703,9 +703,11 @@ PM.game = (function () {
     ['Templo', '🛕'], ['Museo', '🖼️'], ['Monumento', '🗽'], ['Torre / Puerta', '🗼'], ['Puente', '🌉'], ['Aeropuerto', '✈️'], ['Calle emblemática', '🛣️'], ['Teatro', '🎭'], ['Estudio de televisión', '📺'], ['Plaza', '🏙️'], ['Faro', '🗼'],
     ['Estación', '🚉'], ['Ermita / Monasterio', '⛪'], ['Comercio emblemático', '☕'], ['Parque', '🌳'], ['Ruinas', '🏺'], ['Mirador', '🔭'], ['Campo de fútbol', '⚽'], ['Mercado', '🛒'], ['Biblioteca', '📚'],
     ['Atracción', '⭐'], ['Memorial', '🗿'], ['Fuente', '⛲'], ['Arte urbano', '🎨'], ['Patrimonio', '🏛️'], ['Molino', '🌬️'], ['Lugar histórico', '📜'], ['Zoo / Acuario', '🦁'], ['Parque temático', '🎢'], ['Rascacielos', '🏙️']];
+  // (de estos hay poquísimos: 3 campos de fútbol y 24 estudios de televisión en las 1.049 ciudades del catálogo —JUE-02—)
+  const POCOS = { 'Campo de fútbol': [1], 'Estudio de televisión': [1] };
   for (const [k, ic] of KINDS) {
     const slug = k.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]+/g, '');
-    serie('k' + slug, ic, [1, 5, 15], (t, i) => `${k}: ${['primera', 'coleccionista', 'experto'][i]}`, (t) => `Captura ${t} ${t > 1 ? 'lugares' : 'lugar'} de tipo «${k}»`, (s) => byKind(s, k));
+    serie('k' + slug, ic, POCOS[k] || [1, 5, 15], (t, i) => `${k}: ${['primera', 'coleccionista', 'experto'][i]}`, (t) => `Captura ${t} ${t > 1 ? 'lugares' : 'lugar'} de tipo «${k}»`, (s) => byKind(s, k));
   }
   serie('legend', '👑', [5, 10, 25, 50], 'Cazador de leyendas', (t) => `Captura ${t} lugares legendarios`, (s) => byRarity(s, 'legendario'));
   serie('epico', '💜', [1, 10, 25, 50, 100], 'Épico', (t) => `Captura ${t} lugares épicos`, (s) => byRarity(s, 'epico'));
@@ -728,7 +730,7 @@ PM.game = (function () {
   serie('fiel', '🔁', [5, 10, 25], 'Fiel', (t) => `Visita ${t} veces el mismo lugar`, (s) => Math.max(0, ...lmList(s).map((v) => v.visits || 1)));
   serie('colec', '🗂️', [1, 3, 5, 10], 'Colecciones', (t) => `Completa ${t} colecci${t > 1 ? 'ones' : 'ón'}`, (s) => Object.keys(s.setsDone || {}).length);
   serie('brillo', '✨', [1, 3, 5, 10, 25], 'Cazador de brillos', (t) => t === 1 ? 'Consigue una carta brillante' : `Consigue ${t} cartas brillantes`, (s) => s.stats.shiny || 0);
-  serie('imprescindible', '⭐', [1, 5, 10, 25, 50, 100], 'Viajero', (t) => t === 1 ? 'Captura un lugar imprescindible' : `Captura ${t} lugares imprescindibles`, (s) => lmList(s).filter((v) => v.must).length);
+  serie('imprescindible', '⭐', [1, 5, 10, 25, 50, 100], 'De visita obligada', (t) => t === 1 ? 'Captura un lugar imprescindible' : `Captura ${t} lugares imprescindibles`, (s) => lmList(s).filter((v) => v.must).length);
   serie('imprescindible_ciudad', '🗺️', [1, 3, 5, 10], 'Turista experto', (t) => `Consigue todos los imprescindibles de ${t} ciudad${t > 1 ? 'es' : ''}`, (s) => {
     const by = {}; lmList(s).forEach((v) => { if (v.must && v.city) by[v.city] = (by[v.city] || 0) + 1; });
     const need = {}; try { for (const [c, L] of Object.entries(PM.world.mustLists())) need[c] = L.length; } catch (e) {}

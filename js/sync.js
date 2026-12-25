@@ -88,7 +88,7 @@ PM.cloud = (function () {
     if (r.status === 404) { const e = new Error('GitHub respondió 404 al guardar'); e.status = 404; throw e; }
     // (sin clave, GitHub deja 60 consultas por hora: eso no es una clave mala)
     if (r.status === 403 && r.headers && r.headers.get && r.headers.get('x-ratelimit-remaining') === '0') throw new Error('GitHub ha limitado las consultas por un rato: inténtalo más tarde');
-    if (r.status === 401 || r.status === 403) throw new Error('La clave de la nube no es válida: instala la APK personal desde el PC');
+    if (r.status === 401 || r.status === 403) { const e = new Error('La clave de la nube no es válida: instala la APK personal desde el PC'); e.status = r.status; throw e; }
     if (!r.ok) { const e = new Error('GitHub respondió ' + r.status); e.status = r.status; throw e; }
     return r.json();
   }

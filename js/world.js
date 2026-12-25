@@ -2138,7 +2138,7 @@ PM.world = (function () {
     naming = false;
   }
 
-  // Longitud total REAL de calles del municipio (para el objetivo del 80 %)
+  // Longitud total REAL de calles del municipio (para conquistarla: 70 %)
   const cityPending = new Set(), cityRetried = new Set();
   async function ensureCityStats(city, lat, lon) {
     if (!city || !PM.state || /^(Zona sin nombre|Ciudad desconocida)$/.test(city)) return;   // (no son un municipio: no hay nada que medir)
@@ -2147,43 +2147,55 @@ PM.world = (function () {
     try { shared = JSON.parse(localStorage.getItem('pintamapa_cities') || '{}'); } catch (e) {}
     // (lo medido se comparte entre perfiles por el Q de la ciudad: en cada perfil, la misma clave puede ser otra homónima)
     const cq = (cityInfo[city] && cityInfo[city].q) || (regCiudad()[city] || {}).q, sk = cq || city;
-    const yaMedida = shared[sk] || (cq && baseDe(city) === city ? shared[city] : 0);
-    if (yaMedida && !(cs[city] && cs[city].total)) { cs[city] = { total: yaMedida }; PM.state.save(); emit('city', { city }); return; }
+    // Fuera de España, lo medido antes de la 0.9.83 pudo ser el de un distrito (CIU-01): se vuelve a medir con el contorno de la
+    // ciudad (area: 1), y lo compartido entre perfiles va con otra clave
+    const cc = ((PM.state.data.countries || {})[city] || {}).cc || '', esp = cc === 'es', dudosa = !!cc && !esp && !!(cs[city] && cs[city].total && !cs[city].area);
+    const compartida = () => ((cityInfo[city] && cityInfo[city].q) || sk) + (esp ? '' : ':area');
+    const yaMedida = esp ? shared[sk] || (cq && baseDe(city) === city ? shared[city] : 0) : shared[sk + ':area'];
+    if (yaMedida && (dudosa || !(cs[city] && cs[city].total))) { cs[city] = Object.assign({ total: yaMedida }, esp ? {} : { area: 1 }); PM.state.save(); emit('city', { city }); return; }
     // ya medida (con Overpass), midiéndose o medida a ojo con los mapas vectoriales y ya reintentada en esta sesión
-    if ((cs[city] && cs[city].total && (cs[city].src !== 'vt' || cityRetried.has(city))) || cityPending.has(city)) return;
+    if ((cs[city] && cs[city].total && ((cs[city].src !== 'vt' && !dudosa) || cityRetried.has(city))) || cityPending.has(city)) return;
     cityPending.add(city); cityRetried.add(city);
     try {   // (pase lo que pase, la ciudad deja de estar «midiéndose»: si no, no se volvía a medir en toda la sesión —Gemini—)
     // consulta pesada (todo el municipio): espera a que terminen de cargarse las calles para no frenarlas
     while (loading.size || around) await new Promise((r) => setTimeout(r, 3000));
-    const q = `[out:json][timeout:90];
-      is_in(${lat},${lon})->.a;
-      area.a["boundary"="administrative"]["admin_level"="8"]->.c;
+    const mide = (zona) => `[out:json][timeout:90];
+      ${zona}->.c;
       way(area.c)["highway"~"^(${HIGHWAYS})$"];
       make stat len=sum(length());
       out;`;
+    let sinArea = false;
     try {
-      const data = await overpass(q, 100000);
+      let zona = `is_in(${lat},${lon})->.a;area.a["boundary"="administrative"]["admin_level"="8"]`;   // (en España, el municipio)
+      if (!esp) {   // en otro país: primero, cuál de los contornos de encima es la ciudad
+        const r = await overpass(`[out:json][timeout:25];is_in(${lat},${lon})->.a;area.a["boundary"="administrative"]["admin_level"];out tags;`, 40000);
+        const A = PM.areaDeCiudad(r.elements, cq || (cityInfo[city] || {}).q, baseDe(city));
+        if (!A) { sinArea = (r.elements || []).length > 0; throw new Error('sin contorno de ciudad'); }
+        zona = `area(${+A.id})`;
+      }
+      const data = await overpass(mide(zona), 100000);
       const st = data.elements.find((e) => e.type === 'stat');
       const len = st ? parseFloat(st.tags.len) : 0;
       if (len > 0) {
         // (la partida pudo cambiar de objeto mientras se medía: una copia en la nube la sustituye al terminar)
         const c2 = PM.state.data.cities;
-        c2[city] = Object.assign(c2[city] || {}, { total: len }); delete c2[city].src;
-        try { shared[(cityInfo[city] && cityInfo[city].q) || sk] = len; localStorage.setItem('pintamapa_cities', JSON.stringify(shared)); } catch (e) {}
+        c2[city] = Object.assign(c2[city] || {}, { total: len }, esp ? {} : { area: 1 }); delete c2[city].src;
+        try { shared[compartida()] = len; localStorage.setItem('pintamapa_cities', JSON.stringify(shared)); } catch (e) {}
         PM.state.save();
         emit('city', { city });
       }
     } catch (e) { console.warn('No se pudo medir la ciudad', e); }   // (sin su nombre: va al informe de errores)
     // plan B (Overpass caído, cosa frecuente): se mide con los mapas vectoriales dentro del contorno del municipio
-    if (!(PM.state.data.cities[city] && PM.state.data.cities[city].total)) {
+    const pend = () => { const c = PM.state.data.cities[city]; return !(c && c.total) || (dudosa && !c.area); };
+    if (pend()) {
       const len = Math.round(await measureCityVT(city) * 1.09);   // (los mapas vectoriales se dejan túneles y algunas vías: ~9 % menos)
       if (len > 0) {
         const c2 = PM.state.data.cities;
-        c2[city] = Object.assign(c2[city] || {}, { total: len, src: 'vt' });
-        try { shared[(cityInfo[city] && cityInfo[city].q) || sk] = len; localStorage.setItem('pintamapa_cities', JSON.stringify(shared)); } catch (e) {}
+        c2[city] = Object.assign(c2[city] || {}, { total: len, src: 'vt' }, esp ? {} : { area: 1 });
+        // (aproximada: no se comparte con los otros perfiles, que la tomaban por exacta y ya no la volvían a medir —CIU-02—)
         PM.state.save();
         emit('city', { city });
-      }
+      } else if (sinArea && dudosa) { delete PM.state.data.cities[city].total; PM.state.save(); emit('city', { city }); }   // (no se sabe qué contorno es: mejor sin porcentaje que con el de un distrito)
     }
     } finally { cityPending.delete(city); }
   }

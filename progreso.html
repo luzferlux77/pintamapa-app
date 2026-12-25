@@ -41,7 +41,7 @@
     header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: var(--card); border-bottom: 1px solid var(--line); }
     .who { display: flex; align-items: center; gap: 12px; margin-left: 8px; min-width: 0; }
     .ring { --p: 0; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 15px; flex: none;
-      background: conic-gradient(var(--accent) calc(var(--p) * 1%), #eceef3 0); position: relative; }
+      background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0); position: relative; }
     .ring::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: #fff; }
     .ring b { position: relative; }
     #avatar { width: 40px; height: 40px; border-radius: 50%; background: center / cover; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--line); flex: none; }
@@ -349,7 +349,7 @@
       const { s, walks, lms } = A;
       const color = s.color || '#ff2e88';
       if (!map) {
-        map = new maplibregl.Map({ container: 'bigmap', style: PM.mapStyle.URL.light, center: [2.07386, 41.35763], zoom: 14,
+        map = new maplibregl.Map({ container: 'bigmap', style: PM.mapStyle.URL.light, center: [2.17617, 41.38365], zoom: 14,
           attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0 });   // siempre en 2D desde arriba
         map.touchZoomRotate.disableRotation();
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
@@ -463,7 +463,7 @@
     document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) pantallaAlbum(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('#tcg-view.show')) pantallaAlbum(false); });
 
-    function fit() { if (fitBounds) map.fitBounds(fitBounds, { padding: 60, maxZoom: 17, duration: 0 }); else map.jumpTo({ center: [2.07386, 41.35763], zoom: 15 }); }
+    function fit() { if (fitBounds) map.fitBounds(fitBounds, { padding: 60, maxZoom: 17, duration: 0 }); else map.jumpTo({ center: [2.17617, 41.38365], zoom: 15 }); }
     $('#fit').addEventListener('click', () => { if (map.getSource('pv-sel')) map.getSource('pv-sel').setData(FC([])); document.querySelectorAll('.walk').forEach((x) => x.classList.remove('sel')); fit(); });
     function splitTrack(t) {
       const segs = []; let cur = [];
@@ -485,9 +485,9 @@
     // anillo de progreso (0..1) con texto en medio
     function ring(p, size, sw, color, label) {
       const r = (size - sw) / 2, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, p || 0));
-      return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#eceef3" stroke-width="${sw}"/>
+      return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${sw}"/>
         <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="${sw}" stroke-linecap="${v > 0.02 ? 'round' : 'butt'}" stroke-dasharray="${(c * v).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>
-        <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" fill="#1a1d29">${label}</text></svg>`;
+        <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" fill="var(--text)">${label}</text></svg>`;
     }
     // gráfico de área doble: andado (gris) y calles nuevas (tu color)
     function area(bk) {
@@ -499,7 +499,7 @@
       let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block"><defs>
         <linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa3b5" stop-opacity=".45"/><stop offset="1" stop-color="#9aa3b5" stop-opacity="0"/></linearGradient>
         <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--paint)" stop-opacity=".45"/><stop offset="1" stop-color="var(--paint)" stop-opacity="0"/></linearGradient></defs>`;
-      for (let g = 1; g <= 3; g++) svg += `<line x1="0" x2="${W}" y1="${Y(max * g / 3).toFixed(1)}" y2="${Y(max * g / 3).toFixed(1)}" stroke="#eceef3"/>`;
+      for (let g = 1; g <= 3; g++) svg += `<line x1="0" x2="${W}" y1="${Y(max * g / 3).toFixed(1)}" y2="${Y(max * g / 3).toFixed(1)}" stroke="var(--line)"/>`;
       svg += `<path d="${fill('w')}" fill="url(#gw)"/><path d="${path('w')}" fill="none" stroke="#9aa3b5" stroke-width="2"/>`;
       svg += `<path d="${fill('p')}" fill="url(#gp)"/><path d="${path('p')}" fill="none" stroke="var(--paint)" stroke-width="2.4"/>`;
       bk.forEach((b, i) => { svg += `<circle cx="${X(i).toFixed(1)}" cy="${Y(b.p).toFixed(1)}" r="${b.p ? 2.6 : 0}" fill="var(--paint)"><title>${b.lab}: ${b.w.toFixed(2)} km andados · ${b.p.toFixed(2)} km nuevos</title></circle>`;
@@ -514,7 +514,7 @@
       hours.forEach((v, hh) => {
         const a0 = (hh / 24) * 2 * Math.PI - Math.PI / 2 + 0.02, a1 = ((hh + 1) / 24) * 2 * Math.PI - Math.PI / 2 - 0.02, r = r0 + (r1 - r0) * (v / max);
         const P = (a, rr) => (cx + rr * Math.cos(a)).toFixed(1) + ',' + (cy + rr * Math.sin(a)).toFixed(1);
-        svg += `<path d="M${P(a0, r0)}L${P(a0, Math.max(r0 + 2, r))}A${r},${r} 0 0 1 ${P(a1, Math.max(r0 + 2, r))}L${P(a1, r0)}A${r0},${r0} 0 0 0 ${P(a0, r0)}Z" fill="${v ? 'var(--accent)' : '#eceef3'}" fill-opacity="${v ? (0.3 + 0.7 * v / max).toFixed(2) : 1}"><title>${hh}:00 · ${v.toFixed(2)} km</title></path>`;
+        svg += `<path d="M${P(a0, r0)}L${P(a0, Math.max(r0 + 2, r))}A${r},${r} 0 0 1 ${P(a1, Math.max(r0 + 2, r))}L${P(a1, r0)}A${r0},${r0} 0 0 0 ${P(a0, r0)}Z" fill="${v ? 'var(--accent)' : 'var(--line)'}" fill-opacity="${v ? (0.3 + 0.7 * v / max).toFixed(2) : 1}"><title>${hh}:00 · ${v.toFixed(2)} km</title></path>`;
       });
       [[0, '0h'], [6, '6h'], [12, '12h'], [18, '18h']].forEach(([hh, l]) => { const a = hh / 24 * 2 * Math.PI - Math.PI / 2; svg += `<text x="${(cx + (r0 - 14) * Math.cos(a)).toFixed(1)}" y="${(cy + (r0 - 14) * Math.sin(a) + 3).toFixed(1)}" font-size="8" fill="#8a91a0" text-anchor="middle">${l}</text>`; });
       return svg + '</svg>';

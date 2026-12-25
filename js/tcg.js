@@ -202,6 +202,7 @@ PM.tcg = (function () {
     });
   }
   let svgUid = 0;
+  const cifra = (x, def) => (Number.isFinite(+x) && +x > 0 ? Math.round(+x) : def);   // (una cifra de verdad: va al HTML)
   function backHTML(d, R, mini) {
     const seed = hash(d.id), uid = 'bk' + (++svgUid) + '_' + seed;
     // la foto del lugar dentro del sello, recortada en círculo por el centro y derecha aunque el sello vaya inclinado; debajo
@@ -209,7 +210,7 @@ PM.tcg = (function () {
     const foto = d.img && !mini ? `<image class="sf" href="${esc(d.img)}" x="33" y="33" width="134" height="134" preserveAspectRatio="xMidYMid slice"/>` : '';
     const date = d.t ? new Date(d.t).toLocaleDateString(PM.LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }) : '—';   // (con el mes entero, la fecha salía cortada)
     const year = d.t ? new Date(d.t).getFullYear() : new Date().getFullYear();
-    const base = d.points || 100, earned = base + Math.max(0, (d.visits || 1) - 1) * Math.round(base * 0.2);
+    const visitas = cifra(d.visits, 1), base = cifra(d.points, 100), earned = base + (visitas - 1) * Math.round(base * 0.2);
     const color = d.color || '#2563eb';
     const ring = `${String(d.name || '').toUpperCase()} · ${String(d.city || 'PINTAMAPA').toUpperCase()} · ${year} · `;
     const ringTxt = ring.length > 58 ? ring.slice(0, 55) + '… · ' : ring;
@@ -237,9 +238,9 @@ PM.tcg = (function () {
         <div class="bk-grid">
           <div><small>Conquistado por</small><b>${esc(d.player || '—')}</b></div>
           <div><small>Fecha</small><b>${esc(date)}</b></div>
-          <div><small>Visitas</small><b>${d.visits || 1}</b></div>
+          <div><small>Visitas</small><b>${visitas}</b></div>
           <div><small>Puntos</small><b>${earned.toLocaleString(PM.LOCALE)}</b></div>
-          <div><small>Colección</small><b>Nº ${d.number || 1} / ${d.total || 1}</b></div>
+          <div><small>Colección</small><b>Nº ${cifra(d.number, 1)} / ${cifra(d.total, 1)}</b></div>
           <div><small>Rareza</small><b>${esc(PM.t(R.name))}</b></div>
         </div>
         <div class="bk-foot"><span>${esc(where)}</span><span>${esc(code(d))}</span></div>
@@ -259,7 +260,7 @@ PM.tcg = (function () {
   function html(d, opts = {}) {
     const [tk, T] = typeOf(d.kind);
     const R = RAR[d.rarity] || RAR.comun;
-    const pts = d.points || 100;
+    const pts = cifra(d.points, 100);
     const sitio = [d.barrio, d.city].filter(Boolean).join(', ');
     const marco = PM.marcoDe ? PM.marcoDe(d.visits) : 0, M = marco ? PM.MARCOS[marco - 1] : null;   // (aro por visitas: fase 3)
     return `<div class="tcg r-${d.rarity || 'comun'} t-${tk} ${opts.mini ? 'mini' : ''} ${d.shiny ? 'shiny' : ''} ${d.must ? 'must' : ''} ${marco ? 'marco marco-' + marco : ''}" style="--orb:${T.orb};--t1:${T.t1};--t2:${T.t2};--p1:${T.p1};--p2:${T.p2};--holo:${R.holo}${M ? ';--marco:' + M.color : ''}" data-id="${esc(d.id)}">
@@ -282,7 +283,7 @@ PM.tcg = (function () {
             <div class="tcg-panel">
               ${d.must || d.shiny || M || d.noche ? `<div class="tcg-etiquetas">${M ? `<span class="tcg-shinytag marcotag">${M.ic} ${esc(PM.t('{n} visitas', { n: d.visits }))}</span>` : ''}${d.noche ? `<span class="tcg-shinytag nochetag">🌙 ${esc(PM.t('DE NOCHE'))}</span>` : ''}${d.must ? `<span class="tcg-shinytag musttag">★ ${esc(PM.t('IMPRESCINDIBLE'))}</span>` : ''}${d.shiny ? `<span class="tcg-shinytag brillo">✨ ${esc(PM.t('BRILLANTE'))}</span>` : ''}</div>` : ''}
               ${(() => { const tx = descText(d); return `<div class="tcg-flavor ${fitClass(tx)}" translate="no">${esc(tx)}</div>`; })()}
-              <div class="tcg-foot"><span class="tcg-num">Nº ${d.number || 1}<small>/${d.total || 1}</small></span>
+              <div class="tcg-foot"><span class="tcg-num">Nº ${cifra(d.number, 1)}<small>/${cifra(d.total, 1)}</small></span>
                 <span class="tcg-credit">${esc(d.own ? PM.t('Foto propia') : (d.img ? d.credit || 'Foto: Wikimedia Commons' : ''))}</span>
                 <span class="tcg-set" translate="no">PintaMapa</span></div>
             </div>

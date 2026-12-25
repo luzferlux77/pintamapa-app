@@ -193,7 +193,7 @@ PM.wrapped = (function () {
     const o0 = ease(t / 0.6);
     text(c, tr('{n} de 7 días en la calle', { n: D.days }), W / 2, 200, 50, { o: o0, sinT: true });
     // (las iniciales de los días en el idioma elegido —el 1-1-2024 fue lunes—: salían en castellano, BUG-08)
-    Array.from({ length: 7 }, (_, i) => { try { return new Date(2024, 0, 1 + i).toLocaleDateString(PM.LOCALE || 'es-ES', { weekday: 'narrow' }).toUpperCase(); } catch (e) { return 'LMXJVSD'[i]; } }).forEach((l, i) => {
+    PM.inicialesSemana().forEach((l, i) => {
       const x = W / 2 + (i - 3) * 86, y = 300, on = D.diasSemana[i];
       c.globalAlpha = o0; c.beginPath(); c.arc(x, y, 32, 0, 7); c.fillStyle = on ? '#fff' : 'rgba(255,255,255,.18)'; c.fill(); c.globalAlpha = 1;
       text(c, l, x, y + 1, 28, { c: on ? D.color : 'rgba(255,255,255,.7)', o: o0, w: 900, sinT: true });

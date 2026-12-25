@@ -101,23 +101,26 @@ PM.replay = (function () {
   function points(walk) {
     const segs = segsOf(walk.track);
     const out = []; let acc = 0;
-    segs.forEach((sg, si) => sg.forEach((p, i) => { if (i) acc += dist(sg[i - 1], p); out.push({ lat: p[0], lon: p[1], d: acc, t: p[2], e: p[3], cut: i === 0 && si > 0 }); }));
+    segs.forEach((sg, si) => sg.forEach((p, i) => { if (i) acc += dist(sg[i - 1], p); out.push({ lat: p[0], lon: p[1], d: acc, t: p[2], e: p[3], cut: i === 0 && si > 0, p }); }));
     const total = acc, dur = (walk.elapsed || 0) / 1000;
     const timed = out.filter((q) => q.t != null).length > out.length * 0.8;
     // paseos antiguos sin hora por punto: se reparte el tiempo según la distancia
     out.forEach((q) => { if (!timed || q.t == null) q.t = total ? dur * q.d / total : 0; });
     return { pts: out, total, timed };
   }
-  // altitud del terreno (Open-Meteo, gratis y sin clave) cuando el GPS no la dio
+  // Altitud del terreno (Open-Meteo, gratis y sin clave) cuando el GPS no la dio. SOLO si lo pide la persona, con el botón del
+  // detalle, que dice a quién se le mandan los puntos: antes se pedía sola al abrir el paseo y nadie lo sabía (auditoría de la
+  // 0.9.82, PRIV-01). Van con 3 decimales (unos 100 m, lo mismo que afina ese mapa de alturas) y sin horas
+  const sinAltitud = (pts) => pts.filter((q) => q.e != null).length <= pts.length * 0.8;
   async function elevations(pts) {
-    if (pts.filter((q) => q.e != null).length > pts.length * 0.8) return true;
+    if (!sinAltitud(pts)) return true;
     const step = Math.max(1, Math.ceil(pts.length / 300)), idx = [];
     for (let i = 0; i < pts.length; i += step) idx.push(i);
     if (idx[idx.length - 1] !== pts.length - 1) idx.push(pts.length - 1);
     try {
       for (let k = 0; k < idx.length; k += 100) {
         const part = idx.slice(k, k + 100);
-        const url = 'https://api.open-meteo.com/v1/elevation?latitude=' + part.map((i) => pts[i].lat.toFixed(5)).join(',') + '&longitude=' + part.map((i) => pts[i].lon.toFixed(5)).join(',');
+        const url = 'https://api.open-meteo.com/v1/elevation?latitude=' + part.map((i) => pts[i].lat.toFixed(3)).join(',') + '&longitude=' + part.map((i) => pts[i].lon.toFixed(3)).join(',');
         // (con tiempo máximo y solo números de verdad: un hueco en la respuesta dejaba «Altitud: NaN–NaN m» —Gemini (2)—)
         const r = await fetch(url, typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {});
         if (!r.ok) throw new Error('altitud ' + r.status);
@@ -130,7 +133,9 @@ PM.replay = (function () {
         if (!Number.isFinite(pts[a].e) || !Number.isFinite(pts[b].e)) continue;
         for (let i = a + 1; i < b; i++) pts[i].e = pts[a].e + (pts[b].e - pts[a].e) * (i - a) / (b - a);
       }
-      return true;
+      // (se guarda en el propio recorrido: así no hay que volver a pedirla)
+      for (const q of pts) if (q.p && Number.isFinite(q.e) && q.p[3] == null) { while (q.p.length < 3) q.p.push(null); q.p[3] = Math.round(q.e); }
+      return pts.some((q) => Number.isFinite(q.e));
     } catch (e) { return false; }
   }
   function analyze(walk, P) {
@@ -440,12 +445,10 @@ ${segs.map((s) => `<LineString><tessellate>1</tessellate><altitudeMode>clampToGr
     ov.id = 'replay-view';
     ov.innerHTML = `<div class="rp-box"><div class="rp-head"><div><small>${esc(new Date(walk.start).toLocaleDateString(PM.LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</small>
       <h2>${esc(opts.title || 'Paseo')} · ${new Date(walk.start).toLocaleTimeString(PM.LOCALE, { hour: '2-digit', minute: '2-digit' })}</h2></div><button class="rp-x" data-a="close" aria-label="${PM.t('Cerrar')}">✕</button></div>
-      <div class="rp-body"><p class="rp-loading">Calculando estadísticas y altitud…</p></div></div>`;
+      <div class="rp-body"><p class="rp-loading">Calculando estadísticas…</p></div></div>`;
     document.body.appendChild(ov);
     ov.querySelector('[data-a=close]').onclick = close;
     ov.onclick = (e) => { if (e.target === ov) close(); };
-    await elevations(P.pts);
-    if (!ov.isConnected) return;
     const A = analyze(walk, P), st = walk.st || {};
     const body = ov.querySelector('.rp-body');
     const tile = (k, v, s) => `<div class="rp-k"><small>${k}</small><b>${v}</b>${s ? `<em>${s}</em>` : ''}</div>`;
@@ -460,12 +463,12 @@ ${segs.map((s) => `<LineString><tessellate>1</tessellate><altitudeMode>clampToGr
         ${tile('Altitud', A.hasEle ? Math.round(A.minE) + '–' + Math.round(A.maxE) + ' m' : '—', A.hasEle ? 'mín. – máx.' : '')}
         ${tile('Pasos', '≈ ' + A.steps.toLocaleString(PM.LOCALE), 'estimados')}
         ${tile('Calorías', '≈ ' + A.kcal + ' kcal', 'estimadas (70 kg)')}
-        ${tile('Calles nuevas', fmtKm(st.painted || 0), st.repassed ? fmtKm(st.repassed) + ' repasadas' : '')}
-        ${tile('Puntos', '+' + Math.round(st.pts || 0).toLocaleString(PM.LOCALE), (st.captures || 0) + ' lugares capturados')}
+        ${tile('Calles nuevas', fmtKm(st.painted || 0), st.repassed ? PM.t('{n} repasadas', { n: fmtKm(st.repassed) }) : '')}
+        ${tile('Puntos', '+' + Math.round(st.pts || 0).toLocaleString(PM.LOCALE), PM.t(st.captures === 1 ? '1 lugar capturado' : '{n} lugares capturados', { n: st.captures || 0 }))}
         ${tile('Inicio', new Date(A.startT).toLocaleTimeString(PM.LOCALE, { hour: '2-digit', minute: '2-digit' }), 'fin ' + new Date(A.endT).toLocaleTimeString(PM.LOCALE, { hour: '2-digit', minute: '2-digit' }))}
-        ${tile('Mejor combo', 'x' + (st.bestCombo || 0), st.conquests ? st.conquests + ' barrio(s) conquistado(s)' : '')}
+        ${tile('Mejor combo', 'x' + (st.bestCombo || 0), st.conquests ? PM.t(st.conquests === 1 ? '1 barrio conquistado' : '{n} barrios conquistados', { n: st.conquests }) : '')}
       </div>
-      <h3>Perfil de altitud</h3>${A.hasEle ? chart(P.pts, (q) => q.e, { color: '#16a34a', unit: 'm', fmt: (v) => Math.round(v) }) : '<div class="rp-empty">Sin datos de altitud (sin conexión)</div>'}
+      <h3>Perfil de altitud</h3>${A.hasEle ? chart(P.pts, (q) => q.e, { color: '#16a34a', unit: 'm', fmt: (v) => Math.round(v) }) : ''}${sinAltitud(P.pts) ? `<div class="rp-alt"><p><b>${PM.t(A.hasEle ? 'A este paseo le falta parte de la altitud.' : 'Este paseo no trae la altitud.')}</b> ${PM.t('Se puede calcular con Open-Meteo, un servicio externo: se le envían hasta 300 puntos del recorrido, redondeados a unos 100 m y sin la hora.')}</p><button data-a="alt">${PM.t('Calcular el desnivel')}</button></div>` : ''}
       <h3>Ritmo</h3>${P.timed ? chart(P.pts, ((s) => (q, i) => s[i])(paceSeries(P.pts)), { color: '#2563eb', unit: 'min/km', fmt: (v) => PM.dec(v, 1), invert: true })
         : '<div class="rp-empty">Este paseo es anterior a la versión que guarda la hora de cada punto: aquí verás el ritmo de tus próximos paseos.</div>'}
       <h3>Parciales por kilómetro</h3>
@@ -485,6 +488,17 @@ ${segs.map((s) => `<LineString><tessellate>1</tessellate><altitudeMode>clampToGr
       </div>
       <p class="rp-note">GPX y TCX sirven para Strava, Garmin Connect, Komoot o Wikiloc; KML y KMZ para Google Earth y Google Maps.</p>
       ${opts.informe ? `<h3>${PM.t('¿Algo se pintó mal?')}</h3><div class="rp-actions rp-exp"><button data-x="informe">🧪 ${PM.t('Informe del pintado')}</button></div><p class="rp-note">${PM.t('Un archivo con las lecturas del GPS de este paseo y lo que se pintó. Mándalo y el fallo se reproduce exacto para corregirlo. Lleva tu recorrido: solo sale si tú lo envías.')}</p>` : ''}`;
+    const bAlt = body.querySelector('[data-a=alt]');
+    if (bAlt) bAlt.onclick = async () => {
+      bAlt.disabled = true; bAlt.textContent = PM.t('Calculando…');
+      const ok = await elevations(P.pts);
+      if (!ov.isConnected) return;
+      if (!ok) { bAlt.disabled = false; bAlt.textContent = PM.t('No ha contestado: probar otra vez'); return; }
+      if (opts.guardar) opts.guardar();
+      const y = body.scrollTop;
+      open(walk, opts);   // (se vuelve a pintar ya con las alturas, donde estabas)
+      const nuevo = document.querySelector('#replay-view .rp-body'); if (nuevo) nuevo.scrollTop = y;
+    };
     // vídeo
     const sc = scene(walk, opts);
     const cv = body.querySelector('canvas'), ctx = cv.getContext('2d'), msg = body.querySelector('.rp-msg');
@@ -618,6 +632,10 @@ ${segs.map((s) => `<LineString><tessellate>1</tessellate><altitudeMode>clampToGr
   #replay-view .rp-splits tr.best i { background: var(--accent, #2563eb); } #replay-view .rp-splits tr.best td:nth-child(2) { font-weight: 700; color: var(--accent, #2563eb); }
   #replay-view .rp-video { display: flex; flex-direction: column; align-items: center; gap: 10px; }
   #replay-view canvas { height: min(60vh, 520px); width: auto; border-radius: 12px; }
+  #replay-view .rp-alt { background: var(--card, #eef1f7); border-radius: 14px; padding: 14px 16px; margin-top: 8px; font-size: 14px; line-height: 1.45; color: var(--muted, #4b5563); }
+  #replay-view .rp-alt p { margin: 0 0 12px; } #replay-view .rp-alt b { color: var(--text, #111827); }
+  #replay-view .rp-alt button { border: 0; border-radius: 12px; padding: 11px 18px; min-height: 44px; font: inherit; font-weight: 700; color: #fff; background: #1f5fbf; cursor: pointer; }
+  #replay-view .rp-alt button:disabled { opacity: .6; }
   #replay-view .rp-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
   #replay-view .rp-exp { justify-content: flex-start; }
   #replay-view button[data-a], #replay-view button[data-x] { border: 1px solid var(--line, #d1d5db); border-radius: 10px; padding: 10px 16px; font: 600 15px system-ui, sans-serif; background: var(--card, #fff); color: var(--text, #111827); cursor: pointer; }
