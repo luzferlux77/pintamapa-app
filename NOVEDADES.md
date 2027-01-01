@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.84 · 1 de enero de 2027
+- Terminar el paseo pide confirmación con un toque, y si lo terminas sin querer puedes seguir con el mismo paseo durante un cuarto de hora. En Mi progreso, al quitar Recorridos se quita también el paseo elegido. Velocidad máxima y altitud corregidas en el detalle del paseo.
+
 ## v0.9.83 · 25 de diciembre de 2026
 - Más privacidad y seguridad: el desnivel de un paseo solo se calcula si lo pides, las copias de seguridad se revisan mejor, «Borrar partida» no deja nada y las fotos dicen su autor. Las ciudades de fuera de España se miden bien, y hay más textos traducidos.
 
