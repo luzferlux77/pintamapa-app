@@ -981,12 +981,25 @@ details.sum-avisos ul { margin: 8px 0 2px; padding-left: 18px; font-size: var(--
 .pf-head .av-del:active { background: var(--card); }
 
 /* ===== Pulido (mejora de interfaz 10, 2-dic-2026) ===== */
-/* ⏹ se mantiene pulsado: un anillo blanco se llena en 0,8 s */
-#s-end { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; }
-#s-end .s-anillo { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); pointer-events: none; overflow: visible; }
-#s-end .s-anillo rect { fill: none; stroke: #ef4444; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; transition: stroke-dashoffset var(--dur-1), opacity var(--dur-1); }
-#s-end.cargando .s-anillo rect { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset .8s linear, opacity var(--dur-1); }
-#s-end.cargando { transform: scale(.94); }
+/* ⏹ pregunta antes de terminar: mensaje en el centro, lejos del propio botón */
+#fin-paseo { position: fixed; inset: 0; z-index: 2500; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, .5); animation: fpFondo var(--dur-1) ease-out; }
+.fp-caja { width: min(100%, 360px); padding: 24px 22px 20px; border-radius: var(--r-l); background: var(--sheet, #fff); color: var(--text); text-align: center; box-shadow: 0 24px 60px rgba(15, 23, 42, .3); animation: fpCaja var(--dur-2) cubic-bezier(.2, .8, .2, 1); }
+.fp-caja h3 { margin: 0 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+.fp-caja p { margin: 0; font-size: var(--fs-s); line-height: 1.5; color: var(--muted); }
+.fp-caja .fp-cifras { margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.fp-cifras b { color: var(--text); }
+.fp-acts { display: flex; gap: 10px; margin-top: 20px; }
+.fp-acts .btn { flex: 1; min-width: 0; min-height: 50px; padding: 10px 6px; font-size: var(--fs-m); font-weight: 700; line-height: 1.2; }
+.fp-acts .fp-si { background: #c62828; border-color: #c62828; color: #fff; }
+@keyframes fpFondo { from { opacity: 0; } }
+@keyframes fpCaja { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { #fin-paseo, .fp-caja { animation: none; } }
+/* «Seguir con el paseo de las 09:40»: durante un cuarto de hora, encima de «Empezar a pintar» */
+#session.idle { flex-direction: column; gap: 10px; }
+.s-seguir, .sum-seguir { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font: inherit; font-size: var(--fs-s); font-weight: 700; color: var(--text); cursor: pointer; }
+.s-seguir { padding: 9px 18px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--panel); box-shadow: 0 6px 18px rgba(15, 23, 42, .16); white-space: nowrap; }
+.sum-seguir { width: 100%; margin-top: 10px; padding: 9px 12px; border: 0; background: transparent; color: var(--muted); }
+.s-seguir svg, .sum-seguir svg { width: 19px; height: 19px; flex: none; color: var(--accent); }
 /* la versión, al pie del inicio */
 #intro-badge.al-pie { box-shadow: none; background: transparent; border: 0; padding: 0; margin: 2px auto 0; font-size: var(--fs-xs); color: var(--muted); opacity: .85; }
 
@@ -1161,9 +1174,10 @@ body.dark .hoy-fila em { color: var(--gold); }
 .pf-mapa-t { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 12px; background: linear-gradient(to top, var(--card) 40%, transparent); }
 .pf-mapa-t b { display: block; font-size: 34px; font-weight: 900; line-height: 1; letter-spacing: -.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .pf-mapa-t small { display: block; margin-top: 3px; font-size: var(--fs-s); color: var(--muted); }
-.pf-cifras { display: grid; grid-template-columns: repeat(4, 1fr); margin-bottom: 14px; }
+.pf-cifras { display: grid; grid-template-columns: repeat(3, 1fr) auto; margin-bottom: 14px; }   /* (las horas —«45 h 48 min»— no caben en un cuarto del ancho) */
 .pf-cifra { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px; border: 0; background: none; color: var(--text); font: inherit; min-width: 0; }
 .pf-cifra + .pf-cifra { border-left: 1px solid var(--line); }
+.pf-cifra:last-child { min-width: 84px; padding: 6px 10px; }
 .pf-cifra b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pf-cifra small { font-size: var(--fs-xs); color: var(--muted); }
 .pf-cifra[data-act]:active { transform: scale(.96); }

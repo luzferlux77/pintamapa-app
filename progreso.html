@@ -340,7 +340,10 @@
     const lineF = (pts, props) => ({ type: 'Feature', properties: props || {}, geometry: { type: 'LineString', coordinates: pts.map(ll) } });
     let lmMarkers = [], mapLoaded = null, monumentosOff = false;
     // grupos de capas que se encienden/apagan con los botones de encima del mapa
-    const GROUPS = { calles: ['pv-glow', 'pv-paint'], rutas: ['pv-walks'], monumentos: [], barrios: ['pv-barrios'] };
+    const GROUPS = { calles: ['pv-glow', 'pv-paint'], rutas: ['pv-walks', 'pv-sel-casing', 'pv-sel'], monumentos: [], barrios: ['pv-barrios'] };
+    // (el paseo elegido va con los recorridos: al quitarlos se quedaba su trazo azul en el mapa. Y si se elige uno con la capa
+    // quitada, se enciende: si no, parecería que ese paseo no tiene recorrido)
+    function verRutas() { const b = document.querySelector('[data-l="rutas"]'); if (b && !b.classList.contains('on')) b.click(); }
     function setData(id, fc) {
       if (map.getSource(id)) map.getSource(id).setData(fc);
       else map.addSource(id, { type: 'geojson', data: fc });
@@ -476,6 +479,7 @@
       if (el) el.classList.add('sel');
       const segs = splitTrack(w.track);
       if (!segs.length || !map.getSource('pv-sel')) return;
+      verRutas();
       map.getSource('pv-sel').setData(FC(segs.map((sg) => lineF(sg))));
       const bb = new maplibregl.LngLatBounds(); segs.forEach((sg) => sg.forEach((q) => bb.extend(ll(q))));
       map.fitBounds(bb, { padding: 80, maxZoom: 18 });

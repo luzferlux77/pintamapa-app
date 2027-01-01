@@ -2473,9 +2473,32 @@
   // (si ⏸ o ⏹ tienen que esperar al diario —hasta 2 min con el móvil ocupado—, se dice; antes ⏹ no hacía nada visible y se volvía
   // a tocar —auditoría v0.9.29, UX-01—)
   function avisoEsperaDiario() { if (recuperando || recPromesa) toast('⏳ ' + PM.t('Recuperando las posiciones del bolsillo…'), 'info', 4000); }
-  function terminarConDiario(ya) {
+  // ⏹ pregunta antes de terminar (petición del usuario, 1-ene-2027: antes se terminaba manteniéndolo pulsado 0,8 s, y el paseo de
+  // Vallvidrera acabó a mitad sin que se diera cuenta). El mensaje va en el centro: un segundo toque en ⏹ no cae en «Terminar». Mientras
+  // está a la vista el paseo sigue; tocar fuera, Atrás o Escape es «Seguir paseando»
+  function quitarPreguntaFin() { const d = $('#fin-paseo'); if (d) d.remove(); }
+  function preguntarFin() {
+    if (terminando || !session || $('#fin-paseo')) return;
+    const d = document.createElement('div'); d.id = 'fin-paseo';
+    d.innerHTML = `<div class="fp-caja" role="alertdialog" aria-modal="true" aria-labelledby="fp-t" aria-describedby="fp-d">
+        <h3 id="fp-t">${PM.t('¿Terminar el paseo?')}</h3>
+        <p class="fp-cifras"><b>${PM.fmtDist(session.st.walked)}</b> ${PM.t('andados')} · <b>${PM.fmtDist(session.st.painted || 0)}</b> ${PM.t('pintados')} · <b>${fmtTime(sessionElapsed())}</b></p>
+        <p id="fp-d">${PM.t('Se guarda el recorrido y se apaga el GPS.')}</p>
+        <div class="fp-acts"><button class="btn" id="fp-no">${PM.t('Seguir paseando')}</button><button class="btn fp-si" id="fp-si">${PM.t('Terminar')}</button></div>
+      </div>`;
+    d.addEventListener('click', (e) => { if (e.target === d) quitarPreguntaFin(); });
+    d.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); quitarPreguntaFin(); const b = $('#s-end'); if (b) b.focus(); }
+      else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === $('#fp-no') ? $('#fp-si') : $('#fp-no')).focus(); }
+    });
+    document.body.appendChild(d);
+    $('#fp-no').addEventListener('click', quitarPreguntaFin);
+    $('#fp-si').addEventListener('click', () => { quitarPreguntaFin(); PM.tacto.media(); terminarConDiario(); });
+    $('#fp-no').focus({ preventScroll: true });
+    PM.vibrate(15);
+  }
+  function terminarConDiario() {
     if (terminando || !session) return;
-    if (ya !== true && !confirm(PM.t('¿Finalizar el paseo? Se apagará el GPS.'))) return;
     terminando = true;
     const b = $('#s-end'); if (b) b.disabled = true;
     avisoEsperaDiario();
@@ -2491,6 +2514,36 @@
     persistSession(); syncGPS(); renderSession();
     PM.update.hold();
     toast('▶ ¡Seguimos pintando!', 'info');
+  }
+  // «Seguir con este paseo» (1-ene-2027): terminaste sin querer y te das cuenta dentro del cuarto de hora. El paseo se saca de la lista
+  // y vuelve a estar en marcha; el rato entre terminar y seguir cuenta como una pausa (el GPS estaba apagado: no se sabe por dónde
+  // fuiste y no se inventa). Se parte siempre del paseo GUARDADO, no de la memoria: así vale también si Android cerró la app entre medias
+  const SEGUIR_MS = 15 * 60000;
+  let seguirTimer = null, siguiendo = false;
+  function paseoSeguible() {
+    if (session) return null;
+    const w = (S().walks || []).slice(-1)[0], hace = w && w.end ? Date.now() - w.end : -1;
+    return w && !w.imported && !w.slim && w.st && Array.isArray(w.track) && hace >= 0 && hace < SEGUIR_MS && !sinMoverse(w.st) ? w : null;
+  }
+  async function seguirPaseo() {
+    if (siguiendo || session) return;
+    siguiendo = true;
+    try {
+      const w0 = paseoSeguible();
+      if (!w0) { toast(PM.t('Ya ha pasado más de un cuarto de hora: empieza un paseo nuevo'), 'info', 4000); renderSession(); return; }
+      const k = await leerCrudo(w0.start);   // (las lecturas en bruto del informe: se sigue apuntando en las mismas)
+      const w = paseoSeguible();
+      if (!w || w.id !== w0.id) { renderSession(); return; }   // (mientras se leían, la nube cambió la partida o empezó otro paseo)
+      if (placesOff) setPlaces(false, true);
+      S().walks.splice(S().walks.indexOf(w), 1);
+      crudo = k; avisosPaseo = [];
+      session = { start: w.start, resumedAt: Date.now(), elapsed: w.elapsed || 0, paused: true, st: w.st, track: w.track, diario: w.diario || [], avisos: w.avisos || [], pausas: (w.pausas || []).concat([[w.end, 0]]) };
+      if (w.xp0 != null) session.xp0 = w.xp0;
+      session.bPint = w.bPint || {};
+      avisoDiario('seguido');
+      closeSheet();
+      resumeSession();   // (cierra esa pausa, corta el recorrido y enciende el GPS)
+    } finally { siguiendo = false; }
   }
   // Repaso del recorrido al terminar el paseo (petición del usuario, 11-nov-2026): se vuelven a recorrer las posiciones GPS
   // guardadas y se pinta lo que se quedó sin pintar «por lo que sea»: calles que aún no habían llegado al móvil, un salto del
@@ -2900,10 +2953,14 @@
     if (rp.n || rp.m > 0 || repaso[0]) flushPaint();   // (también si el repaso solo pintó gemelas: rp.m)
     if (!session.paused) session.elapsed += Date.now() - session.resumedAt;
     const s = session; session = null;
+    quitarPreguntaFin();
     if (s.elapsed >= 120000) {   // los paseos de menos de 2 minutos no se guardan en el historial (lo pintado sí cuenta)
       // (rev: 0 = quedan trozos por repasar cuando sus calles estén cargadas —repasoPendiente—; 1 = repasado entero)
       const ps = (s.pausas || []).map(([a, b]) => [a, b || Date.now()]);   // (terminar en pausa: la pausa acaba aquí)
       const w = { id: String(s.start), start: s.start, end: Date.now(), elapsed: s.elapsed, st: s.st, track: s.track || [], rev: rp.falta && !PM.debug.sinRepaso ? 0 : 1, diario: s.diario || [], avisos: s.avisos || [], pausas: ps };
+      if (s.xp0 != null) { w.xp0 = s.xp0; w.bPint = s.bPint || {}; }   // (el «antes» del resumen, por si lo sigues)
+      // (un paseo seguido puede haber vuelto a la lista desde la nube, que ya tenía su primera parte: se sustituye, no se repite)
+      S().walks = S().walks.filter((x) => x.id !== w.id);
       S().walks.push(w);
       // y la revisión forense con todo lo que apuntó el GPS (el diario sigue entero hasta el próximo paseo): ver forense.js
       // (y el anterior, si quedó sin revisar —empezaste este justo al terminar aquel—: su parte del diario sigue ahí, FOR-03)
@@ -2912,8 +2969,9 @@
         try { if (prev && !prev.forense && !prev.imported && prev.start > Date.now() - 2 * 86400000) await revisarForense(prev); } catch (e) { /* el de ahora va igual */ }
         await revisarForense(w).catch((e) => console.warn('Revisión forense', e));
         // (empezar y terminar sin moverse: se avisa de que no se guarda, y quedaba en la lista con 0 m —UI-02—. Se quita aquí, después
-        // de la revisión, por si el diario del GPS demuestra que sí hubo paseo)
-        if (sinMoverse(w.st)) { const i = S().walks.indexOf(w); if (i >= 0) { S().walks.splice(i, 1); PM.state.save(); } }
+        // de la revisión, por si el diario del GPS demuestra que sí hubo paseo. Y SOLO si la revisión acabó —w.forense— o no hay diario que
+        // revisar: si no contestó o faltó la red, el paseo se queda y se vuelve a revisar; en la v0.9.83 se borraba)
+        if (sinMoverse(w.st) && (w.forense || !hayDiarioGps())) { const i = S().walks.indexOf(w); if (i >= 0) { S().walks.splice(i, 1); PM.state.save(); } }
         PM.sync.auto(toast);
       }, 2500);
       else PM.sync.auto(toast);
@@ -2929,14 +2987,20 @@
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
   }
 
+  // (flecha que da la vuelta: retomar lo de antes)
+  const IC_SEGUIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/><path d="M8 5 4 9l4 4"/></svg>';
   function renderSession() {
     const el = $('#session');
     document.body.classList.toggle('in-session', !!session);
     document.body.classList.toggle('en-pausa', !!(session && session.paused));   // (modo paseo: en pausa vuelven la barra de abajo y los botones)
     if (!session) {
       el.className = 'idle';
-      el.innerHTML = '<button class="btn primary" id="s-start"><svg class="s-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg><span>Empezar a pintar</span></button>';
+      const w = paseoSeguible();
+      clearTimeout(seguirTimer); if (w) seguirTimer = setTimeout(() => { if (!session) renderSession(); }, Math.max(1000, w.end + SEGUIR_MS - Date.now() + 500));
+      el.innerHTML = (w ? `<button class="s-seguir" id="s-seguir">${IC_SEGUIR}<span>${PM.t('Seguir con el paseo de las {h}', { h: new Date(w.start).toLocaleTimeString(PM.LOCALE, { hour: '2-digit', minute: '2-digit' }) })}</span></button>` : '') +
+        '<button class="btn primary" id="s-start"><svg class="s-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg><span>Empezar a pintar</span></button>';
       $('#s-start').addEventListener('click', startSession);
+      if (w) $('#s-seguir').addEventListener('click', seguirPaseo);
       return;
     }
     el.className = session.paused ? 'paused' : 'active';
@@ -2944,20 +3008,10 @@
     odoV = session.st.painted || 0; odoObj = odoV;
     el.innerHTML = `<div class="sinfo"><b id="s-pint" class="s-pint"><span>${PM.fmtDist(odoV)}</span><em>${PM.t('pintados')}</em></b><small id="s-time"></small></div>
       ${session.paused ? '<button class="btn sbtn go" id="s-resume" title="Reanudar" aria-label="Reanudar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg></button>' : '<button class="btn sbtn" id="s-pause" title="Pausar" aria-label="Pausar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.4"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.4"/></svg></button>'}
-      <button class="btn sbtn stop" id="s-end" title="Mantén pulsado para terminar" aria-label="Mantén pulsado para terminar el paseo"><svg class="s-anillo" viewBox="0 0 57 57" aria-hidden="true"><rect x="1.75" y="1.75" width="53.5" height="53.5" rx="15" pathLength="100"/></svg><span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.6"/></svg></span></button>`;
+      <button class="btn sbtn stop" id="s-end" title="Terminar el paseo" aria-label="Terminar el paseo" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.6"/></svg></button>`;
     if (session.paused) $('#s-resume').addEventListener('click', resumeSession);
     else $('#s-pause').addEventListener('click', pausarConDiario);
-    // (pulido, mejora de interfaz 10: se termina MANTENIENDO ⏹ 0,8 s —el anillo se llena—; un toque suelto solo lo explica. Con
-    // teclado, Intro pregunta como antes)
-    const bEnd = $('#s-end'); let tEnd = null;
-    const soltarEnd = (aviso) => { if (!tEnd) return; clearTimeout(tEnd); tEnd = null; bEnd.classList.remove('cargando'); if (aviso) toast('⏹ ' + PM.t('Mantén pulsado para terminar el paseo'), 'info', 2200); };
-    bEnd.addEventListener('pointerdown', (e) => { e.preventDefault(); bEnd.classList.add('cargando'); PM.vibrate && PM.vibrate(15);
-      tEnd = setTimeout(() => { tEnd = null; bEnd.classList.remove('cargando'); PM.tacto.media(); terminarConDiario(true); }, 800); });
-    bEnd.addEventListener('pointerup', () => soltarEnd(true));
-    bEnd.addEventListener('pointerleave', () => soltarEnd(false));
-    bEnd.addEventListener('pointercancel', () => soltarEnd(false));
-    bEnd.addEventListener('contextmenu', (e) => e.preventDefault());
-    bEnd.addEventListener('click', (e) => { if (e.detail === 0) terminarConDiario(); });
+    $('#s-end').addEventListener('click', preguntarFin);
     updateSessionInfo();
   }
   function updateSessionInfo() {
@@ -3077,7 +3131,8 @@
         ${(s.track || []).filter(Boolean).length > 1 ? '<button class="btn primary" id="sum-share">Compartir</button>' : ''}
         ${s.elapsed >= 120000 ? '<button class="btn" id="sum-detail">Vídeo y estadísticas</button>' : ''}
         <button class="btn" id="sum-close">Al mapa</button>
-      </div>`);
+      </div>
+      ${paseoSeguible() ? `<button class="sum-seguir" id="sum-seguir">${IC_SEGUIR}<span>${PM.t('Seguir con este paseo')}</span></button>` : ''}`);
     // (las barras suben desde el «antes» una sola vez, 0,9 s)
     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('#sheet .bar i.sube[data-a]').forEach((i) => { i.style.transition = 'width .9s 1.2s cubic-bezier(.2,.8,.2,1)'; i.style.width = i.dataset.a + '%'; })));
     // la cifra grande cuenta desde cero mientras se dibuja el recorrido (1,4 s, frenando al final)
@@ -3087,6 +3142,7 @@
     if ($('#sum-share')) $('#sum-share').addEventListener('click', () => compartirPaseo(s, record));
     if ($('#sum-detail')) $('#sum-detail').addEventListener('click', () => openWalk(S().walks.find((w) => w.id === String(s.start))));
     if ($('#sum-close')) $('#sum-close').addEventListener('click', closeSheet);
+    if ($('#sum-seguir')) $('#sum-seguir').addEventListener('click', seguirPaseo);
     document.querySelectorAll('.sum-cap[data-cid]').forEach((b) => b.addEventListener('click', () => PM.cards.open(b.dataset.cid)));
     if ($('#gps-bat')) $('#gps-bat').addEventListener('click', async () => { try { await PmSys.requestBattery(); } catch (e) { toast('Ábrelo en Ajustes → Aplicaciones → PintaMapa → Batería → Sin restricciones', 'warn', 6000); } });
     if (st.painted > 0 || st.captures > 0) { confetti({ n: 100 }); PM.sound.capture(); PM.tacto.media(); }
@@ -3886,6 +3942,7 @@
     poner(document.querySelector('#bv .bv-salta'), (el) => el.click(), true);
     poner(document.querySelector('#fiesta .fz-go'), (el) => el.click(), true);
     poner(document.querySelector('#sobre .sb-saltar'), (el) => el.click(), true);
+    poner(document.querySelector('#fin-paseo #fp-no'), (el) => el.click(), true);
     // (el ✕ del aviso «PintaMapa x.y lista · Actualizar» no: Atrás no debe descartar el aviso de actualización)
     document.querySelectorAll('.wr-close, .rp-x, .po-x, .x').forEach((b) => { if (!b.closest('#apk-banner')) poner(b, (el) => el.click()); });
     if (!abiertos.length) return false;

@@ -144,19 +144,23 @@ PM.replay = (function () {
     const dTot = Math.max(total, st.walked || 0);
     // tiempo en movimiento: tramos a más de 0,5 m/s (los ratos parado no cuentan)
     let moving = 0, maxV = 0;
+    const mv = [[0, 0]];   // (lo andado de verdad: [segundos en movimiento, metros])
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], dt = b.t - a.t, dd = b.d - a.d;
       if (b.cut || dt <= 0) continue;
-      if (dd / dt > 0.5 && dt < (walk.slim ? 1e9 : 120)) moving += dt;
+      if (dd / dt > 0.5 && dt < (walk.slim ? 1e9 : 120)) { moving += dt; mv.push([moving, mv[mv.length - 1][1] + dd]); }
     }
     if (walk.mov) moving = walk.mov / 1000;   // paseo comprimido: el valor exacto se guardó antes de simplificarlo
     if (!moving) moving = elapsed;
-    // velocidad máxima: en ventanas de >= 100 m (sin picos del GPS)
-    for (let i = 0, j = 0; i < pts.length; i++) {
-      while (j < pts.length - 1 && pts[j].d - pts[i].d < 100) j++;
-      const dd = pts[j].d - pts[i].d, dt = pts[j].t - pts[i].t;
+    // velocidad máxima: en ventanas de >= 100 m (sin picos del GPS) y, como la media, solo con el tiempo en movimiento: con los ratos
+    // parado y las pausas dentro de la ventana, un paseo corto salía con «media 5,3, máx. 0,6 km/h» (auditoría de la 0.9.84, EST-01)
+    for (let i = 0, j = 0; i < mv.length; i++) {
+      while (j < mv.length - 1 && mv[j][1] - mv[i][1] < 100) j++;
+      const dd = mv[j][1] - mv[i][1], dt = mv[j][0] - mv[i][0];
       if (dd >= 100 && dt > 0) maxV = Math.max(maxV, Math.min(dd / dt, 12));
     }
+    const avgV = moving ? dTot / moving : 0;
+    if (maxV > 0 && maxV < avgV) maxV = avgV;
     // parciales por km
     const splits = []; let lastT = 0, lastE = pts[0] && pts[0].e, km = 1;
     for (let i = 1; i < pts.length; i++) {
@@ -177,10 +181,11 @@ PM.replay = (function () {
       let ref = sm[0];
       sm.forEach((e) => { if (e - ref >= 2) { up += e - ref; ref = e; } else if (ref - e >= 2) { down += ref - e; ref = e; } });
       minE = Math.min(...sm); maxE = Math.max(...sm);
+      let k = 0; pts.forEach((q) => { q.es = Number.isFinite(q.e) ? sm[k++] : null; });   // (la gráfica usa la misma altitud suavizada que las cifras: decía otra máxima —EST-02—)
     }
     const kmTot = dTot / 1000;
     return {
-      dTot, elapsed, moving, avgPace: kmTot > 0.05 ? moving / kmTot : null, avgV: moving ? dTot / moving : 0, maxV, splits,
+      dTot, elapsed, moving, avgPace: kmTot > 0.05 ? moving / kmTot : null, avgV, maxV, splits,
       up, down, minE, maxE, hasEle: el.length > 1,
       steps: Math.round(dTot / 0.72), kcal: Math.round(kmTot * 55),   // estimaciones (persona de ~70 kg, paso de ~72 cm)
       startT: walk.start, endT: walk.start + (walk.elapsed || 0),
@@ -468,7 +473,7 @@ ${segs.map((s) => `<LineString><tessellate>1</tessellate><altitudeMode>clampToGr
         ${tile('Inicio', new Date(A.startT).toLocaleTimeString(PM.LOCALE, { hour: '2-digit', minute: '2-digit' }), 'fin ' + new Date(A.endT).toLocaleTimeString(PM.LOCALE, { hour: '2-digit', minute: '2-digit' }))}
         ${tile('Mejor combo', 'x' + (st.bestCombo || 0), st.conquests ? PM.t(st.conquests === 1 ? '1 barrio conquistado' : '{n} barrios conquistados', { n: st.conquests }) : '')}
       </div>
-      <h3>Perfil de altitud</h3>${A.hasEle ? chart(P.pts, (q) => q.e, { color: '#16a34a', unit: 'm', fmt: (v) => Math.round(v) }) : ''}${sinAltitud(P.pts) ? `<div class="rp-alt"><p><b>${PM.t(A.hasEle ? 'A este paseo le falta parte de la altitud.' : 'Este paseo no trae la altitud.')}</b> ${PM.t('Se puede calcular con Open-Meteo, un servicio externo: se le envían hasta 300 puntos del recorrido, redondeados a unos 100 m y sin la hora.')}</p><button data-a="alt">${PM.t('Calcular el desnivel')}</button></div>` : ''}
+      <h3>Perfil de altitud</h3>${A.hasEle ? chart(P.pts, (q) => q.es, { color: '#16a34a', unit: 'm', fmt: (v) => Math.round(v) }) : ''}${sinAltitud(P.pts) ? `<div class="rp-alt"><p><b>${PM.t(A.hasEle ? 'A este paseo le falta parte de la altitud.' : 'Este paseo no trae la altitud.')}</b> ${PM.t('Se puede calcular con Open-Meteo, un servicio externo: se le envían hasta 300 puntos del recorrido, redondeados a unos 100 m y sin la hora.')}</p><button data-a="alt">${PM.t('Calcular el desnivel')}</button></div>` : ''}
       <h3>Ritmo</h3>${P.timed ? chart(P.pts, ((s) => (q, i) => s[i])(paceSeries(P.pts)), { color: '#2563eb', unit: 'min/km', fmt: (v) => PM.dec(v, 1), invert: true })
         : '<div class="rp-empty">Este paseo es anterior a la versión que guarda la hora de cada punto: aquí verás el ritmo de tus próximos paseos.</div>'}
       <h3>Parciales por kilómetro</h3>

@@ -46,7 +46,7 @@ PM.setPlayer = function (name) {
 PM.sinDiagnostico = function (w) {
   let q = false;
   if (!w) return q;
-  for (const k of ['diario', 'avisos']) if (w[k]) { delete w[k]; q = true; }
+  for (const k of ['diario', 'avisos', 'bPint', 'xp0']) if (w[k]) { delete w[k]; q = true; }
   if (w.forense && w.forense.motor && w.forense.motor.eventos) { delete w.forense.motor.eventos; q = true; }
   return q;
 };
