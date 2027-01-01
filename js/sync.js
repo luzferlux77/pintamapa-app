@@ -44,7 +44,7 @@ PM.cloud = (function () {
   // De momento la nube es solo para el dueño de la app (no se pueden mantener servidores para más gente):
   // el resto de pintores juega igual, con todo guardado en su móvil (y copia de seguridad en archivo).
   const OWNER = 'luzfer';
-  const allowed = () => !!(PM.player && PM.player.slug === OWNER);
+  const allowed = () => !PM.esPlay && !!(PM.player && PM.player.slug === OWNER);   // (en Google Play no hay nube, se llame como se llame el pintor)
   const ready = () => !!(allowed() && password() && writeToken());
 
   // ---- cifrado ----

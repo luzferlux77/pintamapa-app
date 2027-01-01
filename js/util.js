@@ -433,7 +433,7 @@ PM.ensureCountries = async function (s, cityPos) {
   for (const [city, pos] of Object.entries(cityPos)) {
     if (s.countries[city] || !pos || city === 'Otros lugares') continue;
     try {
-      const r = await PM.nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&accept-language=es&lat=${pos[0]}&lon=${pos[1]}`);   // (por la cola: 1 por segundo)
+      const r = await PM.nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&accept-language=es&lat=${(+pos[0]).toFixed(2)}&lon=${(+pos[1]).toFixed(2)}`);   // (por la cola: 1 por segundo)
       const a = (await r.json()).address || {};
       if (a.country) { s.countries[city] = { name: a.country, cc: a.country_code || '' }; changed = true; }
     } catch (e) { /* sin conexión: se agrupa como "Otros países" */ }

@@ -59,6 +59,7 @@ PM.update = (function () {
 
   async function check(manual) {
     lastCheck = Date.now();
+    if (PM.esPlay) { setStatus('Se actualiza desde Google Play'); return; }   // (en la tienda no se baja código ni APK de GitHub)
     if (PM.walking && PM.walking()) { setStatus('Actualización en espera: se buscará al terminar el paseo'); return; }
     let remote;
     try { remote = await fetchRemote(); }

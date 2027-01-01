@@ -13,9 +13,10 @@ PM.world = (function () {
 
   // En el navegador solo sirven los servidores que permiten CORS; en Android se usa HTTP nativo (sin CORS)
   // y se puede tirar de todos, identificándonos con un User-Agent (algunos lo exigen).
+  // (en Google Play, solo los de la comunidad de OpenStreetMap: la política de privacidad dice a quién se le pregunta)
   const OVERPASS_WEB = [
     'https://overpass-api.de/api/interpreter',
-    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    ...(PM.esPlay ? [] : ['https://maps.mail.ru/osm/tools/overpass/api/interpreter']),
   ];
   const OVERPASS_NATIVE = OVERPASS_WEB.concat([
     'https://overpass.private.coffee/api/interpreter',
@@ -204,7 +205,7 @@ PM.world = (function () {
   async function fetchCityShape(lat, lon) {
     if (shapeCity([lat, lon])) return;
     try {
-      const r = await PM.nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=es&extratags=1&polygon_geojson=1&polygon_threshold=0.0003&lat=${lat}&lon=${lon}`, 20000);   // (por la cola común: 1 por segundo)
+      const r = await PM.nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=es&extratags=1&polygon_geojson=1&polygon_threshold=0.0003&lat=${(+lat).toFixed(3)}&lon=${(+lon).toFixed(3)}`, 20000);   // (por la cola común: 1 por segundo)
       const j = await r.json(), a = j.address || {}, g = j.geojson;
       const name = PM.limpio(a.city || a.town || a.village || a.municipality);
       if (!name || !g || !/Polygon$/.test(g.type) || (j.name && j.name !== name)) return;   // sin contorno de municipio: se sigue por celdas
@@ -2166,9 +2167,9 @@ PM.world = (function () {
       out;`;
     let sinArea = false;
     try {
-      let zona = `is_in(${lat},${lon})->.a;area.a["boundary"="administrative"]["admin_level"="8"]`;   // (en España, el municipio)
+      let zona = `is_in(${(+lat).toFixed(3)},${(+lon).toFixed(3)})->.a;area.a["boundary"="administrative"]["admin_level"="8"]`;   // (en España, el municipio)
       if (!esp) {   // en otro país: primero, cuál de los contornos de encima es la ciudad
-        const r = await overpass(`[out:json][timeout:25];is_in(${lat},${lon})->.a;area.a["boundary"="administrative"]["admin_level"];out tags;`, 40000);
+        const r = await overpass(`[out:json][timeout:25];is_in(${(+lat).toFixed(3)},${(+lon).toFixed(3)})->.a;area.a["boundary"="administrative"]["admin_level"];out tags;`, 40000);
         const A = PM.areaDeCiudad(r.elements, cq || (cityInfo[city] || {}).q, baseDe(city));
         if (!A) { sinArea = (r.elements || []).length > 0; throw new Error('sin contorno de ciudad'); }
         zona = `area(${+A.id})`;
