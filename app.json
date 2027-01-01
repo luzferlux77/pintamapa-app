@@ -1,10 +1,10 @@
 {
-  "version": "0.9.84",
-  "notes": "Terminar el paseo pide confirmación con un toque, y si lo terminas sin querer puedes seguir con el mismo paseo durante un cuarto de hora. En Mi progreso, al quitar Recorridos se quita también el paseo elegido. Velocidad máxima y altitud corregidas en el detalle del paseo.",
+  "version": "0.9.85",
+  "notes": "Preparada para Google Play. Tu posición sale del móvil redondeada a unos 100 m, y hay política de privacidad en Acerca de.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.84/pintamapa-web-0.9.84.zip",
-  "checksum": "fb68e7c23e9c5badeb5f632b45bf8f72fbbba308a0dd646ba0867159570cfc8d",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.84/PintaMapa-v0.9.84.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.85/pintamapa-web-0.9.85.zip",
+  "checksum": "1d0ab85b9ca9b912f07caa6de73554218055b9a474c999cf4507e940ad319f8d",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.85/PintaMapa-v0.9.85.apk"
 }

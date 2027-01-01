@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.85 · 1 de enero de 2027
+- Preparada para Google Play. Tu posición sale del móvil redondeada a unos 100 m, y hay política de privacidad en Acerca de.
+
 ## v0.9.84 · 1 de enero de 2027
 - Terminar el paseo pide confirmación con un toque, y si lo terminas sin querer puedes seguir con el mismo paseo durante un cuarto de hora. En Mi progreso, al quitar Recorridos se quita también el paseo elegido. Velocidad máxima y altitud corregidas en el detalle del paseo.
 
