@@ -4958,6 +4958,7 @@
         <p class="muted"><a href="https://luzferlux77.github.io/pintamapa-app/privacidad.html" target="_blank" rel="noopener">${PM.t('Política de privacidad')}</a></p>
         <details class="pf-cred"><summary>📜 Créditos y licencias</summary><ul class="creditos" translate="no">
         ${lic(PM.t('Mapas y calles'), 'https://www.openstreetmap.org/copyright', '© OpenStreetMap (ODbL)')}
+        <li>${PM.t('Barrios')}: <a href="https://www.gobiernodecanarias.org/istac/aviso_legal.html" target="_blank" rel="noopener">ISTAC</a> · <a href="https://www.amb.cat/ca/web/amb/avis-legal" target="_blank" rel="noopener">Àrea Metropolitana de Barcelona (CC BY 4.0)</a> · <a href="https://www.toledo.es/aviso-legal/" target="_blank" rel="noopener">Ayuntamiento de Toledo</a> · <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">Ajuntament de Manlleu (CC BY 4.0)</a></li>
         ${lic(PM.t('Altitud (solo si la pides)'), 'https://open-meteo.com', 'Open-Meteo (CC BY 4.0)')}
         ${lic(PM.t('Mapa base'), 'https://openfreemap.org', 'OpenFreeMap © OpenMapTiles')}
         ${lic(PM.t('Lugares'), 'https://www.wikidata.org/wiki/Wikidata:Licensing', 'Wikidata (CC0)')}
