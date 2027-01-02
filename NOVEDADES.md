@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.88 · 2 de enero de 2027
+- Guarda una copia de tu mapa en tu Drive, por si pierdes el móvil. Y menos avisos sobre la batería.
+
 ## v0.9.87 · 2 de enero de 2027
 - Las mejoras llegan solas también a quien instala PintaMapa desde Google Play.
 
