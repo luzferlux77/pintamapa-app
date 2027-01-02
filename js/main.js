@@ -2437,16 +2437,41 @@
     let st = null;
     try { st = PmSys && await PmSys.batteryStatus(); } catch (e) { st = null; }   // APK antiguo sin el ajuste: nada
     if (!st || st.ignoring) return;
+    // En la app de Google Play no existe el «Permitir» de un toque (la tienda no lo deja a juegos): hay que entrar en los ajustes.
+    // Con el aviso fijo del paseo, Android normal no frena el GPS, así que ahí no se molesta: solo en las marcas que cierran apps
+    // por su cuenta. En las demás, si un paseo sale con cortes, lo ofrece el resumen (2-ene-2027)
+    if (PM.esPlay && !MARCAS_DURAS.test(st.maker || '')) return;
     let last = 0; try { last = +localStorage.getItem('pintamapa_bathint2') || 0; } catch (e) {}
-    if (Date.now() - last < 3 * 86400000) return;
+    if (Date.now() - last < (PM.esPlay ? 30 : 3) * 86400000) return;
     try { localStorage.setItem('pintamapa_bathint2', String(Date.now())); } catch (e) {}
-    openSheet('🔋 Para pintar con el móvil en el bolsillo', `
+    avisoBateria();
+  }
+  const MARCAS_DURAS = /xiaomi|redmi|poco|huawei|honor|oppo|realme|vivo|oneplus|samsung|meizu|tecno|infinix|itel/i;
+  const pasoLista = (n, t, d) => `<li><span>${n}</span><div><b>${t}</b>${d ? `<small>${d}</small>` : ''}</div></li>`;
+  function avisoBateria() {
+    openSheet(PM.t('Para pintar con el móvil en el bolsillo'), PM.esPlay ? `<div class="pc">
+      <p>${PM.t('Tu móvil puede parar PintaMapa para ahorrar batería y dejar calles sin pintar. Se arregla una vez y ya está:')}</p>
+      <ol class="pc-pasos">${pasoLista(1, PM.t('Toca el botón de abajo'), PM.t('Se abre la ficha de PintaMapa en los ajustes del móvil.'))}${pasoLista(2, PM.t('Entra en «Batería»'), PM.t('En algunos móviles se llama «Uso de batería».'))}${pasoLista(3, PM.t('Elige «Sin restricciones» y vuelve'))}</ol>
+      <button class="btn on pc-ir" id="bat-ok">${PM.t('Abrir los ajustes')}</button>
+      <p class="muted">${PM.t('PintaMapa solo usa el GPS mientras hay un paseo en marcha.')}</p></div>` : `
       <p>Tu móvil tiene PintaMapa en <b>ahorro de batería</b>: con la pantalla apagada puede frenar el GPS o cerrar la app, y quedarían tramos sin pintar.</p>
       <button class="btn on" id="bat-ok" style="width:100%;margin:6px 0 10px">🔋 Permitir que pinte en segundo plano</button>
-      <p class="muted">${PM.esPlay ? PM.t('Se abren los ajustes de PintaMapa: entra en Batería y elige Sin restricciones.') : 'Se abre el aviso de Android: elige <b>Permitir</b>. Si no sale, en <b>Ajustes → Aplicaciones → PintaMapa → Batería</b> pon <b>Sin restricciones</b>.'}
+      <p class="muted">Se abre el aviso de Android: elige <b>Permitir</b>. Si no sale, en <b>Ajustes → Aplicaciones → PintaMapa → Batería</b> pon <b>Sin restricciones</b>.
       PintaMapa solo usa el GPS mientras hay un paseo activo: en pausa o al finalizar se apaga del todo.</p>`);
     const btn = $('#bat-ok');
-    if (btn) btn.addEventListener('click', async () => { closeSheet(); try { await PmSys.requestBattery(); } catch (e) { toast('Ábrelo en Ajustes → Aplicaciones → PintaMapa → Batería', 'warn', 5000); } });
+    if (btn) btn.addEventListener('click', () => { closeSheet(); abrirBateria(); });
+  }
+  // abre el ajuste y, al volver, dice si ha quedado bien (sin esto no se sabía si se había tocado lo que era)
+  async function abrirBateria() {
+    try { await PmSys.requestBattery(); } catch (e) { toast('Ábrelo en Ajustes → Aplicaciones → PintaMapa → Batería', 'warn', 5000); return; }
+    const t0 = Date.now(), vuelve = async () => {
+      if (document.hidden) return;
+      document.removeEventListener('visibilitychange', vuelve);
+      if (Date.now() - t0 > 10 * 60000) return;
+      let st = null; try { st = await PmSys.batteryStatus(); } catch (e) {}
+      if (st && st.ignoring) toast('✅ ' + PM.t('Perfecto: ya puedes guardar el móvil en el bolsillo.'), 'ok', 4500);
+    };
+    document.addEventListener('visibilitychange', vuelve);
   }
   function pauseSession() {
     if (!session || session.paused) return;
@@ -3144,7 +3169,7 @@
     if ($('#sum-close')) $('#sum-close').addEventListener('click', closeSheet);
     if ($('#sum-seguir')) $('#sum-seguir').addEventListener('click', seguirPaseo);
     document.querySelectorAll('.sum-cap[data-cid]').forEach((b) => b.addEventListener('click', () => PM.cards.open(b.dataset.cid)));
-    if ($('#gps-bat')) $('#gps-bat').addEventListener('click', async () => { try { await PmSys.requestBattery(); } catch (e) { toast('Ábrelo en Ajustes → Aplicaciones → PintaMapa → Batería → Sin restricciones', 'warn', 6000); } });
+    if ($('#gps-bat')) $('#gps-bat').addEventListener('click', () => { if (PM.esPlay) avisoBateria(); else abrirBateria(); });
     if (st.painted > 0 || st.captures > 0) { confetti({ n: 100 }); PM.sound.capture(); PM.tacto.media(); }
   }
 
@@ -4355,8 +4380,7 @@
     try { data = await buildBackup(); } catch (e) { if (msg) msg.textContent = '❌ ' + PM.t('No se pudo preparar la copia') + ': ' + ((e && e.message) || e); return; }
     const falta = copiaIncompleta(data);
     const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
-    // (fecha local con hora y minuto: dos copias del mismo día ya no se pisan, y de madrugada no lleva la fecha de ayer —UTC—: DATA-03)
-    const ahoraC = new Date(), name = `PintaMapa-${(PM.player ? PM.player.slug : 'partida')}-${PM.today()}-${String(ahoraC.getHours()).padStart(2, '0')}${String(ahoraC.getMinutes()).padStart(2, '0')}.json`;
+    const name = nombreCopia();
     const mb = (blob.size / 1048576).toFixed(1);
     const FS = isNative && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem;
     if (FS) {
@@ -4367,7 +4391,7 @@
         if (msg) msg.innerHTML = `✅ Copia guardada en el móvil: <b>Documentos/PintaMapa/${name}</b> (${mb} MB). Si cambias de móvil, pásala al nuevo e impórtala.${falta ? '<br>⚠️ ' + PM.esc(falta) : ''}
           <button class="btn" id="bk-share" style="margin-top:6px;width:100%">📤 Guardarla también en otro sitio (Drive, correo…)</button>`;
         const sh = $('#bk-share');
-        if (sh) sh.addEventListener('click', async () => { await PM.need('lib/mp4-muxer.js', 'js/replay.js'); await PM.replay.save(blob, name, 'Copia de PintaMapa'); });
+        if (sh) sh.addEventListener('click', async () => { await PM.need('lib/mp4-muxer.js', 'js/replay.js'); if (await PM.replay.save(blob, name, 'Copia de PintaMapa') !== false && !data.fotosFallidas) { S().fueraT = Date.now(); PM.state.save(); } });
         return;
       } catch (e) { /* sin acceso a Documentos: se comparte como antes */ }
     }
@@ -4379,6 +4403,34 @@
       if (msg) msg.textContent = `✅ Copia lista (${mb} MB). Guárdala donde quieras: en el móvil nuevo, impórtala.` + (falta ? ' ⚠️ ' + falta : '');
     } catch (e) { if (msg) msg.textContent = '❌ ' + PM.t('No se pudo guardar') + ': ' + ((e && e.message) || e); }
   }
+  // Copia fuera del móvil (2-ene-2027): la de Documentos/PintaMapa se pierde con el móvil. Va por el menú de compartir de Android,
+  // donde sale el Drive de cada uno: sin cuentas nuestras ni permisos sobre su Drive
+  function copiaDrive() {
+    openSheet(PM.t('Tu mapa, a salvo'), `<div class="pc">
+      <svg class="pc-dib" viewBox="0 0 220 96" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="18" y="24" width="32" height="58" rx="6"/><path d="M31 75h6"/><path d="M62 53h32m-9-9 9 9-9 9" opacity=".55"/>
+        <path d="M128 78h56a20 20 0 0 0 3-39.8a29 29 0 0 0-56-5.2a23 23 0 0 0-3 45z"/><path class="pc-pinta" stroke-width="3.4" d="M25 62l8-10 1-9 9-5"/><path class="pc-pinta" stroke-width="3.4" d="M143 55l10 10 19-21"/></svg>
+      <p>${PM.t('Si pierdes el móvil o se rompe, con una copia en tu Drive recuperas tus calles, tus cartas y tus fotos.')}</p>
+      <ol class="pc-pasos">${pasoLista(1, PM.t('Toca el botón y elige Drive'), PM.t('Si no usas Drive, vale cualquier otro sitio: el correo, Telegram…'))}${pasoLista(2, PM.t('Pulsa «Guardar»'), PM.t('Para recuperarla en otro móvil: Perfil → Ajustes → Importar copia.'))}</ol>
+      <button class="btn on pc-ir" id="dr-ir">${PM.t('Guardar en Drive')}</button>
+      <p class="muted" id="dr-msg" role="status">${S().fueraT ? PM.t('Última copia fuera del móvil:') + ' ' + new Date(S().fueraT).toLocaleString(PM.LOCALE) : PM.t('La copia lleva tus recorridos y tus fotos: guárdala solo en un sitio tuyo.')}</p></div>`, 'nav-profile');
+    $('#dr-ir').addEventListener('click', async () => {
+      const b = $('#dr-ir'), di = (t) => { if ($('#dr-msg')) $('#dr-msg').textContent = t; };
+      if (b.disabled) return;
+      b.disabled = true; di(PM.t('Preparando la copia…'));
+      try {
+        await PM.need('lib/mp4-muxer.js', 'js/replay.js');
+        const d = await buildBackup(), falta = copiaIncompleta(d);
+        const ok = await PM.replay.save(new Blob([JSON.stringify(d)], { type: 'application/json' }), nombreCopia(), PM.t('Copia de PintaMapa'));
+        // (con fotos que no se pudieron leer no es una copia completa: no se apunta y se volverá a ofrecer)
+        if (ok !== false && !d.fotosFallidas) { S().fueraT = Date.now(); PM.state.save(); }
+        di(ok === false ? PM.t('No se ha guardado. Puedes volver a probar cuando quieras.') : PM.t('Listo. Te lo recordaré dentro de un mes, para que esté al día.') + (falta ? ' ' + falta : ''));
+      } catch (e) { di(PM.t('No se pudo preparar la copia') + ': ' + ((e && e.message) || e)); }
+      b.disabled = false;
+    });
+  }
+  // (fecha local con hora y minuto: dos copias del mismo día ya no se pisan, y de madrugada no lleva la fecha de ayer —UTC—: DATA-03)
+  function nombreCopia() { const d = new Date(); return `PintaMapa-${(PM.player ? PM.player.slug : 'partida')}-${PM.today()}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`; }
   // ¿es una copia de PintaMapa sana? Se mira TODO antes de tocar la partida (una copia rota o manipulada se
   // rechaza entera, con un mensaje claro). Devuelve el motivo del rechazo o null.
   function copiaRota(d) {
@@ -4502,10 +4554,10 @@
       b.disabled = false;
     });
   }
-  // Sin nube: recordatorio suave para hacer copia (como mucho uno por semana, si la última tiene más de un mes)
+  // Sin nube: recordatorio suave para guardar una copia fuera del móvil (como mucho uno por semana, si la última tiene más de un mes)
   function backupReminder() {
     const s = S();
-    if (PM.cloud.ready() || (s.stats.paintedM || 0) < 500 || Date.now() - (s.backupT || 0) < 30 * 86400000) return;
+    if (PM.cloud.ready() || (s.stats.paintedM || 0) < 500 || !PM.isNative || Date.now() - (s.fueraT || 0) < 30 * 86400000) return;
     let last = 0; try { last = +localStorage.getItem('pintamapa_bkrem') || 0; } catch (e) {}
     if (Date.now() - last < 7 * 86400000 || document.getElementById('bk-banner')) return;
     // solo con el mapa libre: tapaba el resumen del paseo y las celebraciones (23-dic-2026). Si no lo está, se prueba más tarde
@@ -4513,8 +4565,8 @@
     try { localStorage.setItem('pintamapa_bkrem', String(Date.now())); } catch (e) {}
     const el = document.createElement('div');
     el.id = 'bk-banner'; el.className = 'cloud-banner-like';
-    el.innerHTML = `<span>💾 <b>Haz una copia</b> de tu partida por si cambias de móvil (se guarda en el propio móvil)</span><button class="btn on">Hacer copia</button><button class="x">✕</button>`;
-    el.querySelector('.btn').addEventListener('click', () => { el.remove(); profTab = 'aj'; panelProfile(); setTimeout(exportBackup, 400); });
+    el.innerHTML = `<span><b>${PM.t('¿Y si pierdes el móvil?')}</b> ${PM.t('Guarda una copia de tu mapa en Drive.')}</span><button class="btn on">${PM.t('Guardar')}</button><button class="x" aria-label="${PM.t('Ahora no')}">✕</button>`;
+    el.querySelector('.btn').addEventListener('click', () => { el.remove(); copiaDrive(); });
     el.querySelector('.x').addEventListener('click', () => el.remove());
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 20000);
@@ -4883,7 +4935,8 @@
           <a class="btn on" href="progreso.html" target="_blank" style="display:inline-block;text-decoration:none">📊 Abrir «Mi progreso»</a>`);
       }
       html += card('💾 Copia de seguridad', `<p class="muted">Toda tu partida en un archivo, en Documentos/PintaMapa. En otro móvil, impórtala: se juntan las calles, las cartas y los paseos de los dos. Los puntos y los kilómetros no se suman: se queda la cifra más alta.</p>
-        <div class="seg"><button class="btn on" id="bk-exp">💾 Exportar copia</button><button class="btn" id="bk-imp">📂 Importar copia</button></div><p class="muted" id="bk-msg">${s.backupT ? 'Última copia: ' + new Date(s.backupT).toLocaleString(PM.LOCALE) : 'Aún no has hecho ninguna copia.'}</p>
+        ${PM.isNative ? `<button class="btn on" id="bk-drive" style="width:100%;margin-bottom:8px">${PM.t('Guardar en Drive')}</button>` : ''}
+        <div class="seg"><button class="btn${PM.isNative ? '' : ' on'}" id="bk-exp">💾 Exportar copia</button><button class="btn" id="bk-imp">📂 Importar copia</button></div><p class="muted" id="bk-msg">${s.backupT ? 'Última copia: ' + new Date(s.backupT).toLocaleString(PM.LOCALE) : 'Aún no has hecho ninguna copia.'}</p>
         ${clavesRotas().length ? `<p class="muted">📦 ${PM.t('Hay una partida apartada (no se podía leer) ocupando sitio en la app.')}</p><button class="btn" id="bk-rota" style="width:100%">📦 ${PM.t('Guardar la partida apartada y liberar sitio')}</button>` : ''}`);
       html += card('📴 Mapa sin conexión', `<p class="muted">Para ver el mapa y pintar sin cobertura (metro, montaña, viajes).</p>
         <div class="seg"><button class="btn on" id="off-dl" data-km="3">⬇️ Mi zona (3 km)</button><button class="btn" id="off-dl2" data-km="6">⬇️ Mi ciudad (6 km)</button></div><p class="muted" id="off-msg">Calculando lo guardado…</p>`);
@@ -4973,6 +5026,7 @@
     });
     if ($('#err-del')) $('#err-del').addEventListener('click', () => { if (!confirm(PM.t('¿Borrar los fallos apuntados?'))) return; PM.errores.borrar(); toast('🗑️ Informe borrado', 'ok'); profTab = 'aj'; panelProfile(); });
     $('#opt-bv') && $('#opt-bv').addEventListener('click', () => PM.need('js/bienvenida.js').then(() => PM.bienvenida.abrir(() => {})));
+    if ($('#bk-drive')) $('#bk-drive').addEventListener('click', copiaDrive);
     if ($('#bk-exp')) $('#bk-exp').addEventListener('click', exportBackup);
     if ($('#bk-imp')) $('#bk-imp').addEventListener('click', importBackup);
     if ($('#dg-go')) $('#dg-go').addEventListener('click', () => {
