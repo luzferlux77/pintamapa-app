@@ -1,10 +1,10 @@
 {
-  "version": "0.9.94",
-  "notes": "Álbumes ordenados por barrios oficiales en 35 ciudades, y Auckland, Christchurch y Glasgow con su límite de ciudad.",
+  "version": "0.9.95",
+  "notes": "La temporada va ahora por metas: «¡Meta 7 de 30 conseguida!», con avisos más claros.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.94/pintamapa-web-0.9.94.zip",
-  "checksum": "14529f37b61e16eeb756a38fb9cf5235d3853580ca479da55ff8cc70b191dd5e",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.94/PintaMapa-v0.9.94.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.95/pintamapa-web-0.9.95.zip",
+  "checksum": "ef0516a7448f50ef1fae437f85952907d6ee4d0f351f7d3e3399492f4b5f0e2b",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.95/PintaMapa-v0.9.95.apk"
 }

@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.95 · 2 de enero de 2027
+- La temporada va ahora por metas: «¡Meta 7 de 30 conseguida!», con avisos más claros.
+
 ## v0.9.94 · 2 de enero de 2027
 - Álbumes ordenados por barrios oficiales en 35 ciudades, y Auckland, Christchurch y Glasgow con su límite de ciudad.
 
