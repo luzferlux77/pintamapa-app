@@ -117,7 +117,12 @@ PM.world = (function () {
     if (!b || !Array.isArray(p) || !Array.isArray(ci.polys) || p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) return false;
     return ci.polys.some((poly) => inRing(p, poly[0]) && !poly.slice(1).some((h) => inRing(p, h)));
   }
-  function shapeCity(p) { for (const name in cityInfo) if (cityInfo[name].polys && inCity(p, cityInfo[name])) return name; return null; }
+  // (los contornos exactos de los municipios preparados mandan sobre los aproximados de Nominatim, que se pisan con los vecinos)
+  function shapeCity(p) {
+    let otra = null;
+    for (const name in cityInfo) { const ci = cityInfo[name]; if (ci.polys && (ci.mun || !otra) && inCity(p, ci)) { if (ci.mun) return name; otra = name; } }
+    return otra;
+  }
 
   // ---------- Identidad de cada ciudad ----------
   // Cada ciudad es su elemento de Wikidata (Q…), apuntado en la partida: s.ciudadId = { clave: { q, n: nombre, r: región } }.
@@ -192,6 +197,107 @@ PM.world = (function () {
     // (Barcelona)»). Si de verdad es otra, al llegar su contorno (ensureCity) se le abre su clave y fixRecords le pasa la zona
     return cands.find((k) => rDe(k) && rs.includes(rDe(k))) || (cands.includes(name) ? name : cands[0]);
   }
+  // ---------- Municipios de España (2-ene-2027) ----------
+  // El nombre, el contorno exacto (3 m) y los metros de calle de los 8.130 municipios van preparados (scripts/pois/municipios.mjs →
+  // data/municipios.json y GitHub Pages), iguales para todos. Antes se preguntaba a Nominatim celda a celda: si no respondía salía
+  // «Ciudad desconocida», la celda era entera del municipio de su centro, el contorno venía con 30 m de error (en un límite por el
+  // medio de la calle, una acera caía en cada ciudad) y los metros para el % se pedían a Overpass, que pasa días caído.
+  // Fuera de España, como siempre.
+  const MUN_CDN = 'https://luzferlux77.github.io/pintamapa-app/municipios/', MUN_PASO = 250;   // (rejilla del índice, en milésimas de grado)
+  let munP = null, munFallo = 0;
+  function municipios() {
+    if (munP && munFallo && Date.now() - munFallo > 30000) { munP = null; munFallo = 0; }
+    if (!munP) munP = (typeof fetch === 'undefined' ? Promise.resolve(null) : fetch('data/municipios.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)).then((j) => {
+      if (!j || !Array.isArray(j.m)) { munFallo = Date.now(); return null; }
+      const rej = new Map(), porQ = new Map();
+      for (const m of j.m) {
+        if (m[1]) porQ.set(m[1], m);
+        for (let a = Math.floor(m[3] / MUN_PASO); a <= Math.floor(m[5] / MUN_PASO); a++) for (let b = Math.floor(m[4] / MUN_PASO); b <= Math.floor(m[6] / MUN_PASO); b++) { const k = a + '_' + b; if (!rej.has(k)) rej.set(k, []); rej.get(k).push(m); }
+      }
+      return { t: j.t, p: j.p || {}, rej, porQ };
+    });
+    return munP;
+  }
+  // los municipios cuya caja toca esta (en grados): uno en el interior, hasta media docena en un límite
+  function munEnCaja(I, s, w, n, e) {
+    const out = new Set();
+    for (let a = Math.floor(s * 1000 / MUN_PASO); a <= Math.floor(n * 1000 / MUN_PASO); a++) for (let b = Math.floor(w * 1000 / MUN_PASO); b <= Math.floor(e * 1000 / MUN_PASO); b++)
+      for (const m of I.rej.get(a + '_' + b) || []) if (m[3] <= n * 1000 && m[5] >= s * 1000 && m[4] <= e * 1000 && m[6] >= w * 1000) out.add(m);
+    return [...out];
+  }
+  const munFormas = new Map();   // código → promesa de su contorno (polys en [lon, lat], como cityInfo), o null si no ha llegado
+  function munForma(I, m) {
+    if (!munFormas.has(m[0])) {
+      const p = (async () => {
+        let d = await cache.get('mun:' + m[0]);
+        if (!d || d.t !== I.t) {
+          try { const r = await fetch(MUN_CDN + m[0] + '.json?v=' + I.t, plazo(15000)); if (r.ok) { d = { t: I.t, g: (await r.json()).g }; cache.put('mun:' + m[0], d); } } catch (e) { /* sin conexión: lo guardado, si había */ }
+        }
+        if (!d || !Array.isArray(d.g)) return null;
+        const polys = d.g.map((pol) => pol.map((a) => { const o = []; let x = 0, y = 0; for (let i = 0; i + 1 < a.length; i += 2) { x += a[i]; y += a[i + 1]; o.push([x / 1e5, y / 1e5]); } return o; }));
+        return polys.length ? { polys, bbox: [m[3] / 1000, m[4] / 1000, m[5] / 1000, m[6] / 1000] } : null;
+      })();
+      munFormas.set(m[0], p);
+      p.then((f) => { if (!f) munFormas.delete(m[0]); }, () => munFormas.delete(m[0]));   // (se volverá a pedir)
+    }
+    return munFormas.get(m[0]);
+  }
+  // apunta un municipio como ciudad de la partida: su contorno exacto en el sitio del aproximado, su país y sus metros
+  function munRegistrar(I, m, f) {
+    // (si la partida ya la tiene, sin Q, con otra mayúscula o acento —«el Prat de Llobregat»—, sigue con su nombre: es la misma)
+    const suya = Object.values(regCiudad()).find((x) => x && !x.q && x.n && x.n !== m[2] && nomBarrio(x.n) === nomBarrio(m[2]));
+    const reg = [I.p[m[0].slice(0, 2)], 'España'].filter((x) => x && x !== m[2]), key = claveCiudad((suya && suya.n) || m[2], m[1] || null, reg, f.bbox), prev = cityInfo[key];
+    if (m[1]) barriosFijos(m[1]).catch(() => {});   // (sus barrios oficiales, aunque no sea una de las ciudades con álbum)
+    const s = PM.state && PM.state.data;
+    if (s) {
+      const cs = s.countries || (s.countries = {});
+      if (!cs[key]) cs[key] = { name: 'España', cc: 'es' };
+      munMetros(key, m);
+    }
+    if (prev && prev.mun === I.t) return key;
+    const otra = L.otraCiudad(prev, m[1] || null, f.bbox);
+    cityInfo[key] = { v: CITY_V, q: m[1] || null, nombre: (!otra && prev && prev.nombre) || m[2], r: (regCiudad()[key] || {}).r || reg[0] || '', pop: m[8] || 0, polys: f.polys, bbox: f.bbox, t: Date.now(), mun: I.t,
+      must: otra ? null : (prev || {}).must || null, mustT: otra ? null : (prev || {}).mustT || null };
+    if (!otra && prev && prev.foto !== undefined) cityInfo[key].foto = prev.foto;
+    mustCache = null; albMem.delete(key);
+    saveCityInfo();
+    scheduleReassign();
+    emit('named', { city: key, mun: 1 });
+    return key;
+  }
+  // los metros de calle del municipio, para su %: los del índice, cortados por el límite (con ellos ya no hace falta medirlo)
+  function munMetros(key, m) {
+    const c = PM.state.data.cities || (PM.state.data.cities = {}), a = c[key];
+    if (!(m[7] > 0) || (a && a.total === m[7] && a.area)) return;
+    c[key] = Object.assign({}, a, { total: m[7], area: 1 }); delete c[key].src;
+    PM.state.save(); emit('city', { city: key });
+  }
+  // La ciudad de una celda: la de la mayoría de sus calles. Deja listos TODOS los municipios que pisan sus calles, para que en un límite
+  // cada calle cuente para el suyo. null: no es España (o no ha llegado el contorno: provisional, el único que puede ser)
+  async function munDeZona(key) {
+    const t = tiles[key], I = !demoMode && t ? await municipios() : null;
+    if (!I) return null;
+    const [[s, w], [n, e]] = tileBounds(key), cands = munEnCaja(I, s, w, n, e);
+    if (!cands.length) return null;
+    const formas = await Promise.all(cands.map((m) => munForma(I, m).catch(() => null))), pcs = t.pieces.filter((pc) => pc.mid), metros = cands.map(() => 0);
+    let fuera = 0;
+    for (const pc of pcs) { const i = formas.findIndex((f) => f && inCity(pc.mid, f)); if (i >= 0) metros[i] += pc.len || 1; else fuera += pc.len || 1; }
+    let mejor = -1;
+    metros.forEach((x, i) => { if (x > 0 && (mejor < 0 || x > metros[mejor])) mejor = i; });
+    const claves = metros.map((x, i) => (x > 0 ? munRegistrar(I, cands[i], formas[i]) : null));
+    if (mejor >= 0 && metros[mejor] >= fuera) return { city: claves[mejor] };
+    if (formas.some((f) => !f) && cands.length === 1 && pcs.length) return { city: claveDeQ(cands[0][1]) || cands[0][2], provisional: true };
+    return null;
+  }
+  const claveDeQ = (q) => { const reg = regCiudad(); return (q && Object.keys(reg).find((k) => reg[k] && reg[k].q === q)) || null; };
+  // el municipio de un punto suelto (una ciudad de la partida en la que hoy no estás): su clave, o null si no es España
+  async function munDePunto(p) {
+    const I = demoMode ? null : await municipios();
+    if (!I) return null;
+    for (const m of munEnCaja(I, p[0], p[1], p[0], p[1])) { const f = await munForma(I, m); if (f && inCity(p, f)) return munRegistrar(I, m, f); }
+    return null;
+  }
+
   // contorno de la ciudad que hay en ese punto (Nominatim, en la misma cola que los nombres de barrio: 1 por segundo)
   const cityAsked = new Set();
   function ensureCity(lat, lon) {
@@ -206,6 +312,7 @@ PM.world = (function () {
   }
   async function fetchCityShape(lat, lon) {
     if (shapeCity([lat, lon])) return;
+    { const k = await munDePunto([lat, lon]).catch(() => null); if (k) { cityMust(k); return k; } }   // (en España, el nuestro)
     try {
       const r = await PM.nominatim(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=es&extratags=1&polygon_geojson=1&polygon_threshold=0.0003&lat=${(+lat).toFixed(3)}&lon=${(+lon).toFixed(3)}`, 20000);   // (por la cola común: 1 por segundo)
       const j = await r.json(), a = j.address || {}, g = j.geojson;
@@ -1309,8 +1416,8 @@ PM.world = (function () {
     // (sin contorno, el barrio es provisional hasta que llegan los oficiales de la ciudad y los nombres de barrio de sus zonas: antes se
     // podía conquistar un «Zona 4135·207» de los primeros segundos, que luego no existía)
     if (B.kind !== 'poly' && !demoMode) {
-      const cat = B.pos && catalogoDe(B.pos);
-      if (cat && barriosQ && barriosQ.has(cat.q) && !barriosHechos.has(cat.q)) return false;
+      const cat = B.pos && catalogoDe(B.pos), q = cat ? cat.q : ((cityInfo[B.pos && shapeCity(B.pos)] || {}).q || '');
+      if (q && barriosQ && barriosQ.has(q) && !barriosHechos.has(q)) return false;
     }
     for (const k of zonas) {
       const t = tiles[k];
@@ -2097,14 +2204,45 @@ PM.world = (function () {
   let naming = false;
   function nameTile(key) {
     const t = tiles[key];
-    if (!t || t.name || !t.pieces.length) return;
+    if (!t || !t.pieces.length) return;
+    if (t.name) { if (!t.prov) munAlDia(key); return; }   // (ya venía con su nombre: una zona pregenerada)
     let saved = PM.state && PM.state.data.tileNames[key];
     if (saved && saved.city === 'Ciudad desconocida') saved = null;   // guardado sin conexión en versiones antiguas: se vuelve a preguntar
     // (también aquí se mide la ciudad: si la primera vez falló, en las zonas ya conocidas nadie volvía a intentarlo y su porcentaje no llegaba nunca)
-    if (saved) { t.name = saved.name; t.city = saved.city; emit('named', { key }); const [[s, w], [n, e]] = tileBounds(key); ensureCityStats(t.city, (s + n) / 2, (w + e) / 2); ensureCity((s + n) / 2, (w + e) / 2); return; }
+    if (saved) { t.name = saved.name; t.city = saved.city; emit('named', { key }); munAlDia(key); const [[s, w], [n, e]] = tileBounds(key); ensureCityStats(t.city, (s + n) / 2, (w + e) / 2); ensureCity((s + n) / 2, (w + e) / 2); return; }
     if (t.demo) { t.name = 'Sector ' + key.replace('_', '·'); t.city = 'Ciudad Demo'; emit('named', { key }); return; }
-    nameQueue.push(key);
-    if (!naming) drainNames();
+    if (nombrando.has(key)) return;
+    nombrando.add(key);
+    munDeZona(key).catch(() => null).then((r) => {
+      nombrando.delete(key);
+      if (tiles[key] !== t || t.name) return;
+      if (!r) { nameQueue.push(key); if (!naming) drainNames(); return; }   // (fuera de España)
+      const b = t.pieces.length ? barrioOf(t.pieces[t.pieces.length >> 1].mid) : null, lugar = b && b.kind !== 'tile' ? b.name : baseDe(r.city);
+      if (r.provisional) { provisional(key, lugar, r.city); return; }
+      t.city = r.city; t.name = lugar;
+      if (PM.state) PM.state.data.tileNames[key] = { name: t.name, city: t.city };
+      emit('named', { key });
+      if (cityInfo[t.city]) { if (!cityInfo[t.city].must) cityMust(t.city); else mustAlDia(t.city); }
+    });
+  }
+  const nombrando = new Set();
+  // (una celda ya nombrada en otra sesión: se ponen al día sus municipios, y si la ciudad guardada no pisa la celda —Nominatim a veces
+  // nombraba mal—, se corrige)
+  async function munAlDia(key) {
+    const t = tiles[key], r = await munDeZona(key).catch(() => null);
+    if (!r || r.provisional || tiles[key] !== t || t.city === r.city) return;
+    const ci = cityInfo[t.city];
+    if (ci && ci.mun && t.pieces.some((pc) => pc.mid && inCity(pc.mid, ci))) return;   // (en un límite, las dos valen: cada calle ya cuenta para la suya)
+    t.city = r.city;
+    if (PM.state) { const n = PM.state.data.tileNames[key]; if (n) n.city = r.city; PM.state.save(); }
+    emit('named', { key });
+  }
+  // nombre que NO se guarda (sin conexión): se vuelve a preguntar en un par de minutos
+  function provisional(key, name, city) {
+    const t = tiles[key];
+    t.name = name; t.city = city; t.prov = true;
+    emit('named', { key });
+    setTimeout(() => { const x = tiles[key]; if (x && x.prov) { x.name = null; x.city = null; x.prov = false; nameTile(key); } }, 120000);
   }
   async function drainNames() {
     naming = true;
@@ -2126,9 +2264,9 @@ PM.world = (function () {
       } catch (e) {
         // sin conexión: nombre provisional que NO se guarda (antes quedaba «Ciudad desconocida» para siempre);
         // se vuelve a preguntar en un par de minutos
-        t.name = 'Sector ' + key.replace('_', '·'); t.city = t.city || 'Ciudad desconocida';
-        emit('named', { key });
-        setTimeout(() => { if (tiles[key] && tiles[key].city === 'Ciudad desconocida') { tiles[key].name = null; tiles[key].city = null; nameTile(key); } }, 120000);
+        // (en una de las ciudades preparadas, la del contorno de su catálogo: no hace falta que responda nadie)
+        const cat = catalogoDe([(s + n) / 2, (w + e) / 2]);
+        provisional(key, 'Sector ' + key.replace('_', '·'), t.city || (cat && (claveDeQ(cat.q) || cat.nombre)) || 'Ciudad desconocida');
         await new Promise((res) => setTimeout(res, 1100));
         continue;
       }
@@ -2145,6 +2283,7 @@ PM.world = (function () {
   const cityPending = new Set(), cityRetried = new Set();
   async function ensureCityStats(city, lat, lon) {
     if (!city || !PM.state || /^(Zona sin nombre|Ciudad desconocida)$/.test(city)) return;   // (no son un municipio: no hay nada que medir)
+    { const I = (cityInfo[city] || {}).q || (regCiudad()[city] || {}).q ? await municipios() : null, m = I && I.porQ.get((cityInfo[city] || {}).q || (regCiudad()[city] || {}).q); if (m) { munMetros(city, m); return; } }   // (un municipio de España: ya medido)
     const cs = PM.state.data.cities;
     let shared = {};
     try { shared = JSON.parse(localStorage.getItem('pintamapa_cities') || '{}'); } catch (e) {}
@@ -2305,6 +2444,7 @@ PM.world = (function () {
     TILE, RARITY, tiles, pieces, landmarks, updateMustSee, cartasAlDia,
     tileKeyOf, tileBounds, ensureAround, piecesNear, gemelasDe, callesCerca, reclasificarCaminos, onChange,
     barrios, barrioAt: barrioOf, barrioComplete, route, joinsOf, addLegacyGeo, diagnostico, ensureKeys, unloadTiles,
+    formaEn: shapeCity,   // (la ciudad de un punto, solo si se tiene su contorno)
     cityAt(p) { const c = shapeCity(p); if (c) return c; const t = tiles[tileKeyOf(p[0], p[1])]; return (t && t.city) || (PM.state && (PM.state.data.tileNames[tileKeyOf(p[0], p[1])] || {}).city) || null; },
     // los imprescindibles fijos de cada ciudad, con el lugar del mapa que les corresponde (id) si ya está cargado
     mustLists() {
@@ -2497,6 +2637,7 @@ PM.world = (function () {
     albumDe, purgarCache, completado: () => completeChain,   // (cuando acabe la cola: Wikidata de las zonas pedidas ya ha llegado)
     // (los contornos que trae el archivo de «Ver en el ordenador»: así el álbum no tiene que pedirlos)
     prestarCiudades: (o) => { ciudadesPrestadas = true; for (const [k, v] of Object.entries(o || {})) { const ok = v && v.v === CITY_V && PM.ciudadValida(v); if (ok) cityInfo[PM.limpio(k)] = ok; } },
+    _munDeZona: munDeZona, _munDePunto: munDePunto, _nameTile: nameTile,   // (pruebas)
     formaDe: fetchCityShape, conForma: (city) => !!(cityInfo[city] && cityInfo[city].polys),   // («Mi progreso»: el contorno de una ciudad sin pasear por ella)
     _graph: () => gnodes, _pool: () => pool, _lugar: lugar, _cartasDeAlbum: cartasDeAlbum, _classify: classify, _usoNoTuristico: L.usoNoTuristico, _revisar: (r) => { const f = L.revisarRegistro(r); if (f) Object.assign(r, f); return f; }, _conf: L.CONF, porque, _why: () => lastWhy, precargaCerca, _precarga: () => preData, _zonaPreparada: zonaPreparada, _reselect: () => selectLandmarks(), _barriosFijos: barriosFijos, _cargarCatalogo: cargarCatalogo, proteger: (fn) => { protegido = fn; }, _ingest: (els, keys) => { keys.forEach((k) => ensureTile(k)); ingest(els, new Set(keys)); }, _ingestTurnos: (els, keys) => { keys.forEach((k) => ensureTile(k)); return ingestPorTurnos(els, new Set(keys)); }, _measureCity: (c) => measureCityVT(c),   // (pruebas)
     isDemo: () => demoMode,

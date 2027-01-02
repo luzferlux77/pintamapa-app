@@ -3833,7 +3833,7 @@
   });
 
   let fixT = null;
-  let mustNombresT = null;   // (BUG-11)
+  let mustNombresT = null, repartoT = null;   // (BUG-11)
   const programarFix = () => {
     clearTimeout(fixT);
     fixT = setTimeout(() => { const f = W.fixRecords(S()); if (PM.fillLandmarkCities(S()) + f) PM.state.save(); if (f) renderLandmarks(); }, 1500);
@@ -3860,6 +3860,7 @@
     }
     if (ev === 'named') {
       // (agrupado: recalcular todos los imprescindibles con cada nombre —uno por segundo— daba tirones en ciudades grandes, BUG-11)
+      if (d && d.mun) { clearTimeout(repartoT); repartoT = setTimeout(() => { if (G.repartirCargadas()) hudB.dirty = true; }, 900); }
       clearTimeout(mustNombresT); mustNombresT = setTimeout(() => { if (W.updateMustSee()) { lmDirty = true; flushLandmarks(); } }, 800);
       hudB.dirty = true;
       // (los nombres llegan de uno en uno, cada segundo, y repasar todas tus cartas por cada nombre pesa: una vez, al llegar el último)
@@ -4538,7 +4539,8 @@
         <g class="pc-pinta" stroke-width="3.4"><path d="M21 62l8-10 1-9 9-5"/><path d="M116 60l22-20 4-16m-4 16 26 6 12-24m-12 24 6 16 22-6"/></g></svg>
       <ol class="pc-pasos">${paso(1, PM.t('Envíate el archivo'), PM.t('Por correo, Drive, Telegram… como prefieras.'))}${paso(2, PM.t('En el ordenador, descárgalo y haz doble clic'), PM.t('Sale tu mapa en grande, con tus paseos y tus cartas.'))}</ol>
       <button class="btn on pc-ir" id="pc-ir">${PM.t('Enviarme mi mapa')}</button>
-      <p class="muted" id="pc-msg" role="status">${PM.t('El archivo lleva tus recorridos y tus fotos: envíatelo solo a ti.')}</p></div>`, 'nav-profile');
+      <p class="muted" id="pc-msg" role="status">${PM.t('El archivo lleva tus recorridos y tus fotos: envíatelo solo a ti.')}</p>
+      <p class="muted pc-web">${PM.t('O entra siempre en la misma web y abre allí el archivo. Se queda guardado en ese navegador:')} <b translate="no">luzferlux77.github.io/<wbr>pintamapa-app/<wbr>progreso.html</b></p></div>`, 'nav-profile');
     $('#pc-ir').addEventListener('click', async () => {
       const b = $('#pc-ir'), di = (t) => { if ($('#pc-msg')) $('#pc-msg').textContent = t; };
       if (b.disabled) return;

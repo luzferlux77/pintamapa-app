@@ -366,6 +366,16 @@ PM.game = (function () {
     if (!t || !t.pieces || !tc) return;
     for (const pc of t.pieces) if (!pc.trail && s.painted[pc.id]) { const c = ciudadDe(pc) || tc; z[c] = (z[c] || 0) + pc.len; }
     if (Object.keys(z).some((c) => c !== tc)) (s.zonaCiudades || (s.zonaCiudades = {}))[key] = z;
+    // (todas caen en contornos conocidos y son de la misma: el reparto de antes, hecho con contornos aproximados, sobra)
+    else if (s.zonaCiudades && s.zonaCiudades[key] && PM.world.formaEn && Object.keys(z).length && t.loaded && t.pieces.every((pc) => pc.trail || !s.painted[pc.id] || PM.world.formaEn(pc.pts[pc.pts.length >> 1]))) delete s.zonaCiudades[key];
+  }
+  // al llegar el contorno exacto de un municipio: lo pintado en las celdas cargadas se reparte otra vez
+  function repartirCargadas() {
+    const s = S();
+    let n = 0;
+    for (const k in PM.world.tiles) { const t = PM.world.tiles[k]; if (!t.loaded || !(s.paintedByTile[k] > 0)) continue; const a = JSON.stringify((s.zonaCiudades || {})[k]); repartirZona(k); if (JSON.stringify((s.zonaCiudades || {})[k]) !== a) { n++; checkTile(k); } }
+    if (n) PM.state.save();
+    return n;
   }
   // los metros pintados en una celda que son de esa ciudad (el reparto es una proporción: el total manda)
   function metrosDe(k, city) {
@@ -782,7 +792,7 @@ PM.game = (function () {
   return {
     on: (fn) => { listeners.push(fn); return () => { const i = listeners.indexOf(fn); if (i >= 0) listeners.splice(i, 1); }; },
     level, levelProgress, COLORS, POINTERS, currentPointer, ACHIEVEMENTS, checkAchievements: checkAll, REVISIT_MS, addXP,
-    paintPiece, pintarGemela, enCalma, repass, tileProgress, cityProgress, barrioProgress, checkBarrio, revisarBarrios, recontarZona, checkSets, photoTaken, visitLandmark, ensureDaily, openChest, addWalk, tickCombo, comboLeftMs,
+    paintPiece, pintarGemela, enCalma, repass, tileProgress, cityProgress, barrioProgress, checkBarrio, revisarBarrios, recontarZona, repartirCargadas, checkSets, photoTaken, visitLandmark, ensureDaily, openChest, addWalk, tickCombo, comboLeftMs,
     get combo() { return combo; },
     comboMult,
     // el texto de una misión escrito ahora (las guardadas llevan el de su día: «Camina 4,00 km» antes del 7-dic-2026)

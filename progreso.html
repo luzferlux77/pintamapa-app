@@ -36,7 +36,7 @@
     .abrir:hover, .abrir:focus-visible, .encima .abrir { border-color: var(--accent); outline: none; }
     .login-card .nota { font-size: 13px; margin: 14px 0 0; }
     .conclave { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); } .conclave summary { cursor: pointer; font-size: 13.5px; color: var(--muted); } .conclave[open] summary { margin-bottom: 12px; }
-    .en-archivo #login, .de-archivo #reload, .de-archivo header a.hbtn, .en-archivo #logout { display: none; }
+    .en-archivo #login, .de-archivo #reload, .de-archivo header a.hbtn, .en-archivo #logout, #otro, #guardar { display: none; } .de-archivo:not(.en-archivo) #otro, .en-archivo #guardar { display: inline-flex; }
     .btn-main { width: 100%; padding: 13px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; }
     .err { color: var(--down); font-size: 13px; min-height: 18px; margin-top: 10px; }
     .howto { text-align: left; background: var(--soft-bg); border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.55; margin-top: 12px; }
@@ -191,7 +191,7 @@
       <p class="muted">Mira tu mapa en pantalla grande. En la app, entra en Perfil → Ver en el ordenador y envíate el archivo.</p>
       <button class="abrir" id="abrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-7l-2-3H5a2 2 0 0 0-2 2z"/></svg><span>Abrir mi archivo</span><small>o arrástralo hasta aquí</small></button>
       <input type="file" id="archivo" accept=".html,.json,text/html,application/json" hidden>
-      <p class="muted nota">Se abre en tu navegador: no se sube a ningún sitio.</p>
+      <p class="muted nota">Se queda guardado en este navegador para la próxima vez. No se sube a ningún sitio.</p>
       <details class="conclave"><summary>Entrar con contraseña</summary>
       <input id="user" placeholder="Nombre de pintor" autocomplete="username">
       <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">
@@ -209,6 +209,8 @@
       <div class="grow"></div>
       <small id="synced"></small>
       <button class="hbtn" id="reload">↻ Actualizar</button>
+      <button class="hbtn" id="otro">Abrir archivo nuevo</button>
+      <button class="hbtn" id="guardar">Guardar en este navegador</button>
       <a class="hbtn" href="index.html">🕹️ Jugar</a>
       <button class="hbtn" id="logout">Salir</button>
     </header>
@@ -294,10 +296,26 @@
     }
     $('#go').addEventListener('click', () => { creds = { user: $('#user').value.trim(), pass: $('#pass').value }; load(); });
     $('#pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#go').click(); });
-    $('#logout').addEventListener('click', () => { localStorage.removeItem(KEY); location.reload(); });
+    $('#logout').addEventListener('click', async () => { localStorage.removeItem(KEY); await recuerdo.borrar(); location.reload(); });   // (y olvida el archivo: para un ordenador que no es tuyo)
     $('#reload').addEventListener('click', load);
     // ---------------- tu archivo («Ver en el ordenador» de la app, o una copia de seguridad) ----------------
-    // Todo pasa dentro de este navegador: se lee, se limpia y se pinta. No se guarda ni se envía nada
+    // Todo pasa dentro de este navegador: se lee, se limpia y se pinta. No se envía nada a ningún sitio.
+    // El último archivo abierto se queda guardado en el navegador (IndexedDB), para entrar siempre en la misma dirección y ver tu mapa
+    // sin volver a buscarlo (lo pidió el usuario, 2-ene-2027). «Salir» lo borra
+    const recuerdo = (() => {
+      const con = (modo, fn) => new Promise((ok, mal) => {
+        const a = indexedDB.open('pintamapa_web', 1);
+        a.onupgradeneeded = () => a.result.createObjectStore('archivo');
+        a.onerror = () => mal(a.error);
+        a.onsuccess = () => { const t = a.result.transaction('archivo', modo), p = fn(t.objectStore('archivo')); t.oncomplete = () => { a.result.close(); ok(p.result); }; t.onerror = t.onabort = () => { a.result.close(); mal(t.error); }; };
+      });
+      return {
+        leer: () => con('readonly', (o) => o.get('ultimo')).catch(() => null),
+        poner: (txt) => con('readwrite', (o) => o.put(txt, 'ultimo')).then(() => { try { navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {}); } catch (e) {} return true; }, () => false),   // (sin sitio, o navegación privada: se ve igual, sin guardar)
+        borrar: () => con('readwrite', (o) => o.delete('ultimo')).catch(() => null),
+      };
+    })();
+    let textoAbierto = null;   // (abierta desde el propio archivo: lo que se pasa a la ventana que lo guarda)
     function abrirArchivo(txt) {
       const copia = PM.archivo.leer(txt);   // (si no es de PintaMapa, lo dice)
       try { ensenar(PM.archivo.sano(copia)); }
@@ -317,9 +335,21 @@
     async function elegido(f) {
       if (!f) return;
       $('#err').textContent = '';
-      try { abrirArchivo(await f.text()); } catch (e) { $('#err').textContent = PM.t(e.message); }
+      const habia = !!data;
+      try { const txt = await f.text(); PM.archivo.leer(txt); if (await recuerdo.poner(txt) && habia) { location.reload(); return; } abrirArchivo(txt); }   // (con otro mapa ya abierto: página limpia)
+      catch (e) { if (habia) alert(PM.t(e.message)); else $('#err').textContent = PM.t(e.message); }
     }
     $('#abrir').addEventListener('click', () => $('#archivo').click());
+    $('#otro').addEventListener('click', () => $('#archivo').click());
+    for (const t of ['dragover', 'drop']) $('#app').addEventListener(t, (e) => { if (!document.body.classList.contains('de-archivo') || enArchivo) return; e.preventDefault(); if (t === 'drop') elegido(e.dataTransfer.files[0]); });
+    // desde el archivo abierto con doble clic: se abre la web de siempre en su propia ventana y allí se guarda (lo que guarda una página
+    // metida dentro de otra, el navegador lo tiene aparte y no se vería al entrar por su dirección)
+    $('#guardar').addEventListener('click', () => {
+      const v = textoAbierto && window.open(location.pathname + '?guardar=1', '_blank');
+      if (!v) return;
+      const oir = (e) => { if (e.source !== v || e.origin !== location.origin || e.data !== 'pintamapa:lista') return; window.removeEventListener('message', oir); v.postMessage({ pintamapa: textoAbierto }, location.origin); };
+      window.addEventListener('message', oir);
+    });
     $('#archivo').addEventListener('change', (e) => { elegido(e.target.files[0]); e.target.value = ''; });
     for (const t of ['dragover', 'dragleave', 'drop']) $('#login').addEventListener(t, (e) => { e.preventDefault(); $('#login').classList.toggle('encima', t === 'dragover'); if (t === 'drop') elegido(e.dataTransfer.files[0]); });
     if (enArchivo) {
@@ -327,7 +357,12 @@
       const decir = (m) => window.parent.postMessage(m, '*');   // (solo avisos sin datos)
       window.addEventListener('message', (e) => {
         if (e.source !== window.parent || !e.data || typeof e.data.pintamapa !== 'string' || data) return;
-        try { abrirArchivo(e.data.pintamapa); decir('pintamapa:abierta'); } catch (err) { decir('pintamapa:error'); }
+        try { abrirArchivo(e.data.pintamapa); textoAbierto = e.data.pintamapa; decir('pintamapa:abierta'); } catch (err) { decir('pintamapa:error'); }
+      });
+    } else if (window.opener && /[?&]guardar=1/.test(location.search)) {
+      window.addEventListener('message', async (e) => {
+        if (e.source !== window.opener || e.origin !== location.origin || !e.data || typeof e.data.pintamapa !== 'string' || data) return;
+        try { abrirArchivo(e.data.pintamapa); await recuerdo.poner(e.data.pintamapa); history.replaceState(null, '', location.pathname); } catch (err) { $('#err').textContent = PM.t(err.message); }   // (la dirección limpia, para ponerla en favoritos)
       });
     } else if (creds.user && creds.pass) { $('#user').value = creds.user; document.querySelector('.conclave').open = true; load(); }
 
@@ -752,6 +787,11 @@
       P.querySelectorAll('.wdet').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); PM.replay.open(walks[+b.dataset.w], { geo: data.geo, color: A.s.color, player: A.s.player || creds.user }); }));
     }
     if (enArchivo) window.parent.postMessage('pintamapa:lista', '*');
+    else if (window.opener && /[?&]guardar=1/.test(location.search)) window.opener.postMessage('pintamapa:lista', location.origin);
+    else if (!(creds.user && creds.pass)) recuerdo.leer().then((txt) => {   // (lo último que abriste aquí)
+      if (!txt || data) return;
+      try { abrirArchivo(txt); } catch (e) { recuerdo.borrar(); $('#err').textContent = PM.t(e.message); }
+    });
   })();
   </script>
 </body>

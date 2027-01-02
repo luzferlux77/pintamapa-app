@@ -1660,7 +1660,10 @@
     'Mira tu mapa en pantalla grande. En la app, entra en Perfil → Ver en el ordenador y envíate el archivo.': ['Mira el teu mapa en pantalla gran. A l’app, entra a Perfil → Veure a l’ordinador i envia’t el fitxer.', 'See your map on a big screen. In the app, go to Profile → View on your computer and send yourself the file.', 'Vois ta carte en grand. Dans l’application, va dans Profil → Voir sur l’ordinateur et envoie-toi le fichier.'],
     'Abrir mi archivo': ['Obrir el meu fitxer', 'Open my file', 'Ouvrir mon fichier'],
     'o arrástralo hasta aquí': ['o arrossega’l fins aquí', 'or drag it here', 'ou fais-le glisser ici'],
-    'Se abre en tu navegador: no se sube a ningún sitio.': ['S’obre al teu navegador: no es puja enlloc.', 'It opens in your browser: nothing is uploaded.', 'Il s’ouvre dans ton navigateur : rien n’est envoyé.'],
+    'Se queda guardado en este navegador para la próxima vez. No se sube a ningún sitio.': ['Es queda desat en aquest navegador per a la propera vegada. No es puja enlloc.', 'It stays saved in this browser for next time. Nothing is uploaded.', 'Il reste enregistré dans ce navigateur pour la prochaine fois. Rien n’est envoyé.'],
+    'Abrir archivo nuevo': ['Obrir un fitxer nou', 'Open a newer file', 'Ouvrir un nouveau fichier'],
+    'Guardar en este navegador': ['Desar en aquest navegador', 'Save in this browser', 'Enregistrer dans ce navigateur'],
+    'O entra siempre en la misma web y abre allí el archivo. Se queda guardado en ese navegador:': ['O entra sempre al mateix web i obre-hi el fitxer. Es queda desat en aquell navegador:', 'Or always visit the same web page and open the file there. It stays saved in that browser:', 'Ou va toujours sur la même page web et ouvres-y le fichier. Il reste enregistré dans ce navigateur :'],
     'Entrar con contraseña': ['Entrar amb contrasenya', 'Sign in with a password', 'Entrer avec un mot de passe'],
     'o TCX de su app': ['o TCX de la seva app', 'or TCX from its app', 'ou TCX depuis son application'],
   };
