@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.90 · 2 de enero de 2027
+- Ciudades exactas también fuera de España: 10.600 municipios de 159 países
+
 ## v0.9.89 · 2 de enero de 2027
 - Ciudades y barrios exactos en toda España, y la web Mi progreso recuerda tu mapa
 

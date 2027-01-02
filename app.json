@@ -1,10 +1,10 @@
 {
-  "version": "0.9.89",
-  "notes": "Ciudades y barrios exactos en toda España, y la web Mi progreso recuerda tu mapa",
+  "version": "0.9.90",
+  "notes": "Ciudades exactas también fuera de España: 10.600 municipios de 159 países",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.89/pintamapa-web-0.9.89.zip",
-  "checksum": "79caadceef60fded8c707dc7ca9d7366aa279ab3e489ebc964c9ac6787e744e2",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.89/PintaMapa-v0.9.89.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.90/pintamapa-web-0.9.90.zip",
+  "checksum": "83ab013260394961850d1b924f35f9802b984d166a8c86b0284bdf27e96f06c2",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.90/PintaMapa-v0.9.90.apk"
 }
