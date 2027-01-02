@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.94 · 2 de enero de 2027
+- Álbumes ordenados por barrios oficiales en 35 ciudades, y Auckland, Christchurch y Glasgow con su límite de ciudad.
+
 ## v0.9.93 · 2 de enero de 2027
 - Barrios oficiales en 13 ciudades del mundo: Ámsterdam, Boston, Miami, Nueva Orleans, Santiago de Chile, Liverpool, Glasgow, Auckland, Wellington, Christchurch, Hamilton, Queenstown y Honolulu.
 

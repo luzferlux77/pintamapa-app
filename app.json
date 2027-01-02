@@ -1,10 +1,10 @@
 {
-  "version": "0.9.93",
-  "notes": "Barrios oficiales en 13 ciudades del mundo: Ámsterdam, Boston, Miami, Nueva Orleans, Santiago de Chile, Liverpool, Glasgow, Auckland, Wellington, Christchurch, Hamilton, Queenstown y Honolulu.",
+  "version": "0.9.94",
+  "notes": "Álbumes ordenados por barrios oficiales en 35 ciudades, y Auckland, Christchurch y Glasgow con su límite de ciudad.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.93/pintamapa-web-0.9.93.zip",
-  "checksum": "72be56c10a712eaedc1e810b47c9f0522305ae432d55868e969e9f0d2f76d1c0",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.93/PintaMapa-v0.9.93.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.94/pintamapa-web-0.9.94.zip",
+  "checksum": "14529f37b61e16eeb756a38fb9cf5235d3853580ca479da55ff8cc70b191dd5e",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.94/PintaMapa-v0.9.94.apk"
 }
