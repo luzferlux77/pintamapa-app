@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.87 · 2 de enero de 2027
+- Las mejoras llegan solas también a quien instala PintaMapa desde Google Play.
+
 ## v0.9.86 · 2 de enero de 2027
 - Ver en el ordenador: envíate un archivo desde Perfil y ábrelo en el PC con doble clic para ver tu mapa, tus paseos y tus cartas en grande. Sin cuentas ni contraseñas.
 

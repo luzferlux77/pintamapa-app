@@ -1,10 +1,10 @@
 {
-  "version": "0.9.86",
-  "notes": "Ver en el ordenador: envíate un archivo desde Perfil y ábrelo en el PC con doble clic para ver tu mapa, tus paseos y tus cartas en grande. Sin cuentas ni contraseñas.",
+  "version": "0.9.87",
+  "notes": "Las mejoras llegan solas también a quien instala PintaMapa desde Google Play.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.86/pintamapa-web-0.9.86.zip",
-  "checksum": "a56f1911ea353944181fd85d518ce8d0efeb2954e0a5c530caad7bd7ce53adb3",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.86/PintaMapa-v0.9.86.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.87/pintamapa-web-0.9.87.zip",
+  "checksum": "cbed36031f5da1873be2921767516004589a417e3980509d853be26848b77b23",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.87/PintaMapa-v0.9.87.apk"
 }
