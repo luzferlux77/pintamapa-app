@@ -1,10 +1,10 @@
 {
-  "version": "0.9.85",
-  "notes": "Preparada para Google Play. Tu posición sale del móvil redondeada a unos 100 m, y hay política de privacidad en Acerca de.",
+  "version": "0.9.86",
+  "notes": "Ver en el ordenador: envíate un archivo desde Perfil y ábrelo en el PC con doble clic para ver tu mapa, tus paseos y tus cartas en grande. Sin cuentas ni contraseñas.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.85/pintamapa-web-0.9.85.zip",
-  "checksum": "1d0ab85b9ca9b912f07caa6de73554218055b9a474c999cf4507e940ad319f8d",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.85/PintaMapa-v0.9.85.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.86/pintamapa-web-0.9.86.zip",
+  "checksum": "a56f1911ea353944181fd85d518ce8d0efeb2954e0a5c530caad7bd7ce53adb3",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.86/PintaMapa-v0.9.86.apk"
 }
