@@ -1433,7 +1433,7 @@
     speed = 0; tooFast = false; updateSpeedBadge();
   }, 3000);
   setInterval(() => { if (session && !session.paused) { checkNearMust(pos); revisarTesoros(pos); } verBoost(); revisarTemporada(); }, 5000);
-  // temporada (temporada.js): cada escalón nuevo se avisa; los que traen premio, con fiesta
+  // temporada (temporada.js): cada meta nueva (en el código, «escalón») se avisa; los que traen premio, con fiesta
   function revisarTemporada() {
     if (!PM.temporada) return;
     const nuevos = PM.temporada.revisar(S());
@@ -1443,9 +1443,9 @@
     for (const x of nuevos) {
       if (x.premio) {
         const p = x.premio, txt = p.tipo === 'color' ? PM.t('Nuevo color de pintura: {c}', { c: PM.t(p.txt) }) : p.tipo === 'icono' ? PM.t('Nuevo icono del mapa: {i}', { i: p.ic }) : PM.t(p.txt);
-        celebrate(`🎟️ ${PM.t('Temporada de {m}: escalón {n}', { m: PM.t(E.mes), n: x.n })}`, `${p.ic} ${txt}`, p.ic);
+        celebrate(`🎟️ ${PM.t('¡Meta {n} conseguida! Tienes premio', { n: x.n })}`, `${p.ic} ${txt}`, p.ic);
         if (!document.hidden) confetti();
-      } else toast(`🎟️ ${PM.t('Temporada de {m}: escalón {n}/{t}', { m: PM.t(E.mes), n: x.n, t: E.total })}`, 'gold', 3000);
+      } else toast(`🎟️ ${PM.t('¡Meta {n} de {t} conseguida!', { n: x.n, t: E.total })}`, 'gold', 3000);
     }
   }
   // la temporada en una tarjeta (Misiones y Perfil): escalón, barra, próximo premio y días que quedan
@@ -1456,7 +1456,7 @@
     return `<div class="mission temporada"><div class="mt">🎟️ ${PM.t('Temporada de {m}', { m: PM.t(E.mes) })}<span>${E.esc}/${E.total}</span></div>
       <div class="tp-pista">${pista}</div>
       <div class="bar"><i style="width:${E.esc >= E.total ? 100 : (E.enEscalon / E.porEscalon * 100).toFixed(1)}%"></i></div>
-      <small>${E.esc >= E.total ? PM.t('¡Temporada completada! Eres campeón del mes.') : PM.t('{p} puntos para el siguiente escalón', { p: PM.fmtNum(E.porEscalon - E.enEscalon) })}${E.sig ? ' · ' + PM.t('Próximo premio en el {n}: {x}', { n: E.sig.n, x: E.sig.ic + ' ' + PM.t(E.sig.txt) }) : ''} · ${E.diasQuedan === 1 ? PM.t('acaba hoy') : PM.t('quedan {d} días', { d: E.diasQuedan })}</small></div>`;
+      <small>${E.esc >= E.total ? PM.t('¡Temporada completada! Eres campeón del mes.') : PM.t('{p} puntos para la siguiente meta', { p: PM.fmtNum(E.porEscalon - E.enEscalon) })}${E.sig ? ' · ' + PM.t('Próximo premio en la meta {n}: {x}', { n: E.sig.n, x: E.sig.ic + ' ' + PM.t(E.sig.txt) }) : ''} · ${E.diasQuedan === 1 ? PM.t('acaba hoy') : PM.t('quedan {d} días', { d: E.diasQuedan })}</small></div>`;
   }
   // la pintura ×2 de un tesoro, a la vista mientras dure (con los minutos que quedan)
   function verBoost() {
@@ -4704,7 +4704,7 @@
     if (!PM.temporada) return;
     const E = PM.temporada.estado(S());
     openSheet('🎟️ ' + PM.t('Temporada de {m}', { m: PM.t(E.mes) }), `<button class="sheet-back" id="temp-atras">‹ Hoy</button>${temporadaHTML()}
-      <p class="muted">${PM.t('Cada temporada dura un mes: 30 escalones que se suben con los puntos que ganas ese mes. Por el camino hay escudos de racha, un color de pintura, un icono para el mapa y la insignia de campeón. Los colores, los iconos y las insignias se quedan para siempre.')}</p>`, 'nav-missions');
+      <p class="muted">${PM.t('Cada temporada dura un mes: 30 metas que se consiguen con los puntos que ganas ese mes. Por el camino hay escudos de racha, un color de pintura, un icono para el mapa y la insignia de campeón. Los colores, los iconos y las insignias se quedan para siempre.')}</p>`, 'nav-missions');
     $('#temp-atras').addEventListener('click', panelMissions);
   }
 
