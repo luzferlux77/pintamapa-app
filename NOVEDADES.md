@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.93 · 2 de enero de 2027
+- Barrios oficiales en 13 ciudades del mundo: Ámsterdam, Boston, Miami, Nueva Orleans, Santiago de Chile, Liverpool, Glasgow, Auckland, Wellington, Christchurch, Hamilton, Queenstown y Honolulu.
+
 ## v0.9.92 · 2 de enero de 2027
 - Barrios oficiales en Palma, La Coruña, Vitoria, Albacete y Lérida: 332 barrios nuevos.
 

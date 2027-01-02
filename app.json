@@ -1,10 +1,10 @@
 {
-  "version": "0.9.92",
-  "notes": "Barrios oficiales en Palma, La Coruña, Vitoria, Albacete y Lérida: 332 barrios nuevos.",
+  "version": "0.9.93",
+  "notes": "Barrios oficiales en 13 ciudades del mundo: Ámsterdam, Boston, Miami, Nueva Orleans, Santiago de Chile, Liverpool, Glasgow, Auckland, Wellington, Christchurch, Hamilton, Queenstown y Honolulu.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.92/pintamapa-web-0.9.92.zip",
-  "checksum": "df9b86ecd9fa67445ded0212dbb6e5abefd2663757742f9c265625bdbf0e3169",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.92/PintaMapa-v0.9.92.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.93/pintamapa-web-0.9.93.zip",
+  "checksum": "72be56c10a712eaedc1e810b47c9f0522305ae432d55868e969e9f0d2f76d1c0",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.93/PintaMapa-v0.9.93.apk"
 }
