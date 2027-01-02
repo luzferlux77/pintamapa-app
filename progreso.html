@@ -31,6 +31,12 @@
     .login-card h1 { font-size: 20px; margin: 18px 0 6px; } .login-card p { font-size: 14px; line-height: 1.5; margin: 0 0 18px; }
     .login-card input { width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fafbfc; font: inherit; margin-bottom: 10px; outline: none; }
     .login-card input:focus { border-color: var(--accent); background: #fff; }
+    .abrir { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding: 26px 18px; border: 2px dashed var(--line); border-radius: 16px; background: var(--soft-bg); color: var(--text); font-weight: 700; font-size: 16px; }
+    .abrir svg { width: 34px; height: 34px; color: var(--accent); } .abrir small { font-weight: 400; font-size: 13px; color: var(--muted); }
+    .abrir:hover, .abrir:focus-visible, .encima .abrir { border-color: var(--accent); outline: none; }
+    .login-card .nota { font-size: 13px; margin: 14px 0 0; }
+    .conclave { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); } .conclave summary { cursor: pointer; font-size: 13.5px; color: var(--muted); } .conclave[open] summary { margin-bottom: 12px; }
+    .en-archivo #login, .de-archivo #reload, .de-archivo header a.hbtn, .en-archivo #logout { display: none; }
     .btn-main { width: 100%; padding: 13px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; }
     .err { color: var(--down); font-size: 13px; min-height: 18px; margin-top: 10px; }
     .howto { text-align: left; background: var(--soft-bg); border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.55; margin-top: 12px; }
@@ -182,10 +188,15 @@
     <div class="login-card">
       <div class="logo" translate="no"><span class="p">Pinta</span><span class="m">Mapa</span></div>
       <h1>Mi progreso</h1>
-      <p class="muted">Todo lo que pintas por la calle, cifrado en la nube. Entra con tu nombre de pintor y la contraseña de la app (Perfil → Mi cuenta en la nube).</p>
+      <p class="muted">Mira tu mapa en pantalla grande. En la app, entra en Perfil → Ver en el ordenador y envíate el archivo.</p>
+      <button class="abrir" id="abrir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5V18a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9.5a2 2 0 0 0-2-2h-7l-2-3H5a2 2 0 0 0-2 2z"/></svg><span>Abrir mi archivo</span><small>o arrástralo hasta aquí</small></button>
+      <input type="file" id="archivo" accept=".html,.json,text/html,application/json" hidden>
+      <p class="muted nota">Se abre en tu navegador: no se sube a ningún sitio.</p>
+      <details class="conclave"><summary>Entrar con contraseña</summary>
       <input id="user" placeholder="Nombre de pintor" autocomplete="username">
       <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">
       <button class="btn-main" id="go">Ver mi progreso</button>
+      </details>
       <div id="who"></div>
       <div class="err" id="err"></div>
     </div>
@@ -234,6 +245,7 @@
   <script src="js/game.js"></script>
   <script src="js/merge.js"></script>
   <script src="js/sync.js"></script>
+  <script src="js/archivo.js"></script>
   <script src="lib/html-to-image.js"></script>
   <script src="js/tcg.js"></script>
   <script src="js/album.js"></script>
@@ -284,7 +296,40 @@
     $('#pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#go').click(); });
     $('#logout').addEventListener('click', () => { localStorage.removeItem(KEY); location.reload(); });
     $('#reload').addEventListener('click', load);
-    if (creds.user && creds.pass) { $('#user').value = creds.user; load(); }
+    // ---------------- tu archivo («Ver en el ordenador» de la app, o una copia de seguridad) ----------------
+    // Todo pasa dentro de este navegador: se lee, se limpia y se pinta. No se guarda ni se envía nada
+    function abrirArchivo(txt) {
+      const copia = PM.archivo.leer(txt);   // (si no es de PintaMapa, lo dice)
+      try { ensenar(PM.archivo.sano(copia)); }
+      catch (e) { console.warn(e); data = null; $('#app').classList.remove('show'); $('#login').style.display = ''; throw new Error('Este archivo está dañado. Vuelve a enviártelo desde la app.'); }
+    }
+    function ensenar(f) {
+      creds = {};
+      data = { save: f.save, geo: f.geo, photo: f.foto, t: f.t };
+      for (const k of Object.keys(photoCache || {})) delete photoCache[k];
+      PM.world.prestarCiudades(f.cityinfo);
+      document.body.classList.add('de-archivo');
+      analyze();
+      $('#login').style.display = 'none'; $('#app').classList.add('show');
+      header(); drawPanel(); drawMap().catch((e) => console.warn('mapa', e));
+    }
+    const enArchivo = window.parent !== window && /[?&]archivo=1/.test(location.search);   // (abierta por el propio archivo, con doble clic)
+    async function elegido(f) {
+      if (!f) return;
+      $('#err').textContent = '';
+      try { abrirArchivo(await f.text()); } catch (e) { $('#err').textContent = PM.t(e.message); }
+    }
+    $('#abrir').addEventListener('click', () => $('#archivo').click());
+    $('#archivo').addEventListener('change', (e) => { elegido(e.target.files[0]); e.target.value = ''; });
+    for (const t of ['dragover', 'dragleave', 'drop']) $('#login').addEventListener(t, (e) => { e.preventDefault(); $('#login').classList.toggle('encima', t === 'dragover'); if (t === 'drop') elegido(e.dataTransfer.files[0]); });
+    if (enArchivo) {
+      document.body.classList.add('en-archivo');
+      const decir = (m) => window.parent.postMessage(m, '*');   // (solo avisos sin datos)
+      window.addEventListener('message', (e) => {
+        if (e.source !== window.parent || !e.data || typeof e.data.pintamapa !== 'string' || data) return;
+        try { abrirArchivo(e.data.pintamapa); decir('pintamapa:abierta'); } catch (err) { decir('pintamapa:error'); }
+      });
+    } else if (creds.user && creds.pass) { $('#user').value = creds.user; document.querySelector('.conclave').open = true; load(); }
 
     // ---------------- análisis (una sola vez al cargar; las pestañas solo lo enseñan) ----------------
     let A = {};
@@ -329,7 +374,7 @@
       // (traducido por piezas, con el nombre del rango también: salía a medias en castellano —caza de bugs v0.9.44, BUG-08—)
       const trNivel = (l) => String(l).replace(/^(Gran maestro|Aprendiz|Oficial|Experto|Maestro|Virtuoso)\b/, (m) => PM.t(m));
       $('#lvltext').textContent = `${PM.t('Nivel {n}', { n: trNivel(LI.label) })}${LI.tier ? ' ' + LI.tier.icon : ''} · ${PM.t('{n} puntos', { n: PM.fmtNum(s.xp || 0) })} · ` + (LI.max ? PM.t('¡nivel máximo!') : PM.t('faltan {n} para el {l}', { n: PM.fmtNum(LI.need - LI.cur), l: trNivel(LI.nextLabel) }));
-      const ult = Math.max(s.syncedAt || 0, ...(s.walks || []).map((w) => (w.start || 0) + (w.elapsed || 0)));
+      const ult = data.t || Math.max(s.syncedAt || 0, ...(s.walks || []).map((w) => (w.start || 0) + (w.elapsed || 0)));
       $('#synced').textContent = ult ? PM.t('Datos del {d}', { d: new Date(ult).toLocaleString(PM.LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : '';
       document.documentElement.style.setProperty('--paint', s.color || '#ff2e88');
     }
@@ -706,6 +751,7 @@
       }));
       P.querySelectorAll('.wdet').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); PM.replay.open(walks[+b.dataset.w], { geo: data.geo, color: A.s.color, player: A.s.player || creds.user }); }));
     }
+    if (enArchivo) window.parent.postMessage('pintamapa:lista', '*');
   })();
   </script>
 </body>

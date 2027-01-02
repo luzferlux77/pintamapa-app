@@ -92,7 +92,9 @@ PM.world = (function () {
   for (const k in cityInfo) { const ok = cityInfo[k] && cityInfo[k].v === CITY_V && PM.ciudadValida && PM.ciudadValida(cityInfo[k]); if (ok) cityInfo[k] = ok; else delete cityInfo[k]; }
   // (comparte espacio con tu partida en el almacén del móvil: las ciudades más antiguas no se guardan si ocupan demasiado; se pueden volver a pedir)
   const CITY_MAX = 1000000;
+  let ciudadesPrestadas = false;   // (viendo un archivo en el ordenador: sus ciudades no se quedan guardadas en ese navegador)
   const saveCityInfo = () => {
+    if (ciudadesPrestadas) return;
     try {
       let txt = JSON.stringify(cityInfo);
       if (txt.length > CITY_MAX) {
@@ -2493,6 +2495,8 @@ PM.world = (function () {
     // barrio enorme (un distrito entero): no se carga entero ni se puede conquistar
     barrioGrande, zonasDeBarrio, barrioYaTuyo, _fusionarBarrios: fusionarBarriosRepetidos,
     albumDe, purgarCache, completado: () => completeChain,   // (cuando acabe la cola: Wikidata de las zonas pedidas ya ha llegado)
+    // (los contornos que trae el archivo de «Ver en el ordenador»: así el álbum no tiene que pedirlos)
+    prestarCiudades: (o) => { ciudadesPrestadas = true; for (const [k, v] of Object.entries(o || {})) { const ok = v && v.v === CITY_V && PM.ciudadValida(v); if (ok) cityInfo[PM.limpio(k)] = ok; } },
     formaDe: fetchCityShape, conForma: (city) => !!(cityInfo[city] && cityInfo[city].polys),   // («Mi progreso»: el contorno de una ciudad sin pasear por ella)
     _graph: () => gnodes, _pool: () => pool, _lugar: lugar, _cartasDeAlbum: cartasDeAlbum, _classify: classify, _usoNoTuristico: L.usoNoTuristico, _revisar: (r) => { const f = L.revisarRegistro(r); if (f) Object.assign(r, f); return f; }, _conf: L.CONF, porque, _why: () => lastWhy, precargaCerca, _precarga: () => preData, _zonaPreparada: zonaPreparada, _reselect: () => selectLandmarks(), _barriosFijos: barriosFijos, _cargarCatalogo: cargarCatalogo, proteger: (fn) => { protegido = fn; }, _ingest: (els, keys) => { keys.forEach((k) => ensureTile(k)); ingest(els, new Set(keys)); }, _ingestTurnos: (els, keys) => { keys.forEach((k) => ensureTile(k)); return ingestPorTurnos(els, new Set(keys)); }, _measureCity: (c) => measureCityVT(c),   // (pruebas)
     isDemo: () => demoMode,

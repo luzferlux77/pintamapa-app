@@ -16,7 +16,9 @@ PM.i18n = (function () {
   const detect = () => { const n = String((navigator.languages && navigator.languages[0]) || navigator.language || 'es').slice(0, 2).toLowerCase(); return ELEGIBLES[n] ? n : /^(gl|eu|ast|an)$/.test(n) ? 'es' : 'en'; };   // (móvil en otro idioma: el inglés se entiende mejor)
   let stored = null;
   try { stored = localStorage.getItem(KEY); } catch (e) { /* sin almacenamiento */ }
-  const lang = ELEGIBLES[stored] ? stored : detect();
+  // (el archivo de «Ver en el ordenador» abre la web en el idioma del móvil: progreso.html?idioma=ca)
+  const pedido = typeof location !== 'undefined' ? (/[?&]idioma=([a-z]{2})\b/.exec(location.search || '') || [])[1] : null;
+  const lang = ELEGIBLES[pedido] ? pedido : ELEGIBLES[stored] ? stored : detect();
   const DICT = { ca: Object.create(null), en: Object.create(null), fr: Object.create(null) };
   const PAT = { ca: [], en: [], fr: [] };
   const misses = new Set();

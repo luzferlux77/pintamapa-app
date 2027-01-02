@@ -4458,12 +4458,13 @@
     return res;
   }
   function importBackup() {
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,.html,text/html';   // (también vale el archivo de «Ver en el ordenador»)
     inp.onchange = async () => {
       const f = inp.files[0]; if (!f) return;
       try {
         let d;
-        try { d = JSON.parse(await f.text()); } catch (e) { throw new Error('Este archivo no es una copia de PintaMapa'); }
+        await PM.need('js/archivo.js');
+        try { d = PM.archivo.leer(await f.text()); } catch (e) { throw new Error('Este archivo no es una copia de PintaMapa'); }
         const bad = copiaRota(d);
         if (bad) throw new Error(bad);
         if (!confirm(`¿Importar la copia de «${PM.limpio(String(d.player || '?')).slice(0, 40)}» del ${new Date(+d.t || 0).toLocaleString(PM.LOCALE)}? Se sumará a tu partida actual (no se borra nada).`)) return;
@@ -4473,6 +4474,33 @@
       } catch (e) { toast('❌ ' + PM.esc(PM.t(e.message || String(e))), 'warn', 5000); }   // (el mensaje puede citar texto del archivo: nunca como HTML)
     };
     inp.click();
+  }
+  // «Ver en el ordenador» (2-ene-2027): cualquiera puede ver su mapa en grande sin cuentas ni contraseñas. Se manda a sí mismo
+  // un archivo (correo, Drive, Telegram…) que se abre con doble clic; la partida va dentro y no pasa por ningún servidor nuestro
+  function verEnPC() {
+    const paso = (n, t, d) => `<li><span>${n}</span><div><b>${t}</b><small>${d}</small></div></li>`;
+    openSheet(PM.t('Ver en el ordenador'), `<div class="pc">
+      <svg class="pc-dib" viewBox="0 0 220 96" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="14" y="24" width="32" height="58" rx="6"/><path d="M27 75h6"/><rect x="104" y="8" width="102" height="66" rx="6"/><path d="M143 74l-4 12m28-12l4 12m-42 0h52"/>
+        <path d="M58 53h32m-9-9 9 9-9 9" stroke-dasharray="none" opacity=".55"/>
+        <g class="pc-pinta" stroke-width="3.4"><path d="M21 62l8-10 1-9 9-5"/><path d="M116 60l22-20 4-16m-4 16 26 6 12-24m-12 24 6 16 22-6"/></g></svg>
+      <ol class="pc-pasos">${paso(1, PM.t('Envíate el archivo'), PM.t('Por correo, Drive, Telegram… como prefieras.'))}${paso(2, PM.t('En el ordenador, descárgalo y haz doble clic'), PM.t('Sale tu mapa en grande, con tus paseos y tus cartas.'))}</ol>
+      <button class="btn on pc-ir" id="pc-ir">${PM.t('Enviarme mi mapa')}</button>
+      <p class="muted" id="pc-msg" role="status">${PM.t('El archivo lleva tus recorridos y tus fotos: envíatelo solo a ti.')}</p></div>`, 'nav-profile');
+    $('#pc-ir').addEventListener('click', async () => {
+      const b = $('#pc-ir'), di = (t) => { if ($('#pc-msg')) $('#pc-msg').textContent = t; };
+      if (b.disabled) return;
+      b.disabled = true; di(PM.t('Preparando tu mapa…'));
+      try {
+        await PM.need('js/archivo.js', 'lib/mp4-muxer.js', 'js/replay.js');
+        const d = await buildBackup(), falta = copiaIncompleta(d);
+        const blob = new Blob([PM.archivo.hacer(d, { lang: PM.i18n.lang })], { type: 'text/html' });
+        const ok = await PM.replay.save(blob, `PintaMapa-${PM.player ? PM.player.slug : 'partida'}-${PM.today()}.html`, PM.t('Mi mapa de PintaMapa'));
+        di(ok === false ? PM.t('No se ha enviado. Puedes volver a probar cuando quieras.')
+          : PM.t('Listo. Ahora ábrelo en el ordenador con doble clic. Cuando quieras verlo al día, envíatelo otra vez.') + (falta ? ' ' + falta : ''));
+      } catch (e) { di(PM.t('No se pudo preparar el archivo') + ': ' + ((e && e.message) || e)); }
+      b.disabled = false;
+    });
   }
   // Sin nube: recordatorio suave para hacer copia (como mucho uno por semana, si la última tiene más de un mes)
   function backupReminder() {
@@ -4794,6 +4822,7 @@
       html += `<div class="pf-semana"><div class="pf-semana-h"><b>${PM.t('Esta semana')}</b><small>${semN ? `${PM.fmtDist(semP)} ${PM.t('pintados')} · ${PM.fmtDist(semA)} ${PM.t('andados')} · ${dur(semT)}` : PM.t('Aún sin paseos')}</small></div>${weekStripHTML()}</div>`;
       html += `<button class="pf-fila" id="pf-ach"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20.5h7M10 17h4l.5 3.5h-5z"/></svg><div><b>${PM.t('Logros')}</b><small>${PM.t('{a} de {b} conseguidos', { a: D.nAch, b: Object.keys(G.ACHIEVEMENTS).length })}</small></div><em>›</em></button>`;
       html += `<button class="pf-fila" id="pf-week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10 9.2v5.6l4.6-2.8z"/></svg><div><b>${PM.t('Tu semana en vídeo')}</b><small>${PM.t('La semana pasada, de lunes a domingo, animada para compartir')}</small></div><em>›</em></button>`;
+      if (PM.isNative) html += `<button class="pf-fila" id="pf-pc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16v4"/></svg><div><b>${PM.t('Ver en el ordenador')}</b><small>${PM.t('Tu mapa en pantalla grande, sin cuentas ni contraseñas')}</small></div><em>›</em></button>`;
       if ((s.insignias || []).length) html += card('🏅 ' + PM.t('Insignias'), `<div class="insignias">${s.insignias.map((x) => `<span class="insignia">${esc(x.ic)} ${esc(PM.t(x.txt))}</span>`).join('')}</div>`, '');
     }
     // «Tu estilo» (mejora de interfaz 5, 2-dic-2026): colores e iconos como una taquilla. Arriba, cómo te ves en el mapa; debajo lo
@@ -4890,6 +4919,7 @@
     if (S().avatar) { const d = document.createElement('button'); d.className = 'av-del'; d.textContent = 'Quitar foto'; d.addEventListener('click', () => { FUN.removeAvatar(); panelProfile(); }); $('.av-wrap').appendChild(d); }
     $('#pf-lvl').addEventListener('click', panelLevel);
     $('#pf-week') && $('#pf-week').addEventListener('click', openWeek);
+    $('#pf-pc') && $('#pf-pc').addEventListener('click', verEnPC);
     $('#pf-ach') && $('#pf-ach').addEventListener('click', panelAchievements);
     // póster de tu mapa: en Ciudades, el general y uno por ciudad (abre con esa ciudad)
     const poster = (ciudad) => PM.need('lib/mp4-muxer.js', 'js/replay.js', 'js/poster.js').then(() => PM.poster.open(artCtx(), ciudad));
