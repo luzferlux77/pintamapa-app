@@ -2,6 +2,8 @@
 // - Cambios del juego (casi todos): se descarga el código nuevo en segundo plano y se aplica al volver
 //   a abrir la app («actualización en caliente», @capgo/capacitor-updater). No hay que reinstalar.
 // - Cambios internos de Android (permisos, plugins nativos): aviso para descargar e instalar la APK nueva.
+// - La app de Google Play hace lo mismo con el código del juego (Google lo permite para el código web de una app), pero lo
+//   interno de Android le llega solo por la tienda: nunca se le ofrece la APK (2-ene-2027, como BusMet).
 PM.update = (function () {
   const REPO = 'luzferlux77/pintamapa-app';
   const APP_JSON = `https://raw.githubusercontent.com/${REPO}/main/app.json`;
@@ -59,7 +61,6 @@ PM.update = (function () {
 
   async function check(manual) {
     lastCheck = Date.now();
-    if (PM.esPlay) { setStatus('Se actualiza desde Google Play'); return; }   // (en la tienda no se baja código ni APK de GitHub)
     if (PM.walking && PM.walking()) { setStatus('Actualización en espera: se buscará al terminar el paseo'); return; }
     let remote;
     try { remote = await fetchRemote(); }
@@ -72,6 +73,7 @@ PM.update = (function () {
     // nueva» ya no salía nunca: se bajaba un código que luego dejaba el juego bloqueado (informe de Gemini, 20-nov-2026)
     const nativoNuevo = remote.nativeApk != null ? +remote.nativeApk : +remote.native || 0;
     if (nativoNuevo > PM.VERSION.native || !remote.bundle) {
+      if (PM.esPlay) { setStatus('Hay una versión nueva en Google Play'); showPlayBanner(); return; }
       setStatus(`La ${remote.version} necesita instalar la APK nueva`);
       showApkBanner(remote);
       return;
@@ -140,6 +142,17 @@ PM.update = (function () {
       if (!(await applyVersion(remote.version))) { el.querySelector('.btn').textContent = 'Actualizar ahora'; if (PM.walking && PM.walking()) el.querySelector('span').innerHTML = 'Termina el paseo y la aplico 😉'; }
     });
     el.querySelector('.x').addEventListener('click', () => el.remove());   // si no, se aplica sola al volver a abrir
+    document.body.appendChild(el);
+  }
+
+  // Lo que trae cambios de Android, en la app de Google Play: a la tienda
+  function showPlayBanner() {
+    if (document.getElementById('apk-banner')) return;
+    const el = document.createElement('div');
+    el.id = 'apk-banner';
+    el.innerHTML = `<span>${PM.esc(PM.t('Hay una versión nueva en Google Play'))}</span><button class="btn on">${PM.esc(PM.t('Actualizar'))}</button><button class="x">✕</button>`;
+    el.querySelector('.btn').addEventListener('click', () => { location.href = 'https://play.google.com/store/apps/details?id=com.luzfer.pintamapa'; });
+    el.querySelector('.x').addEventListener('click', () => el.remove());
     document.body.appendChild(el);
   }
 

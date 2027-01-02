@@ -1,5 +1,6 @@
-// Qué edición es: 'github' (la APK de siempre y la web). La de Google Play lleva su propio archivo en lugar de este
-// (android/app/src/play/assets/public/js/edicion.js): sin nube, sin actualizarse desde GitHub y sin enlaces a la APK
+// Qué edición es: 'github' (la APK de siempre y la web) o 'play' (la instalada desde Google Play): sin nube, sin enlaces a la APK.
+// Lo dice la parte de Android (PmSystemPlugin → window.PMEdicion), que no cambia nunca: este archivo también llega a la app de
+// Google Play con cada actualización desde GitHub, y si aquí pusiera 'github' a secas pasaría a creerse la otra edición.
 window.PM = window.PM || {};
-PM.EDICION = 'github';
-PM.esPlay = false;
+PM.EDICION = (function () { try { return String(window.PMEdicion.nombre()) === 'play' ? 'play' : 'github'; } catch (e) { return 'github'; } })();
+PM.esPlay = PM.EDICION === 'play';

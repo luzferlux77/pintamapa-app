@@ -77,7 +77,7 @@
   }
 
   function comprobar() {
-    if (PM.esPlay) return Promise.resolve(false);   // (en Google Play la parte web y la nativa van juntas)
+    if (PM.esPlay) return Promise.resolve(false);   // (a la de Google Play no le llega código que necesite otra parte nativa: update.js la manda antes a la tienda)
     var C = window.Capacitor;
     if (!(C && C.isNativePlatform && C.isNativePlatform())) return Promise.resolve(false);   // la web siempre es la última
     var U = C.Plugins && C.Plugins.CapacitorUpdater;

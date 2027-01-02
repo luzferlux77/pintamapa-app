@@ -4899,7 +4899,7 @@
       // versión, bienvenida y créditos juntos (las licencias piden tenerlos siempre a mano, con su enlace)
       const lic = (t, url, l) => `<li>${t}: <a href="${url}" target="_blank" rel="noopener">${l}</a></li>`;
       html += card('ℹ️ Acerca de PintaMapa', `<p class="muted">PintaMapa <b>v${PM.VERSION.app}</b> · <span>${(PM.update.status() || {}).msg || 'Se busca actualización al abrir la app.'}</span></p><p class="muted">Perfil: <b>${PM.profile === 'real' ? '📡 Real' : '🕹️ Prueba'}</b></p>
-        <div class="seg">${PM.isNative && !PM.esPlay ? '<button class="btn" id="opt-upd">🔄 Buscar actualización</button>' : ''}<button class="btn" id="opt-bv">👋 Ver la bienvenida</button></div>
+        <div class="seg">${PM.isNative ? '<button class="btn" id="opt-upd">🔄 Buscar actualización</button>' : ''}<button class="btn" id="opt-bv">👋 Ver la bienvenida</button></div>
         <p class="muted"><a href="https://luzferlux77.github.io/pintamapa-app/privacidad.html" target="_blank" rel="noopener">${PM.t('Política de privacidad')}</a></p>
         <details class="pf-cred"><summary>📜 Créditos y licencias</summary><ul class="creditos" translate="no">
         ${lic(PM.t('Mapas y calles'), 'https://www.openstreetmap.org/copyright', '© OpenStreetMap (ODbL)')}
