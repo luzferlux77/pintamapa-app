@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.92 · 2 de enero de 2027
+- Barrios oficiales en Palma, La Coruña, Vitoria, Albacete y Lérida: 332 barrios nuevos.
+
 ## v0.9.91 · 2 de enero de 2027
 - Barrios oficiales de 26 municipios más: Las Palmas, Santa Cruz de Tenerife, Arona, Toledo, Manlleu y 21 del área de Barcelona. En Valladolid, Salamanca y León, cada calle sale ya en su barrio exacto
 

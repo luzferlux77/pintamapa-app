@@ -1,10 +1,10 @@
 {
-  "version": "0.9.91",
-  "notes": "Barrios oficiales de 26 municipios más: Las Palmas, Santa Cruz de Tenerife, Arona, Toledo, Manlleu y 21 del área de Barcelona. En Valladolid, Salamanca y León, cada calle sale ya en su barrio exacto",
+  "version": "0.9.92",
+  "notes": "Barrios oficiales en Palma, La Coruña, Vitoria, Albacete y Lérida: 332 barrios nuevos.",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.91/pintamapa-web-0.9.91.zip",
-  "checksum": "d8ded33c207db78cb710410f4b9ada4f36a9da6c9cf7db397810a5cdd82b7af0",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.91/PintaMapa-v0.9.91.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.92/pintamapa-web-0.9.92.zip",
+  "checksum": "df9b86ecd9fa67445ded0212dbb6e5abefd2663757742f9c265625bdbf0e3169",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.92/PintaMapa-v0.9.92.apk"
 }
