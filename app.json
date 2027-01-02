@@ -1,10 +1,10 @@
 {
-  "version": "0.9.88",
-  "notes": "Guarda una copia de tu mapa en tu Drive, por si pierdes el móvil. Y menos avisos sobre la batería.",
+  "version": "0.9.89",
+  "notes": "Ciudades y barrios exactos en toda España, y la web Mi progreso recuerda tu mapa",
   "native": 1,
   "nativeApk": 13,
   "apkMin": "0.9.30",
-  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.88/pintamapa-web-0.9.88.zip",
-  "checksum": "6ddb2ab14eae1565e3f01d6ac2e87e01a9253718f9e95ab630e3b1ade3f2f5f1",
-  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.88/PintaMapa-v0.9.88.apk"
+  "bundle": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.89/pintamapa-web-0.9.89.zip",
+  "checksum": "79caadceef60fded8c707dc7ca9d7366aa279ab3e489ebc964c9ac6787e744e2",
+  "apk": "https://github.com/luzferlux77/pintamapa-app/releases/download/v0.9.89/PintaMapa-v0.9.89.apk"
 }

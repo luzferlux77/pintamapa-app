@@ -1,5 +1,8 @@
 # Novedades de PintaMapa
 
+## v0.9.89 · 2 de enero de 2027
+- Ciudades y barrios exactos en toda España, y la web Mi progreso recuerda tu mapa
+
 ## v0.9.88 · 2 de enero de 2027
 - Guarda una copia de tu mapa en tu Drive, por si pierdes el móvil. Y menos avisos sobre la batería.
 
